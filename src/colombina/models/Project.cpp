@@ -447,19 +447,32 @@ static Clip clipFromJson(const QJsonObject& o) {
         if (!m.type.isEmpty()) c.masks.append(m);
     }
     // ── Malha (warp) ────────────────────────────────────────────────────
+    // applyJson() já preencheu c.mesh com a mesma chave; reconstruímos do zero
+    // para validar o grid. Sem o clear, o append duplicava os pontos a cada
+    // load (9 → 18) e hasMesh() passava a devolver false, desligando o warp.
     const QJsonArray meshArr = o["mesh"].toArray();
     c.meshCols = o["meshCols"].toInt(3);
     c.meshRows = o["meshRows"].toInt(3);
-    if (c.meshCols >= 2 && c.meshRows >= 2 &&
-        meshArr.size() == c.meshCols * c.meshRows) {
-        for (const QJsonValue& pv : meshArr) {
-            const QJsonArray qa = pv.toArray();
+    c.mesh.clear();
+    const int expectedPts = c.meshCols * c.meshRows;
+    // Arquivos salvos entre 24/10 e a correção gravaram a malha duplicada
+    // (applyJson + append). A primeira metade é a malha correta; recupera em
+    // vez de descartar o warp do usuário.
+    const bool doubled = meshArr.size() == 2 * expectedPts;
+    if (c.meshCols >= 2 && c.meshRows >= 2
+        && (meshArr.size() == expectedPts || doubled)) {
+        const int count = doubled ? expectedPts : meshArr.size();
+        for (int i = 0; i < count; ++i) {
+            const QJsonArray qa = meshArr.at(i).toArray();
             if (qa.size() >= 2)
                 c.mesh.append(QPointF(qa.at(0).toDouble(), qa.at(1).toDouble()));
         }
+        if (c.mesh.size() != expectedPts)
+            c.mesh.clear();
     } else {
         c.meshCols = 3;
         c.meshRows = 3;
+        c.mesh.clear();
     }
     return c;
 }

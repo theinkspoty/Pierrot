@@ -125,6 +125,13 @@ static Project makeProject() {
     c.rotation = 30.0;
     c.anchorX = 0.5;
     c.anchorY = -0.5;
+    c.meshCols = 3;
+    c.meshRows = 3;
+    c.mesh = {
+        QPointF(0.00, 0.00), QPointF(0.55, 0.00), QPointF(1.00, 0.00),
+        QPointF(0.00, 0.50), QPointF(0.60, 0.60), QPointF(1.00, 0.50),
+        QPointF(0.00, 1.00), QPointF(0.50, 1.00), QPointF(1.00, 1.00),
+    };
     c.cropL = 0.1;
     c.cropT = 0.05;
     c.eqLow = 3.0;
@@ -258,6 +265,7 @@ private slots:
     void clipAttrsRoundTripKeepsChromaKeyBands();
     void clipAttrsLegacyKeepsChromaKeyDefaults();
     void maskKeyframesRoundTripAndInterpolate();
+    void legacyDoubledMeshIsRecovered();
 };
 
 void TestSerialization::roundTripIsLossless() {
@@ -303,6 +311,12 @@ void TestSerialization::roundTripPreservesKeyFields() {
     QCOMPARE(c.cgMasterCurve.size(), 3);
     QVERIFY(qAbs(c.cgMasterCurve[1].y() - 0.55) < 1e-9);
     QVERIFY(c.hasTransform());
+    QCOMPARE(c.meshCols, 3);
+    QCOMPARE(c.meshRows, 3);
+    QCOMPARE(c.mesh.size(), 9);
+    QVERIFY(c.hasMesh());
+    QVERIFY(qAbs(c.mesh[4].x() - 0.60) < 1e-9);
+    QVERIFY(qAbs(c.mesh[4].y() - 0.60) < 1e-9);
     QVERIFY(c.hasAudioFx());
     QCOMPARE(c.ofxFx.size(), 1);
     QCOMPARE(c.ofxFx[0].pluginId, QStringLiteral("org.openfx.invert"));
@@ -628,6 +642,37 @@ void TestSerialization::maskKeyframesRoundTripAndInterpolate() {
     // Propriedades sem keyframe caem no valor base.
     QVERIFY(qAbs(qm.cyAt(1.0) - 0.3) < 1e-6);
     QVERIFY(qAbs(qm.rotAt(1.0) - 15.0) < 1e-6);
+}
+
+// Arquivos salvos entre 751cb21 (24/10) e esta correção gravaram a malha
+// duplicada: applyJson() preenchia c.mesh e clipFromJson() anexava os mesmos
+// pontos outra vez. O load tem de recuperar a primeira metade em vez de deixar
+// 18 pontos num grid 3×3 (o que desliga hasMesh() e perde o warp).
+void TestSerialization::legacyDoubledMeshIsRecovered() {
+    QJsonObject o = makeProject().toJson();
+    QJsonArray tracks = o["videoTracks"].toArray();
+    QJsonObject track = tracks[0].toObject();
+    QJsonArray clips = track["clips"].toArray();
+    QJsonObject clip = clips[0].toObject();
+
+    const QJsonArray mesh = clip["mesh"].toArray();
+    QCOMPARE(mesh.size(), 9);
+    QJsonArray doubled = mesh;
+    for (const QJsonValue& v : mesh)
+        doubled.append(v);
+    clip["mesh"] = doubled;
+    clips[0] = clip;
+    track["clips"] = clips;
+    tracks[0] = track;
+    o["videoTracks"] = tracks;
+
+    Project p;
+    QVERIFY(p.fromJson(o));
+    const Clip& c = p.videoTracks[0].clips[0];
+    QCOMPARE(c.mesh.size(), 9);
+    QVERIFY(c.hasMesh());
+    QVERIFY(qAbs(c.mesh[4].x() - 0.60) < 1e-9);
+    QVERIFY(qAbs(c.mesh[4].y() - 0.60) < 1e-9);
 }
 
 QTEST_APPLESS_MAIN(TestSerialization)
