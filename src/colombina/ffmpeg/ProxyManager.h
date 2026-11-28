@@ -8,6 +8,11 @@
 // em background para H.264 de baixo bitrate em metade da resolução; o preview
 // decodifica o proxy (rápido) enquanto a exportação continua usando o ORIGINAL.
 //
+// Geração: pipeline GPU completo quando NVENC+scale_cuda (decode+resize+encode
+// na placa; proxyHwEncode default true), fallback libx264; processo filho roda
+// com prioridade baixa (proxyNice, default 15 via setpriority) para não
+// sufocar a UI — mesma disciplina de fila dos editores profissionais.
+//
 // Local: diretório de cache do sistema (QStandardPaths::CacheLocation).
 // Proxies são VÍDEO-apenas (-an); o áudio do preview sempre usa o arquivo
 // original (por isso resolveVideo() só é chamado nos pontos de decode de vídeo).
@@ -36,7 +41,7 @@ public:
     ~ProxyManager();
 
     // Limiar de resolução (px de largura) que dispara a geração de proxy.
-    static constexpr int kThresholdWidth = 2560;
+    static constexpr int kThresholdWidth = 1920;
 
     // Limiar em uso (Configurações ▸ proxies; env PIERROT_PROXY_MIN_WIDTH
     // sobrescreve na largada). Ao baixar o limiar, os arquivos já marcados

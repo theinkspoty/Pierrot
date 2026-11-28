@@ -52,15 +52,15 @@ QRect TimelineWidget::headerBtnRect(int y, int slot) const {
     // vazava para a área de clipes. Layout compacto, com folga de 3px à
     // direita — o VU meter fica na linha de baixo (y+21), sem conflito.
     switch (slot) {
-      case 0: return QRect(2,  yTop, 14, 18); // recolher/expandir
-      case 1: return QRect(18, yTop, 15, 18); // keyframe anterior
-      case 2: return QRect(33, yTop, 15, 18); // adicionar/remover keyframe
-      case 3: return QRect(48, yTop, 15, 18); // próximo keyframe
-      case 4: return QRect(66, yTop, 15, 18); // sync lock (sem backend)
-      case 5: return QRect(84, yTop, 18, 18); // toggle de saída (olho/falante)
-      case 6: return QRect(105, yTop, 14, 18);// M (áudio)
-      case 7: return QRect(119, yTop, 14, 18);// S (áudio)
-      case 8: return QRect(133, yTop, 14, 18);// R (áudio; sem backend)
+      case 0: return QRect(2,  yTop, 12, 16); // recolher/expandir
+      case 1: return QRect(16, yTop, 14, 16); // keyframe anterior
+      case 2: return QRect(30, yTop, 14, 16); // adicionar/remover keyframe
+      case 3: return QRect(44, yTop, 14, 16); // próximo keyframe
+      case 4: return QRect(60, yTop, 14, 16); // sync lock (sem backend)
+      case 5: return QRect(76, yTop, 16, 16); // toggle de saída (olho/falante)
+      case 6: return QRect(94, yTop, 12, 16);// M (áudio)
+      case 7: return QRect(106, yTop, 12, 16);// S (áudio)
+      case 8: return QRect(118, yTop, 12, 16);// R (áudio; sem backend)
     }
     return QRect();
 }
@@ -133,6 +133,16 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         selTint.setAlpha(140);
         p.fillRect(0, y, H, rowH, selTint);
     }
+    // Barra de cor da faixa (estilo Vegas): tira vertical à esquerda do
+    // cabeçalho, na cor efetiva da faixa (própria ou paleta automática).
+    {
+        const QColor tc = trackColorAt(tr, index);
+        p.fillRect(0, y, 3, rowH, tc);
+        // Sutil sombra interna para dar relevo.
+        QColor sh = tc.darker(140);
+        sh.setAlpha(120);
+        p.fillRect(3, y, 1, rowH, sh);
+    }
     p.setPen(themeColors().trackBorder);
     p.drawLine(0, y + rowH - 1, H, y + rowH - 1); // separador entre faixas
 
@@ -144,6 +154,8 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
 
     // ── Faixa recolhida / baixa: tira única (seta + nome + toggle + cadeado) ─
     if (tr.collapsed || contentH < 22) {
+        const QColor tc = trackColorAt(tr, index);
+        p.fillRect(0, y, 3, rowH, tc);
         drawCollapseArrow(p, headerBtnRect(y, 0), tr.collapsed);
 
         QFont nf = basef;
@@ -152,7 +164,8 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         p.setFont(nf);
         p.setPen(hidden ? themeColors().disabledText : themeColors().trackLabelText);
         const QString nm = p.fontMetrics().elidedText(
-            tr.name, Qt::ElideRight, headerMiniNameRect(y).width());
+            QStringLiteral("%1  %2").arg(index + 1).arg(tr.name),
+            Qt::ElideRight, headerMiniNameRect(y).width());
         p.drawText(headerMiniNameRect(y), int(Qt::AlignLeft | Qt::AlignVCenter), nm);
         p.setFont(basef);
 
@@ -267,7 +280,8 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         p.setFont(f);
         p.setPen(hidden ? themeColors().disabledText : themeColors().trackLabelText);
         const QString nm = p.fontMetrics().elidedText(
-            tr.name, Qt::ElideRight, headerNameRect(y).width());
+            QStringLiteral("%1  %2").arg(index + 1).arg(tr.name),
+            Qt::ElideRight, headerNameRect(y).width());
         p.drawText(headerNameRect(y), int(Qt::AlignLeft | Qt::AlignVCenter), nm);
         p.setFont(basef);
         drawTrackLockIcon(p, headerLockRect(y), tr.locked);

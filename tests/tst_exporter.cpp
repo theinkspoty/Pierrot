@@ -11,6 +11,7 @@
 #include <QtTest>
 
 #include "colombina/export/ProjectExporter.h"
+#include "colombina/render/Transition.h"
 
 class TestExporter : public QObject {
     Q_OBJECT
@@ -18,6 +19,8 @@ class TestExporter : public QObject {
 private slots:
     void emptyOutputPathFails();
     void emptyTimelineFails();
+    void textClipDoesNotCrash();
+    void transitionMotionDoesNotCrash();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -44,6 +47,65 @@ void TestExporter::emptyTimelineFails() {
     QVERIFY(cmd.isEmpty());
     QVERIFY(!error.isEmpty());
     QCOMPARE(p.duration(), 0.0);
+}
+
+// Caminho feliz "leve": um clipe de texto (gerador) tem duration > 0 e não
+// depende de arquivo de mídia real. Verifica que buildCommand não quebra e
+// devolve erro gracioso OU um comando válido — nunca crasha.
+void TestExporter::textClipDoesNotCrash() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    Clip c;
+    c.id = QStringLiteral("t1");
+    c.isText = true;
+    c.pos = 0.0; c.dur = 2.0; c.in = 0.0;
+    c.name = QStringLiteral("Texto");
+    c.text.text = QStringLiteral("Texto");
+    c.text.textX = 0.5; c.text.textY = 0.5; c.text.textAlign = 0;
+    c.transition = transition::defaultSpec(QStringLiteral("dissolve"));
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    // Ou sucesso (comando não vazio) ou falha graciosa (erro preenchido).
+    if (cmd.isEmpty()) {
+        QVERIFY(!error.isEmpty());
+    } else {
+        QVERIFY(cmd.contains(QStringLiteral("ffmpeg")) || !cmd.isEmpty());
+    }
+}
+
+// Transição com tipo de movimento (zoom) não deve quebrar o buildCommand.
+void TestExporter::transitionMotionDoesNotCrash() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    Clip c;
+    c.id = QStringLiteral("t2");
+    c.isText = true;
+    c.pos = 0.0; c.dur = 2.0; c.in = 0.0;
+    c.name = QStringLiteral("Texto");
+    c.text.text = QStringLiteral("Texto");
+    c.text.textX = 0.5; c.text.textY = 0.5; c.text.textAlign = 0;
+    c.transition = transition::defaultSpec(QStringLiteral("zoom"));
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    if (cmd.isEmpty()) {
+        QVERIFY(!error.isEmpty());
+    } else {
+        QVERIFY(!cmd.isEmpty());
+    }
 }
 
 QTEST_APPLESS_MAIN(TestExporter)

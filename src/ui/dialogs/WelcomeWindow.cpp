@@ -383,6 +383,12 @@ void WelcomeWindow::buildUi() {
     auto* autoNote = new QLabel(tr("Recurso experimental — pode apresentar falhas."), autoBox);
     autoNote->setObjectName("welcomeNote");
 
+    auto* autoTip = new QLabel(tr("Dica: se você não tem o hábito de salvar com Ctrl+S, "
+                                 "ative o salvamento automático para não perder trabalho."),
+                              autoBox);
+    autoTip->setObjectName("welcomeNote");
+    autoTip->setWordWrap(true);
+
     m_autoInterval = new QComboBox(autoBox);
     struct Interval { const char* label; int mins; };
     const Interval intervals[] = {
@@ -416,6 +422,7 @@ void WelcomeWindow::buildUi() {
     auto* autoLay = new QVBoxLayout(autoBox);
     autoLay->addWidget(m_autoSave);
     autoLay->addWidget(autoNote);
+    autoLay->addWidget(autoTip);
     autoLay->addSpacing(6);
     autoLay->addLayout(autoForm);
     autoLay->addStretch(1);

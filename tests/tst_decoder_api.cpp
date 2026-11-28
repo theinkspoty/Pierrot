@@ -114,6 +114,7 @@ private slots:
     void loopGifWrapsDeterministically();
     void vfrDecodeIsDeterministic();
     void videoAndAudioDecodeConcurrently();
+    void audioPeaksCoverEveryBucket();
     void oddWidthDecodeStaysClean();
 
     void hotPathLatencyIsFlat();
@@ -498,6 +499,49 @@ void tst_DecoderApi::videoAndAudioDecodeConcurrently() {
              "vídeo+áudio na mesma instância travaram (deadlock de locks)");
     QVERIFY2(videoFrames.load() > 0, "nenhum quadro decodificado no caminho paralelo");
     QVERIFY2(audioBytes.load() > 0, "nenhum byte de PCM decodificado no caminho paralelo");
+}
+
+// Regressão da "penteira" da waveform: o range do frame INTEIRO (~23 ms)
+// caía num bucket só (llround(t*bps)) e os buckets vizinhos ficavam zerados —
+// a onda saía como barras com buracos na distância entre frames. Seno
+// contínuo de 440 Hz: todo bucket no miolo da faixa tem que ter energia,
+// com no máximo 2 ms de folga (vs ~22 buckets de buraco no bug).
+void tst_DecoderApi::audioPeaksCoverEveryBucket() {
+    if (m_av.isEmpty())
+        QSKIP("fixture de áudio ausente — teste de peaks pulado");
+
+    const int bps = 1000;
+    const FFmpegAudioPeaks pk = FFmpegDecoder::audioPeaks(m_av, bps, 0);
+    QVERIFY2(pk.bucketsPerSecond > 0, "audioPeaks devolveu vazio");
+    QVERIFY(pk.min.size() == pk.max.size());
+    QVERIFY2(pk.min.size() > 2 * bps, "menos de 2 s de buckets para 3 s de mídia");
+
+    // Pula 100 ms nas pontas (priming/flush do AAC) e varre o miolo.
+    const int start = bps / 10;
+    const int end = pk.min.size() - bps / 10;
+    QVERIFY(end > start);
+
+    int worstGap = 0;
+    int gap = 0;
+    int loud = 0;
+    for (int i = start; i < end; ++i) {
+        const float peak = qMax(qAbs(pk.min[i]), qAbs(pk.max[i]));
+        if (peak > 0.05f) {
+            gap = 0;
+            ++loud;
+        } else {
+            ++gap;
+            worstGap = qMax(worstGap, gap);
+        }
+    }
+    QVERIFY2(worstGap <= 2,
+             qPrintable(QStringLiteral("pior buraco = %1 buckets (%2 ms) — "
+                                      "range por frame, não por amostra")
+                            .arg(worstGap)
+                            .arg(worstGap * 1000 / bps)));
+    QVERIFY2(loud > (end - start) * 95 / 100,
+             qPrintable(QStringLiteral("só %1/%2 buckets com energia")
+                            .arg(loud).arg(end - start)));
 }
 
 // Regressão da defesa do swscale (issue #11): larguras não múltiplas de 16

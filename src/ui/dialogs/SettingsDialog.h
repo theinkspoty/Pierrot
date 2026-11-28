@@ -72,6 +72,8 @@ private:
     QCheckBox* m_hwDecode = nullptr;
     QCheckBox* m_proxies = nullptr;
     QSpinBox*  m_proxyMinWidth = nullptr; // limiar de largura p/ gerar proxy
+    QCheckBox* m_proxyHwEncode = nullptr; // proxy via GPU (NVENC+scale_cuda)
+    QSpinBox*  m_proxyNice = nullptr;     // prioridade (nice) do ffmpeg do proxy
     QCheckBox* m_hwEncode = nullptr;
     QComboBox* m_hwGpu = nullptr; // GPU para o encode por hardware (export)
     QDoubleSpinBox* m_graphSens = nullptr;

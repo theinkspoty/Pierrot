@@ -50,15 +50,15 @@ static ThemeColors makeDarkPalette() {
     c.rulerText         = QColor(0x9A, 0x9A, 0x9A);
     c.rulerTick         = QColor(0x3A, 0x3A, 0x3A);
     c.rulerTickMajor    = QColor(0x55, 0x55, 0x55);
-    c.trackBg           = QColor(0x16, 0x16, 0x16);
-    c.trackBgAlt        = QColor(0x13, 0x13, 0x13);
-    c.trackBorder       = QColor(0x0A, 0x0A, 0x0A);
-    c.trackLabelBg      = QColor(0x1E, 0x1E, 0x1E);
+    c.trackBg           = QColor(0x12, 0x12, 0x12);
+    c.trackBgAlt        = QColor(0x0F, 0x0F, 0x0F);
+    c.trackBorder       = QColor(0x08, 0x08, 0x08);
+    c.trackLabelBg      = QColor(0x1A, 0x1A, 0x1A);
     c.trackLabelText    = QColor(0xD5, 0xD5, 0xD5);
-    c.clipBg            = QColor(0x4A, 0x68, 0x99);   // azul-aço do clipe de vídeo
-    c.clipBorder        = QColor(0x2E, 0x45, 0x68);
-    c.clipBorderSelect  = QColor(0xF5, 0xF5, 0xF5);   // seleção = borda branca
-    c.clipBorderSecondary = QColor(0xF5, 0xF5, 0xF5, 120);
+    c.clipBg            = QColor(0x26, 0x26, 0x26);   // fundo neutro dos clipes de vídeo
+    c.clipBorder        = QColor(0x14, 0x14, 0x14);
+    c.clipBorderSelect  = QColor(0xFF, 0xD0, 0x40);   // seleção = borda dourada (Vegas)
+    c.clipBorderSecondary = QColor(0xFF, 0xD0, 0x40, 120);
     c.clipText          = QColor(0xEA, 0xEA, 0xEA);
     c.clipThumbBorder   = QColor(0x14, 0x14, 0x14);
     c.playhead          = QColor(0x26, 0x80, 0xEB);   // CTI azul Adobe
@@ -171,8 +171,8 @@ static ThemeColors makeLightPalette() {
     c.trackBorder       = QColor(162, 162, 167);
     c.trackLabelBg      = QColor(172, 172, 176);
     c.trackLabelText    = QColor(60, 60, 65);
-    c.clipBg            = QColor(130, 168, 210);
-    c.clipBorder        = QColor(112, 150, 192);
+    c.clipBg            = QColor(190, 190, 195);   // fundo neutro dos clipes de vídeo
+    c.clipBorder        = QColor(170, 170, 175);
     c.clipBorderSelect  = QColor(0, 100, 225);
     c.clipBorderSecondary = QColor(0, 100, 225, 120);
     c.clipText          = QColor(10, 10, 10);

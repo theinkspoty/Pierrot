@@ -127,7 +127,7 @@ private:
     double m_stallMs = 0.0;     // bloqueio do loop no tick corrente
     double m_stallMaxMs = 0.0;
     double m_stallTotalMs = 0.0;
-    int m_stallEvents = 0;      // ticks com bloqueio > 1 ms
+    int m_stallEvents = 0;      // ticks com bloqueio > 5 ms
     double m_spanStart = -1.0;
     double m_spanEnd = 0.0;
 };

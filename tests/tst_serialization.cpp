@@ -79,7 +79,11 @@ static Project makeProject() {
     c.in = 0.0;
     c.dur = 8.0;
     c.name = QStringLiteral("take 1");
-    c.transitionType = QStringLiteral("wipeleft");
+    c.transition = transition::defaultSpec(QStringLiteral("wipeleft"));
+    c.transition.duration = 1.25;
+    c.transition.easing = transition::EaseOut;
+    c.transition.direction = transition::DirUp;
+    c.transition.intensity = 0.75;
     c.volume = 1.5;
     c.opacity = 0.7;
     c.fadeIn = 0.5;
@@ -264,6 +268,7 @@ private slots:
     void promoteRecordingTrackMovesItToAudio();
     void clipAttrsRoundTripKeepsChromaKeyBands();
     void clipAttrsLegacyKeepsChromaKeyDefaults();
+    void legacyTransitionKeysKeepDefaults();
     void maskKeyframesRoundTripAndInterpolate();
     void legacyDoubledMeshIsRecovered();
 };
@@ -294,7 +299,11 @@ void TestSerialization::roundTripPreservesKeyFields() {
 
     const Clip& c = q.videoTracks[0].clips[0];
     QCOMPARE(c.mediaId, QStringLiteral("m1"));
-    QCOMPARE(c.transitionType, QStringLiteral("wipeleft"));
+    QCOMPARE(c.transition.type, QStringLiteral("wipeleft"));
+    QVERIFY(qAbs(c.transition.duration - 1.25) < 1e-9);
+    QCOMPARE(c.transition.easing, int(transition::EaseOut));
+    QCOMPARE(c.transition.direction, int(transition::DirUp));
+    QVERIFY(qAbs(c.transition.intensity - 0.75) < 1e-9);
     QVERIFY(c.grayscale);
     QVERIFY(c.filmGrain);
     QVERIFY(qAbs(c.filmGrainAmount - 0.7) < 1e-9);
@@ -673,6 +682,41 @@ void TestSerialization::legacyDoubledMeshIsRecovered() {
     QVERIFY(c.hasMesh());
     QVERIFY(qAbs(c.mesh[4].x() - 0.60) < 1e-9);
     QVERIFY(qAbs(c.mesh[4].y() - 0.60) < 1e-9);
+}
+
+// Arquivos .Blanc 0.8 só tinham `transitionType`. Ao abrir, os parâmetros
+// novos precisam cair nos defaults (sobreposição inteira, linear, direção 0,
+// intensidade 0.5) — sem perder o tipo antigo.
+void TestSerialization::legacyTransitionKeysKeepDefaults() {
+    QJsonObject o = makeProject().toJson();
+    QJsonArray tracks = o["videoTracks"].toArray();
+    QJsonObject track = tracks[0].toObject();
+    QJsonArray clips = track["clips"].toArray();
+    QJsonObject clip = clips[0].toObject();
+
+    clip["transitionType"] = QStringLiteral("wipeleft");
+    clip.remove(QStringLiteral("transitionDuration"));
+    clip.remove(QStringLiteral("transitionEasing"));
+    clip.remove(QStringLiteral("transitionDirection"));
+    clip.remove(QStringLiteral("transitionIntensity"));
+    clips[0] = clip;
+    track["clips"] = clips;
+    tracks[0] = track;
+    o["videoTracks"] = tracks;
+
+    Project p;
+    QVERIFY(p.fromJson(o));
+    const Clip& c = p.videoTracks[0].clips[0];
+    QCOMPARE(c.transition.type, QStringLiteral("wipeleft"));
+    QCOMPARE(c.transition.duration, 0.0);
+    QCOMPARE(c.transition.easing, int(transition::EaseLinear));
+    QCOMPARE(c.transition.direction, int(transition::DirLeft));
+    QVERIFY(qAbs(c.transition.intensity - 0.5) < 1e-9);
+    // A chave legada continua sendo gravada (compatibilidade 0.8).
+    const QJsonObject out = p.toJson();
+    QCOMPARE(out["videoTracks"].toArray()[0].toObject()["clips"].toArray()[0]
+                 .toObject()["transitionType"].toString(),
+             QStringLiteral("wipeleft"));
 }
 
 QTEST_APPLESS_MAIN(TestSerialization)

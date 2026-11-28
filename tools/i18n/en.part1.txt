@@ -506,7 +506,7 @@ Gain	Gain
 Gamma	Gamma
 Ganho	Gain
 Gaussian Blur	Gaussian Blur
-Gera versões leves (H.264 baixo bitrate) de vídeos 2K ou maiores para preview, pan/crop e thumbnails. A exportação sempre usa o original.	Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original.
+Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
 Gerador	Generator
 Geral	General
 Gerando proxy	Generating proxy
@@ -1269,3 +1269,8 @@ Pierrot fechou inesperadamente	Pierrot closed unexpectedly
 Projeto não encontrado	Project not found
 Transições	Transitions
 polígono	polygon
+Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
+Gerar proxy por hardware (GPU)	Generate proxy on hardware (GPU)
+Prioridade do processo de proxy:	Proxy process priority:
+Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.	Full pipeline on the GPU: decode (NVDEC) + scale (scale_cuda) + encode (NVENC). Without NVENC Pierrot falls back to libx264 automatically.
+0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema.	0 = same priority as the interface; 15 = low (default). The higher, the less proxy generation disturbs the rest of the system.

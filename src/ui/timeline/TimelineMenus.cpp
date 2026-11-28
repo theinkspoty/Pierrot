@@ -322,17 +322,39 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
         QAction* transWipeTR = nullptr;
         QAction* transWipeBL = nullptr;
         QAction* transWipeBR = nullptr;
+        QAction* transZoom = nullptr;
+        QAction* transSlide = nullptr;
+        QAction* transSpin = nullptr;
+        QAction* transBlur = nullptr;
         if (!audio) {
             menu.addSeparator();
             transMenu = menu.addMenu(tr("Transição de saída"));
             transGrp = new QActionGroup(transMenu);
-            const QString cur = isTransition(clip->transitionType)
-                                    ? clip->transitionType
+            const QString cur = clip->transition.isActive()
+                                    ? clip->transition.type
                                     : QStringLiteral("dissolve");
             transDissolve = transMenu->addAction(tr("Dissolver"));
             transDissolve->setCheckable(true);
             transDissolve->setChecked(cur == QStringLiteral("dissolve"));
             transGrp->addAction(transDissolve);
+            transMenu->addSeparator();
+            QMenu* motionMenu = transMenu->addMenu(tr("Movimento"));
+            transZoom = motionMenu->addAction(tr("Zoom"));
+            transZoom->setCheckable(true);
+            transZoom->setChecked(cur == QStringLiteral("zoom"));
+            transGrp->addAction(transZoom);
+            transSlide = motionMenu->addAction(tr("Slide ← (próximo vem da direita)"));
+            transSlide->setCheckable(true);
+            transSlide->setChecked(cur == QStringLiteral("slide"));
+            transGrp->addAction(transSlide);
+            transSpin = motionMenu->addAction(tr("Girar"));
+            transSpin->setCheckable(true);
+            transSpin->setChecked(cur == QStringLiteral("spin"));
+            transGrp->addAction(transSpin);
+            transBlur = motionMenu->addAction(tr("Desfoque"));
+            transBlur->setCheckable(true);
+            transBlur->setChecked(cur == QStringLiteral("blur"));
+            transGrp->addAction(transBlur);
             transMenu->addSeparator();
             transWipeL = transMenu->addAction(tr("Wipe ← (próximo vem da direita)"));
             transWipeL->setCheckable(true);
@@ -412,17 +434,25 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
         else if (act == transDissolve || act == transWipeL || act == transWipeR
                  || act == transWipeU || act == transWipeD
                  || act == transWipeTL || act == transWipeTR
-                 || act == transWipeBL || act == transWipeBR) {
+                 || act == transWipeBL || act == transWipeBR
+                 || act == transZoom || act == transSlide
+                 || act == transSpin || act == transBlur) {
             emit editStart();
-            if (act == transDissolve) clip->transitionType = QStringLiteral("dissolve");
-            else if (act == transWipeL) clip->transitionType = QStringLiteral("wipeleft");
-            else if (act == transWipeR) clip->transitionType = QStringLiteral("wiperight");
-            else if (act == transWipeU) clip->transitionType = QStringLiteral("wipeup");
-            else if (act == transWipeD) clip->transitionType = QStringLiteral("wipedown");
-            else if (act == transWipeTL) clip->transitionType = QStringLiteral("wipetl");
-            else if (act == transWipeTR) clip->transitionType = QStringLiteral("wipetr");
-            else if (act == transWipeBL) clip->transitionType = QStringLiteral("wipebl");
-            else if (act == transWipeBR) clip->transitionType = QStringLiteral("wipebr");
+            QString type;
+            if (act == transDissolve) type = QStringLiteral("dissolve");
+            else if (act == transWipeL) type = QStringLiteral("wipeleft");
+            else if (act == transWipeR) type = QStringLiteral("wiperight");
+            else if (act == transWipeU) type = QStringLiteral("wipeup");
+            else if (act == transWipeD) type = QStringLiteral("wipedown");
+            else if (act == transWipeTL) type = QStringLiteral("wipetl");
+            else if (act == transWipeTR) type = QStringLiteral("wipetr");
+            else if (act == transWipeBL) type = QStringLiteral("wipebl");
+            else if (act == transWipeBR) type = QStringLiteral("wipebr");
+            else if (act == transZoom) type = QStringLiteral("zoom");
+            else if (act == transSlide) type = QStringLiteral("slide");
+            else if (act == transSpin) type = QStringLiteral("spin");
+            else if (act == transBlur) type = QStringLiteral("blur");
+            clip->transition = transition::defaultSpec(type);
             invalidateScene();
             emit modified();
         }

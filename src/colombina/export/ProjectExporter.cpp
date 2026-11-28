@@ -8,6 +8,7 @@
 #include "colombina/generators.h"
 #include "colombina/render/MesaRenderer.h"
 #include "colombina/render/TextRender.h"
+#include "colombina/render/Transition.h"
 #include "laartman/Decoder.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 #include "colombina/fx/ColorGrade.h"
@@ -256,9 +257,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
 
     // Transições: para cada clipe de vídeo, verifica se ele se sobrepõe ao
     // clipe anterior da MESMA faixa. A duração é o tamanho da sobreposição e o
-    // tipo vem do clipe de trás (transição de saída; vazio = dissolve).
-    // clipTrans[id do clipe seguinte] = {tipo, duração}.
-    QHash<QString, QPair<QString, double>> clipTrans;
+    // spec vem do clipe de trás (transição de saída; vazio = dissolve).
+    // clipTrans[id do clipe da frente] e outTrans[id do clipe de trás] apontam
+    // para o MESMO spec/janela — o blur de saída e a entrada da frente usam a
+    // mesma avaliação do preview.
+    struct ClipTrans {
+        transition::Spec spec;
+        double start = 0.0;
+        double duration = 0.0;
+    };
+    QHash<QString, ClipTrans> clipTrans;
+    QHash<QString, ClipTrans> outTrans;
     for (const Track& tr : project.videoTracks) {
         QVector<const Clip*> sorted;
         for (const Clip& c : tr.clips) sorted.push_back(&c);
@@ -273,10 +282,16 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             double d = prev->pos + prev->dur - cur->pos;
             d = std::min(d, std::min(prev->dur, cur->dur));
             if (d > 1e-6) {
-                const QString type = isTransition(prev->transitionType)
-                                         ? prev->transitionType
-                                         : QStringLiteral("dissolve");
-                clipTrans.insert(cur->id, qMakePair(type, d));
+                const transition::Spec spec =
+                    prev->transition.isActive()
+                        ? prev->transition
+                        : transition::defaultSpec(QStringLiteral("dissolve"));
+                ClipTrans ct;
+                ct.spec = spec;
+                ct.start = cur->pos;
+                ct.duration = transition::effectiveDuration(spec, d);
+                clipTrans.insert(cur->id, ct);
+                outTrans.insert(prev->id, ct);
             }
         }
     }
@@ -531,7 +546,6 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             const double speed = velocity ? 1.0 : std::max(0.1, v.c->speed);
             const double fadeIn = std::min(std::max(v.c->fadeIn, 0.0), dur);
             const double fadeOut = std::min(std::max(v.c->fadeOut, 0.0), dur - fadeIn);
-            const bool hasT = v.c->hasTransform();
             // Mídia transparente (texto gerado, PNG/WebP com alpha, ou
             // pré-render LAINKA/OFX em ProRes 4444 — issue #7). Todo
             // redimensionamento do ffmpeg (o enquadramento contain, o flatt
@@ -551,8 +565,25 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             const QString tyExpr = kfExpr(v.c->kfTy, v.c->ty, pos);
             const auto trIt = clipTrans.find(v.c->id);
             const bool hasTrans = trIt != clipTrans.end();
-            const QString transType = hasTrans ? trIt->first : QString();
-            const double transDur = hasTrans ? trIt->second : 0.0;
+            const transition::Spec transSpec = hasTrans ? trIt->spec : transition::Spec();
+            const QString transType = transSpec.type;
+            const double transStart = hasTrans ? trIt->start : 0.0;
+            const double transDur = hasTrans ? trIt->duration : 0.0;
+            const double transIntensity = std::clamp(transSpec.intensity, 0.0, 1.0);
+            const int transDirection = std::clamp(transSpec.direction, 0, 3);
+            // Progresso/easing em expressão `t` (tempo absoluto da timeline).
+            // Alpha fica linear (fade); só os transforms usam a curva.
+            QString transEased;
+            if (hasTrans) {
+                const QString pExpr = QStringLiteral("clip((t-%1)/%2,0,1)")
+                                          .arg(num(transStart)).arg(num(transDur));
+                transEased = transition::easingExpr(pExpr, transSpec.easing);
+            }
+            // Zoom/spin mudam a geometria: força o overlay centralizado mesmo
+            // quando o clipe não tem transform próprio.
+            const bool transTransform = hasTrans
+                && (transType == QStringLiteral("zoom") || transType == QStringLiteral("spin"));
+            const bool hasT = v.c->hasTransform() || transTransform;
             QString chain;
             if (v.m == nullptr) {
                 // Clipe de texto (PNG transparente gerado): força cadência fixa
@@ -611,6 +642,27 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 }
             }
             fc << chain;
+            // Transição "blur": desfoca o clipe de SAÍDA (A) durante a janela
+            // da sobreposição. Fica aqui, antes de scale/rotate, para o raio
+            // ser medido no frame já normalizado para W×H (mesma fração de
+            // largura usada pelo preview/card). Fora da janela, `enable`
+            // devolve o quadro intacto.
+            {
+                const auto otIt = outTrans.find(v.c->id);
+                if (otIt != outTrans.end()
+                    && otIt->spec.type == QStringLiteral("blur")) {
+                    const int radius = std::max(
+                        1, (int)std::llround(transition::blurFraction(otIt->spec.intensity) * W));
+                    const double blurEnd = std::max(
+                        otIt->start, otIt->start + otIt->duration - 1e-4);
+                    fc.last().append(
+                        QStringLiteral(",boxblur=luma_radius=%1:luma_power=1:"
+                                       "enable='between(t,%2,%3)'")
+                            .arg(radius)
+                            .arg(num(otIt->start))
+                            .arg(num(blurEnd)));
+                }
+            }
             // Texto (do clipe de texto ou anexado ao vídeo): desenhado AQUI,
             // antes de scale/rotate/fade/opacity, para o texto acompanhar a
             // transformação e os fades do clipe.
@@ -657,23 +709,39 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // aplicamos X e Y separadamente.
             const bool xStretch = v.c->scaleX != 1.0 || !v.c->kfScaleX.isEmpty();
             const bool yStretch = v.c->scaleY != 1.0 || !v.c->kfScaleY.isEmpty();
-            if (v.c->scale != 1.0 || !v.c->kfScale.isEmpty() || xStretch || yStretch) {
-                const QString sxExpr =
+            // Escala da transição: o zoom entra ampliado; o giro tem um leve
+            // zoom (0.15) para não abrir quinas enquanto gira. O preview usa
+            // exatamente os mesmos fatores em transition::evaluate.
+            double transScaleAmt = 0.0;
+            if (hasTrans && transType == QStringLiteral("zoom"))
+                transScaleAmt = 0.6 * transIntensity;
+            else if (hasTrans && transType == QStringLiteral("spin"))
+                transScaleAmt = 0.15 * transIntensity;
+            const QString transScaleExpr = transScaleAmt > 0.0
+                ? QStringLiteral("(1+%1*(1-(%2)))").arg(num(transScaleAmt)).arg(transEased)
+                : QString();
+            if (v.c->scale != 1.0 || !v.c->kfScale.isEmpty() || xStretch || yStretch
+                || !transScaleExpr.isEmpty()) {
+                QString sxExpr =
                     (v.c->kfScale.isEmpty()
                          ? QStringLiteral("%1").arg(num(v.c->scale))
                          : QStringLiteral("(%1)").arg(scaleExpr))
                     + (v.c->kfScaleX.isEmpty()
                            ? QStringLiteral("*%1").arg(num(v.c->scaleX))
                            : QStringLiteral("*(%1)").arg(kfExpr(v.c->kfScaleX, v.c->scaleX, pos)));
-                const QString syExpr =
+                QString syExpr =
                     (v.c->kfScale.isEmpty()
                          ? QStringLiteral("%1").arg(num(v.c->scale))
                          : QStringLiteral("(%1)").arg(scaleExpr))
                     + (v.c->kfScaleY.isEmpty()
                            ? QStringLiteral("*%1").arg(num(v.c->scaleY))
                            : QStringLiteral("*(%1)").arg(kfExpr(v.c->kfScaleY, v.c->scaleY, pos)));
+                if (!transScaleExpr.isEmpty()) {
+                    sxExpr = QStringLiteral("(%1)*(%2)").arg(sxExpr, transScaleExpr);
+                    syExpr = QStringLiteral("(%1)*(%2)").arg(syExpr, transScaleExpr);
+                }
                 const bool hasAnim = !v.c->kfScale.isEmpty()
-                    || xStretch || yStretch;
+                    || xStretch || yStretch || !transScaleExpr.isEmpty();
                 if (hasAnim)
                     fc.last().append(QStringLiteral(",scale=w='iw*(%1)':h='ih*(%2)':eval=frame")
                                          .arg(sxExpr, syExpr));
@@ -682,45 +750,61 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                          .arg(num(v.c->scale * v.c->scaleX),
                                               num(v.c->scale * v.c->scaleY)));
             }
-            if (v.c->rotation != 0.0 || !v.c->kfRotation.isEmpty()) {
+            const double transSpinAmt = (hasTrans && transType == QStringLiteral("spin"))
+                                            ? 180.0 * transIntensity
+                                            : 0.0;
+            const QString transSpinExpr = transSpinAmt > 0.0
+                ? QStringLiteral("(%1)*(1-(%2))").arg(num(transSpinAmt)).arg(transEased)
+                : QString();
+            if (v.c->rotation != 0.0 || !v.c->kfRotation.isEmpty()
+                || !transSpinExpr.isEmpty()) {
                 // Texto: a imagem já é W×H e o preview RECORTA a rotação ao
                 // quadro do projeto (clipe). Usar ow=W:oh=H mantém o texto
                 // centrado e rotacionando em torno do centro, igual ao preview.
                 // Para vídeo/imagem, o canvas ampliado evita cortar as quinas.
-                const int rotW = (v.m == nullptr) ? W : [&]() {
+                // O máximo do spin e o zoom da transição entram no canvas para
+                // o giro/zoom não ser cortado no começo da janela.
+                const double transScaleMax =
+                    transScaleExpr.isEmpty() ? 1.0 : (1.0 + transScaleAmt);
+                const auto rotDims = [&](bool forWidth) {
+                    if (v.m == nullptr) return forWidth ? W : H;
                     const double maxX = std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
-                                                      * maxAbsKf(v.c->kfScaleX, v.c->scaleX));
+                                                      * maxAbsKf(v.c->kfScaleX, v.c->scaleX))
+                                        * transScaleMax;
                     const double maxY = std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
-                                                      * maxAbsKf(v.c->kfScaleY, v.c->scaleY));
-                    const double aRad = maxAbsKf(v.c->kfRotation, v.c->rotation) * kPi / 180.0;
+                                                      * maxAbsKf(v.c->kfScaleY, v.c->scaleY))
+                                        * transScaleMax;
+                    const double aRad = std::max(maxAbsKf(v.c->kfRotation, v.c->rotation),
+                                                 transSpinAmt) * kPi / 180.0;
                     const double cAng = std::fabs(std::cos(aRad));
                     const double sAng = std::fabs(std::sin(aRad));
-                    return std::max(2, (int)std::ceil(W * maxX * cAng + H * maxY * sAng));
-                }();
-                const int rotH = (v.m == nullptr) ? H : [&]() {
-                    const double maxX = std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
-                                                      * maxAbsKf(v.c->kfScaleX, v.c->scaleX));
-                    const double maxY = std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
-                                                      * maxAbsKf(v.c->kfScaleY, v.c->scaleY));
-                    const double aRad = maxAbsKf(v.c->kfRotation, v.c->rotation) * kPi / 180.0;
-                    const double cAng = std::fabs(std::cos(aRad));
-                    const double sAng = std::fabs(std::sin(aRad));
-                    return std::max(2, (int)std::ceil(W * maxX * sAng + H * maxY * cAng));
-                }();
-                // Mídia transparente: rotação preenche com TRANSPARENTE, não preto (senão
-                // as quinas/canvas viram uma máscara preta sobre a camada de baixo).
-                const QString rotFill = alphaMedia ? QStringLiteral("black@0")
-                                                   : QStringLiteral("black");
-                if (v.c->kfRotation.isEmpty())
+                    return std::max(2, (int)std::ceil(
+                        forWidth ? W * maxX * cAng + H * maxY * sAng
+                                 : W * maxX * sAng + H * maxY * cAng));
+                };
+                const int rotW = rotDims(true);
+                const int rotH = rotDims(false);
+                // Mídia transparente: rotação preenche com TRANSPARENTE, não
+                // preto (senão as quinas/canvas viram uma máscara preta sobre a
+                // camada de baixo). No spin a frente gira sobre o clipe de trás:
+                // o preview mostra o de baixo nas quinas, então o export também
+                // precisa revelar (black@0) em vez de pintar preto.
+                const QString rotFill = (alphaMedia || !transSpinExpr.isEmpty())
+                                            ? QStringLiteral("black@0")
+                                            : QStringLiteral("black");
+                const QString rotTotalExpr = transSpinExpr.isEmpty()
+                    ? rotExpr
+                    : QStringLiteral("(%1)+(%2)").arg(rotExpr, transSpinExpr);
+                if (v.c->kfRotation.isEmpty() && transSpinExpr.isEmpty())
                     fc.last().append(QStringLiteral(",rotate=a=%1:ow=%2:oh=%3:c=%4")
                                          .arg(num(v.c->rotation * kPi / 180.0))
                                          .arg(rotW).arg(rotH).arg(rotFill));
                 else
-                    // rotExpr está em GRAUS; o ffmpeg espera radianos no
-                    // rotate. Sem essa conversão a rotação animada gira ~14×
-                    // (90° vira 90 rad) e fica "maluca".
+                    // rotExpr/rotTotalExpr estão em GRAUS; o ffmpeg espera
+                    // radianos no rotate. Sem essa conversão a rotação animada
+                    // gira ~14× (90° vira 90 rad) e fica "maluca".
                     fc.last().append(QStringLiteral(",rotate=a='(%1)*%2':ow=%3:oh=%4:c=%5")
-                                         .arg(rotExpr)
+                                         .arg(rotTotalExpr)
                                          .arg(num(kPi / 180.0))
                                          .arg(rotW).arg(rotH).arg(rotFill));
             }
@@ -742,11 +826,19 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             if (fadeOut > 0)
                 fc.last().append(QStringLiteral(",fade=t=out:st=%1:d=%2%3")
                                      .arg(num(end - fadeOut)).arg(num(fadeOut)).arg(fadeAlpha));
-            // Transição dissolve: o clipe da frente entra com alpha 0→1 sobre
-            // o anterior (que segue por baixo, cobrindo a sobreposição).
-            if (hasTrans && transType == QStringLiteral("dissolve"))
+            // Transições baseadas em alpha: a frente entra com alpha 0→1 sobre
+            // o anterior (que segue por baixo, cobrindo a sobreposição). O
+            // `fade` é linear e o avaliador do preview usa a MESMA progressão
+            // linear para o alpha (o easing fica só nos transforms). Tipos
+            // desconhecidos (arquivo de versão futura) caem no dissolve, igual
+            // ao fallback de `transition::evaluate`.
+            const bool transSlideType = hasTrans
+                && (transType == QStringLiteral("slide")
+                    || transType.startsWith(QStringLiteral("wipe")));
+            const bool transFade = hasTrans && !transSlideType;
+            if (transFade)
                 fc.last().append(QStringLiteral(",fade=t=in:st=%1:d=%2:alpha=1")
-                                     .arg(num(pos)).arg(num(transDur)));
+                                     .arg(num(transStart)).arg(num(transDur)));
             // Máscaras: aplicadas ANTES dos efeitos de cor/chroma (paridade com
             // o preview, onde applyMasks roda no início de applyBasicEffectsOn).
             {
@@ -884,21 +976,41 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             fc.last().append(psxFilter(*v.c));
             fc.last().append(filmGrainFilter(*v.c));
             fc.last().append(QStringLiteral("[%1]").arg(lbl));
-            // Wipe: o clipe da frente desliza de um dos lados sobre o anterior
-            // durante a sobreposição (progresso = min(1,(t-pos)/dur)).
-            const bool isWipe = hasTrans && transType != QStringLiteral("dissolve");
+            // Slide/wipe: o clipe da frente desliza de um dos lados sobre o
+            // anterior durante a sobreposição. A curva é a MESMA do avaliador
+            // (easing nos movimentos; wipes legados ficam lineares). Offsets em
+            // main_w/main_h, que é o mesmo espaço normalizado do preview/card.
             QString slideX, slideY;
-            if (isWipe) {
-                const QString s = QString("(1-min(1,(t-%1)/%2))").arg(num(pos)).arg(num(transDur));
-                if (transType == QStringLiteral("wipeleft")) slideX = QString("+main_w*%1").arg(s);
-                else if (transType == QStringLiteral("wiperight")) slideX = QString("-main_w*%1").arg(s);
-                else if (transType == QStringLiteral("wipeup")) slideY = QString("+main_h*%1").arg(s);
-                else if (transType == QStringLiteral("wipedown")) slideY = QString("-main_h*%1").arg(s);
-                else if (transType == QStringLiteral("wipetl")) { slideX = QString("+main_w*%1").arg(s); slideY = QString("+main_h*%1").arg(s); }
-                else if (transType == QStringLiteral("wipetr")) { slideX = QString("-main_w*%1").arg(s); slideY = QString("+main_h*%1").arg(s); }
-                else if (transType == QStringLiteral("wipebr")) { slideX = QString("-main_w*%1").arg(s); slideY = QString("-main_h*%1").arg(s); }
-                else if (transType == QStringLiteral("wipebl")) { slideX = QString("+main_w*%1").arg(s); slideY = QString("-main_h*%1").arg(s); }
+            if (hasTrans) {
+                const QString s = QStringLiteral("(1-(%1))").arg(transEased);
+                if (transType == QStringLiteral("slide")) {
+                    if (transDirection == 1) slideX = QStringLiteral("-main_w*%1").arg(s);
+                    else if (transDirection == 2) slideY = QStringLiteral("+main_h*%1").arg(s);
+                    else if (transDirection == 3) slideY = QStringLiteral("-main_h*%1").arg(s);
+                    else slideX = QStringLiteral("+main_w*%1").arg(s);
+                } else if (transType == QStringLiteral("wipeleft")) {
+                    slideX = QStringLiteral("+main_w*%1").arg(s);
+                } else if (transType == QStringLiteral("wiperight")) {
+                    slideX = QStringLiteral("-main_w*%1").arg(s);
+                } else if (transType == QStringLiteral("wipeup")) {
+                    slideY = QStringLiteral("+main_h*%1").arg(s);
+                } else if (transType == QStringLiteral("wipedown")) {
+                    slideY = QStringLiteral("-main_h*%1").arg(s);
+                } else if (transType == QStringLiteral("wipetl")) {
+                    slideX = QStringLiteral("+main_w*%1").arg(s);
+                    slideY = QStringLiteral("+main_h*%1").arg(s);
+                } else if (transType == QStringLiteral("wipetr")) {
+                    slideX = QStringLiteral("-main_w*%1").arg(s);
+                    slideY = QStringLiteral("+main_h*%1").arg(s);
+                } else if (transType == QStringLiteral("wipebr")) {
+                    slideX = QStringLiteral("-main_w*%1").arg(s);
+                    slideY = QStringLiteral("-main_h*%1").arg(s);
+                } else if (transType == QStringLiteral("wipebl")) {
+                    slideX = QStringLiteral("+main_w*%1").arg(s);
+                    slideY = QStringLiteral("-main_h*%1").arg(s);
+                }
             }
+            const bool isSlide = !slideX.isEmpty() || !slideY.isEmpty();
             if (hasT) {
                 QString x = QString("main_w/2-overlay_w/2+%1").arg(txExpr);
                 QString y = QString("main_h/2-overlay_h/2+%1").arg(tyExpr);
@@ -907,7 +1019,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
                            .arg(vout, lbl, x, y).arg(num(pos)).arg(num(end)).arg(outLbl);
             } else if (v.blend == QStringLiteral("normal")) {
-                if (isWipe) {
+                if (isSlide) {
                     fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
                                .arg(vout, lbl,
                                     slideX.isEmpty() ? QStringLiteral("0") : slideX,
@@ -930,7 +1042,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                            .arg(rs, cs, v.blend, bs);
                 fc << QStringLiteral("[%1]setpts=PTS-STARTPTS+%2/TB[%3]")
                            .arg(bs).arg(num(pos)).arg(pl);
-                if (isWipe) {
+                if (isSlide) {
                     fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
                                .arg(vout, pl,
                                     slideX.isEmpty() ? QStringLiteral("0") : slideX,

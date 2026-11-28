@@ -10,6 +10,7 @@
 #include "colombina/generators.h"
 #include "ui/timeline/TlLog.h"
 #include "ui/core/Theme.h"
+#include "ui/monitor/MonitorUtils.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -381,7 +382,8 @@ void TimelineWidget::renderScene(QPainter& p) {
         if (trackVisible(i, true)) rowsBottom += trackH(i, true);
     const int gridBottom = std::min(height(), rowsBottom);
     double step = 1.0;
-    while (step * m_pps < 70.0) step *= 2.0;
+    // 90px: o rótulo é timecode HH:MM:SS:FF (~66px a 8pt), não mais MM:SS.
+    while (step * m_pps < 90.0) step *= 2.0;
     int subdiv = 5;
     while (subdiv > 1 && (step / subdiv) * m_pps < 9.0) {
         if (subdiv == 5) subdiv = 4;
@@ -404,7 +406,7 @@ void TimelineWidget::renderScene(QPainter& p) {
                 p.setPen(QPen(themeColors().rulerTickMajor, 1));
                 p.drawLine(x, 1, x, R - 1);
                 p.setPen(themeColors().rulerText);
-                p.drawText(x + 4, R - 6, fmtRuler(t));
+                p.drawText(x + 4, R - 6, fmtTimecode(t, m_project->fps));
             }
             if (m_showGrid) {
                 p.setPen(themeColors().timelineGrid);
@@ -566,11 +568,15 @@ void TimelineWidget::renderScene(QPainter& p) {
             for (const Clip& c : tracks[i].clips)
                 order.append(QPair<int, const Clip*>(i, &c));
         }
-        std::stable_sort(order.begin(), order.end(),
-                         [](const QPair<int, const Clip*>& a,
-                            const QPair<int, const Clip*>& b) {
-                             return a.second->pos < b.second->pos;
-                         });
+        bool needsSortClips = false;
+        for (int k = 1; k < (int)order.size(); ++k)
+            if (order[k - 1].second->pos > order[k].second->pos) { needsSortClips = true; break; }
+        if (needsSortClips)
+            std::stable_sort(order.begin(), order.end(),
+                             [](const QPair<int, const Clip*>& a,
+                                const QPair<int, const Clip*>& b) {
+                                 return a.second->pos < b.second->pos;
+                             });
         for (const auto& it : order) {
             const int i = it.first;
             const Clip& c = *it.second;
@@ -614,8 +620,12 @@ void TimelineWidget::renderScene(QPainter& p) {
             QVector<const Clip*> sorted;
             sorted.reserve(tracks[i].clips.size());
             for (const Clip& c : tracks[i].clips) sorted.append(&c);
-            std::sort(sorted.begin(), sorted.end(),
-                      [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
+            bool needsSortOv = false;
+            for (int k = 1; k < (int)sorted.size(); ++k)
+                if (sorted[k - 1]->pos > sorted[k]->pos) { needsSortOv = true; break; }
+            if (needsSortOv)
+                std::sort(sorted.begin(), sorted.end(),
+                          [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
             const int y = audio ? rowY(-1, i) : rowY(i, -1);
             const int rowH = audio ? trackH(i, true) : trackH(i, false);
             for (int k = 1; k < (int)sorted.size(); ++k) {
@@ -633,8 +643,8 @@ void TimelineWidget::renderScene(QPainter& p) {
     };
     forEachOverlap(m_project->videoTracks, false,
                    [&](const Clip& prev, const Clip&, const QRect& r) {
-                       const QString type = isTransition(prev.transitionType)
-                                                ? prev.transitionType
+                       const QString type = prev.transition.isActive()
+                                                ? prev.transition.type
                                                 : QStringLiteral("dissolve");
                        drawTransitionIndicator(p, r, type);
                    });
@@ -659,8 +669,12 @@ void TimelineWidget::renderScene(QPainter& p) {
             QVector<const Clip*> sorted;
             sorted.reserve(clips.size());
             for (const Clip& c : clips) sorted.append(&c);
-            std::sort(sorted.begin(), sorted.end(),
-                      [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
+            bool needsSortCut = false;
+            for (int k = 1; k < (int)sorted.size(); ++k)
+                if (sorted[k - 1]->pos > sorted[k]->pos) { needsSortCut = true; break; }
+            if (needsSortCut)
+                std::sort(sorted.begin(), sorted.end(),
+                          [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
             for (int k = 1; k < (int)sorted.size(); ++k) {
                 const Clip* prev = sorted[k - 1];
                 const Clip* cur = sorted[k];
@@ -778,6 +792,46 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         }
     }
 
+    // Chip de range (in–out do clipe) só enquanto o mouse está sobre ele —
+    // estilo Vegas: o rodapé dos clipes fica limpo fora do hover. Desenhado
+    // aqui (overlay) para não invalidar o cache estático a cada mousemove.
+    if (!m_hoverClipId.isEmpty() && m_project) {
+        Clip* hc = findClipById(m_hoverClipId);
+        if (hc && m_hoverClipRow >= 0) {
+            const bool hAudio = m_hoverClipAudio;
+            const QVector<Track>& hlist = hAudio ? m_project->audioTracks
+                                                 : m_project->videoTracks;
+            if (m_hoverClipRow < (int)hlist.size()) {
+                const Track& htr = hlist[m_hoverClipRow];
+                const int hy = hAudio ? rowY(-1, m_hoverClipRow)
+                                      : rowY(m_hoverClipRow, -1);
+                int hclipH = trackH(m_hoverClipRow, hAudio);
+                if (htr.fxTrack && isFxExpanded(htr.id)) hclipH = kVideoRowH;
+                const int hx = (int)timeToX(hc->pos);
+                const int hw = std::max(2, (int)(hc->dur * m_pps));
+                const QRect hr(hx + 1, hy + 4, hw - 2, hclipH - 8);
+                if (hr.width() >= 48 && hr.right() >= H && hr.left() <= width()) {
+                    const QString range = fmtRuler(hc->in)
+                        + QStringLiteral(" \u2013 ")
+                        + fmtRuler(hc->in + hc->dur);
+                    QFont cf = p.font();
+                    cf.setPointSizeF(7.5);
+                    p.setFont(cf);
+                    QFontMetrics cfm(cf);
+                    const QString rng = cfm.elidedText(range, Qt::ElideRight,
+                                                       std::max(1, hr.width() - 8));
+                    const QRect chip(hr.left() + 3,
+                                     hr.bottom() - cfm.height() - 2,
+                                     hr.width() - 6, cfm.height());
+                    p.fillRect(chip, QColor(0, 0, 0, 140));
+                    p.setPen(themeColors().clipText);
+                    p.drawText(chip, Qt::AlignLeft | Qt::AlignVCenter, rng);
+                    p.setFont(cf);
+                }
+            }
+        }
+    }
+
     const double px = H + (m_playhead - m_viewStart) * m_pps;
     if (px >= H && px <= width()) {
         p.setPen(themeColors().playhead);
@@ -802,10 +856,17 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         }
     }
 
-    if (m_dragMode == Razor) {
+    // Indicador da tesoura: linha branca vertical seguindo o mouse (mesmo sem
+    // arrastar), para localizar o ponto de corte — estilo Premiere.
+    if (m_tool == ToolScissors && m_razorT >= 0.0) {
         const int rx = (int)timeToX(m_razorT);
-        p.setPen(QPen(QColor(255, 255, 255, 190), 1, Qt::DashLine));
-        p.drawLine(rx, R, rx, height());
+        if (rx >= H && rx <= width()) {
+            // Halo para legibilidade sobre clipes claros, como a guia de alinhamento.
+            p.setPen(QPen(QColor(255, 255, 255, 70), 3));
+            p.drawLine(rx, R, rx, height());
+            p.setPen(QPen(QColor(255, 255, 255, 220), 1));
+            p.drawLine(rx, R, rx, height());
+        }
     }
 
     // Guia de alinhamento: linha branca vertical quando o clipe arrastado

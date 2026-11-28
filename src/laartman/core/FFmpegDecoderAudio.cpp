@@ -69,122 +69,112 @@ static double sampleAt(const AVFrame* frame, const AVCodecContext* cc, int chann
     }
 }
 
-// Min/max de um frame inteiro com acesso tipado direto aos buffers. A versão
-// anterior chamava sampleAt() para cada amostra (switch + chamada por amostra),
-// o que tornava a análise de um áudio longo (~horas) extremamente lenta.
-static void frameMinMax(const AVFrame* frame, const AVCodecContext* cc,
-                        float& bmin, float& bmax) {
+// Acumula min/máx POR BUCKET a partir de cada amostra do frame. O bucket da
+// amostra i é floor((t + i/sampleRate) * bps). O código anterior jogava o
+// min/máx do frame INTEIRO num bucket só (llround(t*bps)) e deixava os
+// buckets vizinhos zerados — a waveform saía como uma penteira de barras
+// com buracos na distância entre frames. O switch de formato fica FORA do
+// laço por amostra (mesma razão do comentário original: não chamar
+// sampleAt() com switch amostra a amostra).
+static void frameBuckets(const AVFrame* frame, const AVCodecContext* cc,
+                         double t, int bps, double sampleRate,
+                         QVector<float>& outMin, QVector<float>& outMax) {
     int channels = frame->ch_layout.nb_channels;
     if (channels <= 0) channels = cc->ch_layout.nb_channels;
     const int nb = frame->nb_samples;
-    if (channels <= 0 || nb <= 0) return;
-    bmin = FLT_MAX;
-    bmax = -FLT_MAX;
+    if (channels <= 0 || nb <= 0 || bps <= 0 || sampleRate <= 0.0) return;
+
+    const double startF = t * bps;
+    const double inc = bps / sampleRate;
+
+    const auto push = [&](int i, float v) {
+        const int b = (int)std::floor(startF + i * inc);
+        if (b < 0) return;
+        if (outMin.size() <= b) {
+            const int old = outMin.size();
+            outMin.resize(b + 1);
+            outMax.resize(b + 1);
+            for (int k = old; k <= b; ++k) {
+                outMin[k] = FLT_MAX;
+                outMax[k] = -FLT_MAX;
+            }
+        }
+        if (v < outMin[b]) outMin[b] = v;
+        if (v > outMax[b]) outMax[b] = v;
+    };
+
     const AVSampleFormat sf = static_cast<AVSampleFormat>(frame->format);
     switch (sf) {
     case AV_SAMPLE_FMT_S16P:
         for (int c = 0; c < channels; ++c) {
             const int16_t* p = reinterpret_cast<const int16_t*>(frame->data[c]);
-            for (int i = 0; i < nb; ++i) {
-                const float v = p[i] * (1.0f / 32768.0f);
-                if (v < bmin) bmin = v;
-                if (v > bmax) bmax = v;
-            }
+            for (int i = 0; i < nb; ++i)
+                push(i, p[i] * (1.0f / 32768.0f));
         }
         break;
     case AV_SAMPLE_FMT_S16: {
         const int16_t* p = reinterpret_cast<const int16_t*>(frame->data[0]);
-        for (int i = 0; i < nb * channels; ++i) {
-            const float v = p[i] * (1.0f / 32768.0f);
-            if (v < bmin) bmin = v;
-            if (v > bmax) bmax = v;
-        }
+        for (int i = 0; i < nb * channels; ++i)
+            push(i, p[i] * (1.0f / 32768.0f));
         break;
     }
     case AV_SAMPLE_FMT_FLTP:
         for (int c = 0; c < channels; ++c) {
             const float* p = reinterpret_cast<const float*>(frame->data[c]);
-            for (int i = 0; i < nb; ++i) {
-                const float v = p[i];
-                if (v < bmin) bmin = v;
-                if (v > bmax) bmax = v;
-            }
+            for (int i = 0; i < nb; ++i)
+                push(i, p[i]);
         }
         break;
     case AV_SAMPLE_FMT_FLT: {
         const float* p = reinterpret_cast<const float*>(frame->data[0]);
-        for (int i = 0; i < nb * channels; ++i) {
-            const float v = p[i];
-            if (v < bmin) bmin = v;
-            if (v > bmax) bmax = v;
-        }
+        for (int i = 0; i < nb * channels; ++i)
+            push(i, p[i]);
         break;
     }
     case AV_SAMPLE_FMT_S32P:
         for (int c = 0; c < channels; ++c) {
             const int32_t* p = reinterpret_cast<const int32_t*>(frame->data[c]);
-            for (int i = 0; i < nb; ++i) {
-                const float v = p[i] * (1.0f / 2147483648.0f);
-                if (v < bmin) bmin = v;
-                if (v > bmax) bmax = v;
-            }
+            for (int i = 0; i < nb; ++i)
+                push(i, p[i] * (1.0f / 2147483648.0f));
         }
         break;
     case AV_SAMPLE_FMT_S32: {
         const int32_t* p = reinterpret_cast<const int32_t*>(frame->data[0]);
-        for (int i = 0; i < nb * channels; ++i) {
-            const float v = p[i] * (1.0f / 2147483648.0f);
-            if (v < bmin) bmin = v;
-            if (v > bmax) bmax = v;
-        }
+        for (int i = 0; i < nb * channels; ++i)
+            push(i, p[i] * (1.0f / 2147483648.0f));
         break;
     }
     case AV_SAMPLE_FMT_U8P:
         for (int c = 0; c < channels; ++c) {
             const uint8_t* p = frame->data[c];
-            for (int i = 0; i < nb; ++i) {
-                const float v = (p[i] - 128.0f) * (1.0f / 128.0f);
-                if (v < bmin) bmin = v;
-                if (v > bmax) bmax = v;
-            }
+            for (int i = 0; i < nb; ++i)
+                push(i, (p[i] - 128.0f) * (1.0f / 128.0f));
         }
         break;
     case AV_SAMPLE_FMT_U8: {
         const uint8_t* p = frame->data[0];
-        for (int i = 0; i < nb * channels; ++i) {
-            const float v = (p[i] - 128.0f) * (1.0f / 128.0f);
-            if (v < bmin) bmin = v;
-            if (v > bmax) bmax = v;
-        }
+        for (int i = 0; i < nb * channels; ++i)
+            push(i, (p[i] - 128.0f) * (1.0f / 128.0f));
         break;
     }
     case AV_SAMPLE_FMT_DBLP:
         for (int c = 0; c < channels; ++c) {
             const double* p = reinterpret_cast<const double*>(frame->data[c]);
-            for (int i = 0; i < nb; ++i) {
-                const float v = (float)p[i];
-                if (v < bmin) bmin = v;
-                if (v > bmax) bmax = v;
-            }
+            for (int i = 0; i < nb; ++i)
+                push(i, (float)p[i]);
         }
         break;
     case AV_SAMPLE_FMT_DBL: {
         const double* p = reinterpret_cast<const double*>(frame->data[0]);
-        for (int i = 0; i < nb * channels; ++i) {
-            const float v = (float)p[i];
-            if (v < bmin) bmin = v;
-            if (v > bmax) bmax = v;
-        }
+        for (int i = 0; i < nb * channels; ++i)
+            push(i, (float)p[i]);
         break;
     }
     default: {
         // Formato incomum: caminho genérico (mais lento, usado como garantia).
         for (int c = 0; c < channels; ++c)
-            for (int i = 0; i < nb; ++i) {
-                const float v = (float)sampleAt(frame, cc, c, i);
-                if (v < bmin) bmin = v;
-                if (v > bmax) bmax = v;
-            }
+            for (int i = 0; i < nb; ++i)
+                push(i, (float)sampleAt(frame, cc, c, i));
         break;
     }
     }
@@ -268,8 +258,7 @@ FFmpegAudioPeaks FFmpegDecoder::audioPeaks(const QString& filePath, int bucketsP
         result.max.reserve(est);
     }
 
-    const float sentinelMin = FLT_MAX; // bucket vazio
-    const float sentinelMax = -FLT_MAX;
+    const float sentinelMin = FLT_MAX; // bucket vazio (nunca recebeu amostra)
 
     AVPacket* pkt = av_packet_alloc();
     AVFrame* frame = av_frame_alloc();
@@ -289,24 +278,8 @@ FFmpegAudioPeaks FFmpegDecoder::audioPeaks(const QString& filePath, int bucketsP
                         t = elapsed;
                     elapsed = t + frame->nb_samples / sampleRate;
 
-                    int bucket = (int)std::llround(t * effectiveBps);
-                    if (bucket < 0) bucket = 0;
-
-                    if (result.min.size() <= bucket) {
-                        const int old = result.min.size();
-                        result.min.resize(bucket + 1);
-                        result.max.resize(bucket + 1);
-                        for (int i = old; i <= bucket; ++i) {
-                            result.min[i] = sentinelMin;
-                            result.max[i] = sentinelMax;
-                        }
-                    }
-
-                    float bmin = FLT_MAX;
-                    float bmax = -FLT_MAX;
-                    frameMinMax(frame, cc, bmin, bmax);
-                    if (bmin < result.min[bucket]) result.min[bucket] = bmin;
-                    if (bmax > result.max[bucket]) result.max[bucket] = bmax;
+                    frameBuckets(frame, cc, t, effectiveBps, sampleRate,
+                                 result.min, result.max);
                 }
             }
         }

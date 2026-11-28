@@ -103,6 +103,11 @@ protected:
     qint64 m_awaitAudioDeadlineMs = -1;
     qint64 m_currentFrameIndex = -1;
     double m_lastTickSec = -1.0;   // momento do tick anterior (rate-limit do slew)
+    // Âncora do agendamento do próximo tick: posição (s) e instante monotônico
+    // em que ela foi amostrada. O timer é single-shot e é rearmado a cada tick
+    // para o boundary do próximo quadro (ver scheduleNextTick).
+    double m_lastTickT = 0.0;
+    qint64 m_lastTickClockNs = 0;
     bool m_playing = false;
     double m_playRate = 1.0;
     QPushButton* m_playBtn = nullptr;
@@ -136,5 +141,6 @@ private:
     void anchorAudioClock(double t);
     void stopPlaybackInternal();
     void setFrameInterval();
+    void scheduleNextTick();
     void tickImpl();
 };

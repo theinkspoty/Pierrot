@@ -29,25 +29,36 @@
 
 #include "ui/timeline/TimelinePaintPriv.h"
 
+// True se o clipe de VÍDEO tem algum efeito ativo (badge FX no canto).
+// Espelha os campos que o Express e o dock de efeitos conseguem ligar.
+static bool hasVideoFx(const Clip& c) {
+    return !c.ofxFx.isEmpty() || !c.frei0rFx.isEmpty()
+        || !c.fromFxTrack.isEmpty() || c.lainkaEnabled || c.motionEnabled
+        || c.grayscale || c.chromaKey || c.psxEnabled || c.filmGrain
+        || c.hasMask() || c.hasColorGrade()
+        || std::fabs(c.brightness) > 1e-3
+        || std::fabs(c.contrast - 1.0) > 1e-3
+        || std::fabs(c.saturation - 1.0) > 1e-3
+        || c.blur > 1e-3;
+}
+
 void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
                               const Track& tr, int trackIndex, bool audio) {
     if (r.width() <= 0 || r.height() <= 0) return;
     const bool sel = isSelected(c.id);
     const bool sel2 = !sel && isSecondarySelected(c.id);
+    const bool hover = (c.id == m_hoverClipId);
     const QColor tint = trackColorAt(tr, trackIndex);
     QColor fill;
     QColor border;
     if (audio) {
-        // Clipe de áudio estilo Adobe Premiere: corpo sólido na cor do label
-        // (verde por padrão), borda mais clara na mesma cor. Seleção = borda
-        // branca + corpo mais claro. Não é clipe escuro com onda colorida
-        // (Vegas).
-        fill = sel ? audioSolidColor(tr, trackIndex, 0.50)
-                   : sel2 ? audioSolidColor(tr, trackIndex, 0.34)
-                          : audioSolidColor(tr, trackIndex, 0.38);
+        // Clipe de áudio estilo Vegas (docs/ref/vegas23): corpo no tom
+        // escuro da cor da faixa (mesma tomada do fundo do waveform) e
+        // seleção com a borda dourada do tema (clipBorderSelect).
+        fill = audioSolidColor(tr, trackIndex, 0.275);
         border = sel ? themeColors().clipBorderSelect
                      : sel2 ? themeColors().clipBorderSecondary
-                            : audioSolidColor(tr, trackIndex, 0.55);
+                            : audioSolidColor(tr, trackIndex, 0.34);
     } else {
         // Premiere: clipe selecionado mantém a mesma cor do corpo (um pouco
         // mais clara) e ganha BORDA BRANCA — sem mudança de matiz.
@@ -66,9 +77,13 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
                                 : themeColors().clipBorder;
         }
     }
-    p.setPen(QPen(sel ? QColor(255,255,255,235) : border, sel ? 2 : sel2 ? 1.5 : 1));
+    // Seleção usa a borda dourada do tema (Vegas); o hover só destaca
+    // quem não está selecionado.
+    QColor penColor = (!sel && hover) ? themeColors().accent : border;
+    const qreal penW = sel ? 2.0 : hover ? 1.6 : (sel2 ? 1.5 : 1.0);
+    p.setPen(QPen(penColor, penW));
     p.setBrush(fill);
-    p.drawRoundedRect(r, 6, 6);
+    p.drawRoundedRect(r, 2, 2);
 
     const MediaItem* mi = m_project ? m_project->findMedia(c.mediaId) : nullptr;
     const QString path = mi ? mi->filePath : QString();
@@ -99,7 +114,10 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
             cp.drawImage(cr, gen);
         } else
             drawVideoThumbs(cp, cr, c, path);
-        if (!audio)
+        // Alça de opacidade: sempre no Envelope; fora dele, só quando a
+        // opacidade difere de 100% (feedback de estado sem ruído).
+        if (!audio && (m_tool == ToolEnvelope
+                       || std::fabs(c.opacity - 1.0) > 1e-4))
             drawOpacityHandle(cp, cr, c);
         // Banda de velocidade removida do clip body (atrapalhava o arraste).
         // Edição de velocidade fica no dock Velocidade / menu do clipe.
@@ -117,76 +135,95 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
     }
     p.drawPixmap(r.topLeft(), content);
 
-    // Alças de seleção estilo Premiere: quadrados brancos nos cantos de
-    // clipes de áudio selecionados (apenas visuais; o redimensionar é
-    // feito pelas bordas/ferramentas).
-    if (audio && sel && r.width() >= 28 && r.height() >= 18) {
-        const int hs = 5;
-        QColor hc(255, 255, 255);
-        p.fillRect(QRect(r.left() + 1, r.top() + 1, hs, hs), hc);
-        p.fillRect(QRect(r.right() - hs, r.top() + 1, hs, hs), hc);
-        p.fillRect(QRect(r.left() + 1, r.bottom() - hs, hs, hs), hc);
-        p.fillRect(QRect(r.right() - hs, r.bottom() - hs, hs, hs), hc);
-    }
-
     if (m_tool != ToolEnvelope)
         drawKeyframeDiamonds(p, r, c, audio);
 
     QString label = c.name.isEmpty() ? tr.name : c.name;
-    if (c.hasMulticam()) {
-        // Badge do ângulo ativo no playhead (ou no início do clipe, se fora).
-        const double rel = std::max(0.0, m_playhead - c.pos);
-        const int ang = (m_playhead >= c.pos && m_playhead < c.pos + c.dur)
-                            ? c.angleAt(rel) : c.angleAt(0.0);
-        label += QString("  \u00b7  MC %1/%2").arg(ang + 1).arg(c.multicamSources.size());
+
+    // ── Badges de estado (FX/MC/velocidade) ─────────────────────────────
+    // Substituem os sufixos de texto no label ("· FX", "· MC 1/2" ...) que
+    // poluíam o nome. Cada badge é uma caixinha compacta com sigla curta,
+    // na base direita do clipe (como o "fx ..." do Vegas, ref01).
+    struct Badge { QString text; QColor fg; };
+    QVector<Badge> badges;
+    {
+        const bool fx = audio ? c.hasAudioFx() : hasVideoFx(c);
+        if (fx) badges.append({QStringLiteral("FX"), QColor(255, 179, 64)});
+        if (mi && mi->isMesh)
+            badges.append({QStringLiteral("3D"), QColor(140, 190, 255)});
+        if (c.hasMulticam()) {
+            // Ângulo ativo no playhead (ou no início do clipe, se fora).
+            const double rel = std::max(0.0, m_playhead - c.pos);
+            const int ang = (m_playhead >= c.pos && m_playhead < c.pos + c.dur)
+                                ? c.angleAt(rel) : c.angleAt(0.0);
+            badges.append({QString("MC %1/%2").arg(ang + 1)
+                                              .arg(c.multicamSources.size()),
+                           QColor(140, 190, 255)});
+        }
+        if (std::fabs(c.speed - 1.0) > 1e-4)
+            badges.append({QString("%1×").arg(c.speed, 0, 'g', 3),
+                           QColor(160, 230, 160)});
     }
-    if (mi && mi->isMesh)
-        label += QStringLiteral("  \u00b7  3D");
-    if (audio && c.hasAudioFx())
-        label += QString("  \u00b7  FX");
-    if (std::fabs(c.speed - 1.0) > 1e-4)
-        label += QString("  \u00b7  %1\u00d7").arg(c.speed, 0, 'g', 3);
+
     QFont f = p.font();
     f.setPointSizeF(8.5);
     p.setFont(f);
     QFontMetrics fm(f);
-    label = fm.elidedText(label, Qt::ElideRight, std::max(1, r.width() - 10));
-    QRect labelRect(r.left() + 3, r.top() + 2, r.width() - 6, fm.height());
-    QColor textColor = themeColors().clipText;
-    // Mesma anatomia nos dois tipos de clipe (como no Premiere): faixa de nome
-    // no topo, na cor da faixa, com o nome por cima. Áudio usa um tom mais
-    // claro do corpo; vídeo usa a cor da faixa. Só some quando o clipe é
-    // baixo demais para caber.
-    {
-        const int barH = fm.height() + 4;
-        if (r.height() >= barH + 8) {
-            const QColor bar = audio ? fill.lighter(155) : tint;
-            p.fillRect(QRect(r.left() + 1, r.top() + 1, r.width() - 2, barH), bar);
-            textColor = readableTextOn(bar);
-        } else {
-            p.fillRect(labelRect, QColor(0, 0, 0, 110));
-        }
-    }
-    // Ícone de áudio (alto-falante) para clipes de áudio.
-    int textX = r.left() + 5;
-    if (audio) {
-        static QPixmap audioIcon;
-        if (audioIcon.isNull()) {
-            audioIcon = QPixmap(QStringLiteral(":/imagens/audio.svg"));
-            if (!audioIcon.isNull())
-                audioIcon = audioIcon.scaled(14, 14, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        }
-        if (!audioIcon.isNull()) {
-            p.drawPixmap(textX, r.top() + 3, audioIcon);
-            textX += 17;
-        }
-    }
-    p.setPen(textColor);
-    QRect textRect(textX, r.top() + 2, r.right() - 3 - textX, fm.height());
-    p.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter, label);
 
-    if (!audio) {
-        QRect obar(r.left() + 5, r.top() + 22, std::max(1, r.width() - 10), 3);
+    // Largura reservada p/ badges — o label elide antes de invadir.
+    QFont bf = f;
+    bf.setPointSizeF(7.0);
+    bf.setBold(true);
+    QFontMetrics bfm(bf);
+    const bool drawBadges = !badges.isEmpty() && r.width() >= 56
+                            && r.height() >= 18;
+
+    // Badges desenhados da direita para a esquerda na linha `by`.
+    const auto drawBadgeRow = [&](int by) {
+        p.setFont(bf);
+        int bx = r.right() - 4;
+        const int bh = 13;
+        for (int i = badges.size() - 1; i >= 0; --i) {
+            const int tw = bfm.horizontalAdvance(badges[i].text);
+            const int bw = tw + 8;
+            bx -= bw;
+            if (bx < r.left() + 4) break; // sem espaço: pula os restantes
+            const QRect br(bx, by, bw, bh);
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, 150));
+            p.drawRoundedRect(br, 3, 3);
+            p.setPen(QPen(QColor(255, 255, 255, 70), 1));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(br, 3, 3);
+            p.setPen(badges[i].fg);
+            p.drawText(br, Qt::AlignCenter, badges[i].text);
+            bx -= 2;
+        }
+        p.setFont(f);
+    };
+
+    // Sem barra de nome (paridade Vegas, docs/ref/vegas23 — vídeo e áudio):
+    // as thumbs/waveform ocupam o clipe inteiro até a borda superior; o
+    // nome aparece só no hover; os badges vão para a base direita.
+    if (hover && c.id != m_hoverCornerClip && !label.isEmpty()
+        && r.width() >= 44 && r.height() >= 16) {
+        label = fm.elidedText(label, Qt::ElideRight, r.width() - 14);
+        const int tw = fm.horizontalAdvance(label) + 10;
+        const QRect nb(r.left() + 3, r.top() + 2,
+                       qMin(tw, r.width() - 6), fm.height() + 3);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 145));
+        p.drawRoundedRect(nb, 3, 3);
+        p.setPen(QColor(0xEA, 0xEA, 0xEA));
+        p.drawText(nb, Qt::AlignCenter, label);
+    }
+    if (drawBadges)
+        drawBadgeRow(r.bottom() - 3 - 13);
+
+    // Barra de opacidade: só com a ferramenta Envelope (fora dela é ruído
+    // permanente no clipe — o Vegas só mostra envelopes quando pedidos).
+    if (!audio && m_tool == ToolEnvelope) {
+        QRect obar(r.left() + 5, r.top() + 4, std::max(1, r.width() - 10), 3);
         const int w = (int)(obar.width() * c.opacity);
         p.fillRect(obar, QColor(0, 0, 0, 110));
         p.fillRect(QRect(obar.x(), obar.y(), w, obar.height()), QColor(255, 255, 255, 190));
@@ -210,15 +247,8 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
         p.drawPath(tab);
     }
 
-    const QString range = fmtRuler(c.in) + " \u2013 " + fmtRuler(c.in + c.dur);
-    f.setPointSizeF(7.5);
-    p.setFont(f);
-    QFontMetrics fm2(f);
-    const QString rng = fm2.elidedText(range, Qt::ElideRight, std::max(1, r.width() - 10));
-    QRect rangeRect(r.left() + 3, r.bottom() - fm2.height() - 2, r.width() - 6, fm2.height());
-    p.fillRect(rangeRect, QColor(0, 0, 0, 110));
-    p.setPen(themeColors().clipText);
-    p.drawText(rangeRect, Qt::AlignLeft | Qt::AlignVCenter, rng);
+    // Chip de range (in–out do clipe) agora é desenhado só no hover, em
+    // renderOverlays — o rodapé fica limpo fora do mouse em cima, como Vegas.
 }
 
 void TimelineWidget::drawTextClipBody(QPainter& p, const QRect& r, const Clip& c) {
@@ -247,16 +277,19 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
                                        const QString& path, const QColor& tint) {
     if (path.isEmpty() || r.width() < 2) return;
     const qreal hue = tint.hslHueF() < 0.0 ? 0.58 : tint.hslHueF();
-    const qreal sat = tint.hslSaturationF() > 0.0 ? qMin(0.9, tint.hslSaturationF() + 0.15) : 0.7;
+    const qreal sat = tint.hslSaturationF() > 0.0 ? tint.hslSaturationF() : 0.7;
+    // Paleta Vegas (docs/ref/vegas23): corpo no tom ESCURO da cor da faixa
+    // (verde #28643c) e waveform no tom CLARO do mesmo matiz (#50c878).
+    // Chapado — Vegas não usa gradiente nem sombra no corpo do evento.
+    const QColor bodyC = QColor::fromHslF(hue, sat, 0.275);
+    const QColor waveC = QColor::fromHslF(hue, qMin(0.95, sat + 0.10), 0.55);
 
     MediaCache& cache = MediaCache::instance();
     if (!cache.hasPeaks(path, c.audioStreamIndex)) {
         cache.requestPeaks(path, c.audioStreamIndex);
-        QLinearGradient bg(r.topLeft(), r.bottomLeft());
-        bg.setColorAt(0.0, QColor::fromHslF(hue, sat, 0.32));
-        bg.setColorAt(1.0, QColor::fromHslF(hue, sat, 0.26));
-        p.fillRect(r, bg);
-        p.setPen(QPen(QColor(255, 255, 255, 40), 1));
+        p.fillRect(r, bodyC);
+        // onda provisória (placeholder enquanto carrega peaks)
+        p.setPen(QPen(waveC, 1.0));
         p.drawLine(r.left(), r.center().y(), r.right(), r.center().y());
         return;
     }
@@ -268,28 +301,10 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
     const double dur = c.dur;
     const int midY = r.center().y();
     const double amp = qMax(2.0, r.height() / 2.0 - 3.0);
-    const bool sel = isSelected(c.id);
-    const bool sel2 = !sel && isSecondarySelected(c.id);
 
-    // Corpo do clipe com gradiente mais limpo
-    {
-        QLinearGradient bg(r.topLeft(), r.bottomLeft());
-        if (sel) {
-            bg.setColorAt(0.0, QColor::fromHslF(hue, sat, 0.52));
-            bg.setColorAt(1.0, QColor::fromHslF(hue, sat, 0.38));
-        } else if (sel2) {
-            bg.setColorAt(0.0, QColor::fromHslF(hue, sat, 0.42));
-            bg.setColorAt(1.0, QColor::fromHslF(hue, sat, 0.32));
-        } else {
-            bg.setColorAt(0.0, QColor::fromHslF(hue, sat, 0.38));
-            bg.setColorAt(1.0, QColor::fromHslF(hue, sat, 0.28));
-        }
-        p.fillRect(r, bg);
-    }
-
-    // Linha central mais sutil
-    p.setPen(QPen(QColor(0, 0, 0, 70), 1));
-    p.drawLine(x0, midY, x1, midY);
+    // Corpo chapado na cor escura da faixa. Vegas não tem gradiente nem
+    // linha central: o fundo é uniforme e a onda se destaca por si.
+    p.fillRect(r, bodyC);
 
     if (pk.min.isEmpty()) return;
 
@@ -333,70 +348,53 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    QPainterPath fillPath;
-    QPainterPath linePath;
-    bool first = true;
+    // Silhueta da onda: envelope de cima (esq→dir) + de baixo (dir→esq)
+    // num único polígono fechado. A construção anterior só tracejava o topo
+    // no linePath e fechava o fill só com o bottom — o preenchimento saía
+    // como diagonais/barras em vez da forma da onda.
+    const int cols = x1 - x0 + 1;
+    QVector<int> tops(cols);
+    QVector<int> bots(cols);
+    bool anyWave = false;
     for (int x = x0; x <= x1; ++x) {
         float mn = 0.0f, mx = 0.0f;
         colMinMax(x, mn, mx);
         const float absPeak = std::max(std::fabs(mx), std::fabs(mn));
+        const int i = x - x0;
         if (absPeak <= 8e-5f) {
-            if (!first) {
-                // manter continuidade suave
-                const int yMid = midY;
-                if (first) { fillPath.moveTo(x, yMid); linePath.moveTo(x, yMid); first = false; }
-                else { fillPath.lineTo(x, yMid); linePath.lineTo(x, yMid); }
-            }
+            tops[i] = bots[i] = midY;
             continue;
         }
-        const int top = qBound(r.top() + 1, (int)std::lround(midY - mx * amp * gain), r.bottom() - 1);
-        const int bot = qBound(r.top() + 1, (int)std::lround(midY - mn * amp * gain), r.bottom() - 1);
-        if (top > bot) continue;
-        if (first) {
-            fillPath.moveTo(x, midY);
-            linePath.moveTo(x, top);
-            first = false;
-        }
-        linePath.lineTo(x, top);
-    }
-    // fechar fill
-    for (int x = x1; x >= x0; --x) {
-        float mn = 0.0f, mx = 0.0f;
-        colMinMax(x, mn, mx);
-        const float absPeak = std::max(std::fabs(mx), std::fabs(mn));
-        if (absPeak <= 8e-5f) {
-            fillPath.lineTo(x, midY);
+        const int top = qBound(r.top() + 1,
+                               (int)std::lround(midY - mx * amp * gain),
+                               r.bottom() - 1);
+        const int bot = qBound(r.top() + 1,
+                               (int)std::lround(midY - mn * amp * gain),
+                               r.bottom() - 1);
+        if (top > bot) {
+            tops[i] = bots[i] = midY;
             continue;
         }
-        const int bot = qBound(r.top() + 1, (int)std::lround(midY - mn * amp * gain), r.bottom() - 1);
-        fillPath.lineTo(x, bot);
+        tops[i] = top;
+        bots[i] = bot;
+        anyWave = true;
     }
-    fillPath.closeSubpath();
 
-    // Sombra da waveform pra destacar
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0, 0, 0, 60));
-    p.translate(0, 1);
-    p.drawPath(fillPath);
-    p.translate(0, -1);
+    if (anyWave) {
+        QPainterPath fillPath;
+        fillPath.moveTo(x0, tops[0]);
+        for (int x = x0 + 1; x <= x1; ++x)
+            fillPath.lineTo(x, tops[x - x0]);
+        for (int x = x1; x >= x0; --x)
+            fillPath.lineTo(x, bots[x - x0]);
+        fillPath.closeSubpath();
 
-    // Fill da waveform
-    QLinearGradient wf(r.topLeft(), r.bottomLeft());
-    wf.setColorAt(0.0, QColor(235, 245, 255, 230));
-    wf.setColorAt(0.5, QColor(210, 230, 255, 210));
-    wf.setColorAt(1.0, QColor(190, 215, 255, 190));
-    p.setBrush(wf);
-    p.drawPath(fillPath);
-
-    // Contorno da waveform
-    p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(QColor(255, 255, 255, 160), 1));
-    p.drawPath(linePath);
-
-    // Segundo contorno mais fino pra dar definição
-    p.setPen(QPen(QColor(120, 170, 255, 90), 0.8));
-    QPainterPath linePath2 = linePath;
-    p.drawPath(linePath2);
+        // Fill chapado no tom claro; o antialiasing faz a transição para o
+        // corpo escuro (Vegas não desenha contorno mais claro por cima).
+        p.setPen(Qt::NoPen);
+        p.setBrush(waveC);
+        p.drawPath(fillPath);
+    }
 
     p.restore();
 }
@@ -448,8 +446,8 @@ void TimelineWidget::drawVideoThumbs(QPainter& p, const QRect& r, const Clip& c,
         return;
     }
 
-    const int sliceW = 96;
-    const int maxSlices = 20;
+    const int sliceW = 60;
+    const int maxSlices = 30;
     const int n = std::clamp(std::max(1, r.width() / sliceW), 1, maxSlices);
 
     QList<double> want;
@@ -629,6 +627,14 @@ void TimelineWidget::drawTransitionIndicator(QPainter& p, const QRect& r,
     QString label;
     if (type == QStringLiteral("dissolve"))
         label = tr("Dissolver");
+    else if (type == QStringLiteral("zoom"))
+        label = tr("Zoom");
+    else if (type == QStringLiteral("slide"))
+        label = tr("Slide");
+    else if (type == QStringLiteral("spin"))
+        label = tr("Girar");
+    else if (type == QStringLiteral("blur"))
+        label = tr("Desfoque");
     else if (type == QStringLiteral("wipeleft"))
         label = tr("Wipe \u2190");
     else if (type == QStringLiteral("wiperight"))

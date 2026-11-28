@@ -22,6 +22,8 @@
 #include "ui/monitor/MonitorUtils.h"
 #include "colombina/generators.h"
 #include "colombina/render/TextRender.h"
+#include "colombina/render/Transition.h"
+#include "colombina/render/TransitionBlur.h"
 // DSP dos efeitos de áudio (AudioFx/GraphicEq/ParametricEqDsp) e os helpers
 // de diagnóstico/config do preview (playDbg/audioDbg/composeDbg/
 // previewAudioFormat/desengasgaIntervalMs) — vidrados em
@@ -207,6 +209,11 @@ void PreviewWidget::renderFrame(QPainter& p) {
 
     const double pw = m_project->width;
     const double ph = m_project->height;
+
+    // Estado único da transição (mesmo avaliador do card e do export).
+    transition::State transState;
+    if (m_transAlpha >= 0.0)
+        transState = transition::evaluate(m_transSpec, m_transAlpha);
 
     // Área útil do monitor.
     const QRect work = m_videoRect.adjusted(12, 12, -12, -12);
@@ -402,10 +409,20 @@ void PreviewWidget::renderFrame(QPainter& p) {
 
             if (clipFrame.isNull()) return;
 
-            // Transição (mesma faixa): o clipe de trás por baixo
+            // Transição (mesma faixa): o clipe de trás por baixo.
             if (topClip && c->id == topClip->id && m_transAlpha >= 0.0 && !m_underFrame.isNull()) {
                 Layer u;
                 u.frame = m_underFrame;
+                if (transState.blurBack > 0.0) {
+                    const int radius = std::max(
+                        1, (int)std::lround(transState.blurBack * u.frame.width()));
+                    transition::boxBlur(u.frame, radius);
+                }
+                u.s = transState.sBack;
+                u.rot = transState.rotBack;
+                u.x = transState.dxBack * pw;
+                u.y = transState.dyBack * ph;
+                u.alpha = transState.aBack;
                 layers.append(u);
             }
 
@@ -422,15 +439,16 @@ void PreviewWidget::renderFrame(QPainter& p) {
             if (c->fadeIn > 1e-6) alpha *= std::min(1.0, rel / c->fadeIn);
             if (c->fadeOut > 1e-6) alpha *= std::min(1.0, (c->dur - rel) / c->fadeOut);
             if (topClip && c->id == topClip->id && m_transAlpha >= 0.0) {
-                if (m_transType == QStringLiteral("dissolve")) alpha *= m_transAlpha;
-                else if (m_transType == QStringLiteral("wipeleft")) L.ox = pw * (1.0 - m_transAlpha);
-                else if (m_transType == QStringLiteral("wiperight")) L.ox = -pw * (1.0 - m_transAlpha);
-                else if (m_transType == QStringLiteral("wipeup")) L.oy = ph * (1.0 - m_transAlpha);
-                else if (m_transType == QStringLiteral("wipedown")) L.oy = -ph * (1.0 - m_transAlpha);
-                else if (m_transType == QStringLiteral("wipetl")) { L.ox = pw * (1.0 - m_transAlpha); L.oy = ph * (1.0 - m_transAlpha); }
-                else if (m_transType == QStringLiteral("wipetr")) { L.ox = -pw * (1.0 - m_transAlpha); L.oy = ph * (1.0 - m_transAlpha); }
-                else if (m_transType == QStringLiteral("wipebr")) { L.ox = -pw * (1.0 - m_transAlpha); L.oy = -ph * (1.0 - m_transAlpha); }
-                else if (m_transType == QStringLiteral("wipebl")) { L.ox = pw * (1.0 - m_transAlpha); L.oy = -ph * (1.0 - m_transAlpha); }
+                if (transState.blurFront > 0.0) {
+                    const int radius = std::max(
+                        1, (int)std::lround(transState.blurFront * L.frame.width()));
+                    transition::boxBlur(L.frame, radius);
+                }
+                L.s *= transState.sFront;
+                L.rot += transState.rotFront;
+                L.ox = transState.dxFront * pw;
+                L.oy = transState.dyFront * ph;
+                alpha *= transState.aFront;
             }
             L.alpha = alpha;
             L.alpha *= std::clamp(t.opacity, 0.0, 1.0);
@@ -598,21 +616,27 @@ void PreviewWidget::renderFrame(QPainter& p) {
                              && !singleFrame.isNull() && !m_underFrame.isNull();
     if (!singleFrame.isNull() && frameOwned) {
         if (transActive) {
-            drawLayer(p, m_underFrame, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, k,
+            QImage under = m_underFrame;
+            if (transState.blurBack > 0.0) {
+                const int radius = std::max(
+                    1, (int)std::lround(transState.blurBack * under.width()));
+                transition::boxBlur(under, radius);
+            }
+            drawLayer(p, under, transState.sBack, transState.rotBack,
+                      transState.dxBack * pw, transState.dyBack * ph,
+                      transState.aBack, 1.0, 1.0, k,
                       canvas.center().x(), canvas.center().y(), canvas);
-            double ox = 0.0, oy = 0.0;
-            if (m_transType == QStringLiteral("wipeleft")) ox = pw * (1.0 - m_transAlpha);
-            else if (m_transType == QStringLiteral("wiperight")) ox = -pw * (1.0 - m_transAlpha);
-            else if (m_transType == QStringLiteral("wipeup")) oy = ph * (1.0 - m_transAlpha);
-            else if (m_transType == QStringLiteral("wipedown")) oy = -ph * (1.0 - m_transAlpha);
-            else if (m_transType == QStringLiteral("wipetl")) { ox = pw * (1.0 - m_transAlpha); oy = ph * (1.0 - m_transAlpha); }
-            else if (m_transType == QStringLiteral("wipetr")) { ox = -pw * (1.0 - m_transAlpha); oy = ph * (1.0 - m_transAlpha); }
-            else if (m_transType == QStringLiteral("wipebr")) { ox = -pw * (1.0 - m_transAlpha); oy = -ph * (1.0 - m_transAlpha); }
-            else if (m_transType == QStringLiteral("wipebl")) { ox = pw * (1.0 - m_transAlpha); oy = -ph * (1.0 - m_transAlpha); }
-            double a = clipAlpha;
-            if (m_transType == QStringLiteral("dissolve")) a *= m_transAlpha;
-            drawLayer(p, singleFrame, S, rot, tx, ty, a, SX, SY, k,
-                      canvas.center().x(), canvas.center().y(), canvas, ox, oy);
+
+            QImage front = singleFrame;
+            if (transState.blurFront > 0.0) {
+                const int radius = std::max(
+                    1, (int)std::lround(transState.blurFront * front.width()));
+                transition::boxBlur(front, radius);
+            }
+            drawLayer(p, front, S * transState.sFront, rot + transState.rotFront,
+                      tx, ty, clipAlpha * transState.aFront, SX, SY, k,
+                      canvas.center().x(), canvas.center().y(), canvas,
+                      transState.dxFront * pw, transState.dyFront * ph);
         } else {
             drawLayer(p, singleFrame, S, rot, tx, ty, clipAlpha, SX, SY, k,
                       canvas.center().x(), canvas.center().y(), canvas);

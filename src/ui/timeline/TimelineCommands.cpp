@@ -291,7 +291,6 @@ void TimelineCommands::cutAndDelete(TimelineWidget* tl, bool ripple) {
 
 void TimelineCommands::razorSplitAt(TimelineWidget* tl, double t) {
     if (!tl || !tl->project()) return;
-    emit tl->editStart();
 
     QStringList toSplit;
     auto consider = [&](const Clip& c) {
@@ -302,6 +301,12 @@ void TimelineCommands::razorSplitAt(TimelineWidget* tl, double t) {
         for (const Clip& c : tr.clips) consider(c);
     for (Track& tr : tl->project()->audioTracks)
         for (const Clip& c : tr.clips) consider(c);
+
+    // Sem alvo: não empurra undo nem emite modified().
+    if (toSplit.isEmpty()) return;
+
+    emit tl->undoLabel(QObject::tr("Dividir clipes"));
+    emit tl->editStart();
 
     QStringList handled;
     for (const QString& id : toSplit) {

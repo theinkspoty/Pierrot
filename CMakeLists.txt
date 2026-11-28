@@ -123,6 +123,8 @@ set(COLOMBINA_HEADERS
     src/colombina/models/ClipAttrs.h
     src/colombina/ffmpeg/MediaCache.h
     src/colombina/ffmpeg/ProxyManager.h
+    src/colombina/ffmpeg/ProxyArgs.h
+    src/colombina/ffmpeg/HwEncode.h
     src/colombina/ffmpeg/SourcePool.h
     src/colombina/ffmpeg/FramePipeline.h
     src/colombina/ffmpeg/FrameCache.h
@@ -144,6 +146,8 @@ set(COLOMBINA_HEADERS
     src/colombina/render/MesaRenderer.h
     src/colombina/render/Math3D.h
     src/colombina/render/TextRender.h
+    src/colombina/render/Transition.h
+    src/colombina/render/TransitionBlur.h
     src/colombina/generators.h
     src/colombina/util.h
     src/colombina/CrashReporter.h
@@ -453,6 +457,17 @@ target_link_libraries(tst_math3d PRIVATE
 )
 add_test(NAME tst_math3d COMMAND tst_math3d)
 
+# tst_transitions: avaliador único de transições (card/preview/export).
+add_executable(tst_transitions
+    tests/tst_transitions.cpp
+)
+target_include_directories(tst_transitions PRIVATE src src/colombina/ofx/sdk)
+target_link_libraries(tst_transitions PRIVATE
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+)
+add_test(NAME tst_transitions COMMAND tst_transitions)
+
 add_executable(tst_serialization
     tests/tst_serialization.cpp
     src/colombina/models/Project.cpp
@@ -526,6 +541,18 @@ target_link_libraries(tst_exporter PRIVATE
     ${CMAKE_DL_LIBS}
 )
 add_test(NAME tst_exporter COMMAND tst_exporter)
+
+# tst_proxy_args: contrato puro da montagem de args do proxy (NVENC vs
+# libx264, extensão do temp, -an/-sn). Header-only — sem ffmpeg nem FFmpeg.
+add_executable(tst_proxy_args
+    tests/tst_proxy_args.cpp
+)
+target_include_directories(tst_proxy_args PRIVATE src src/colombina/ofx/sdk)
+target_link_libraries(tst_proxy_args PRIVATE
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+)
+add_test(NAME tst_proxy_args COMMAND tst_proxy_args)
 
 # tst_audio_conform: contrato do AudioConformCache consumido pelo MixerWidget —
 # leitura posicional de um PCM com lacunas (regiões ainda não descodificadas

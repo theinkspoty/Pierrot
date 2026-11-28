@@ -67,7 +67,7 @@ void PreviewProfiler::add(const Frame& f) {
     m_stallMs = f.stallNs / 1e6;
     if (m_stallMs > m_stallMaxMs) m_stallMaxMs = m_stallMs;
     m_stallTotalMs += m_stallMs;
-    if (m_stallMs > 1.0) ++m_stallEvents;
+    if (m_stallMs > 5.0) ++m_stallEvents;
 
     const double end = f.playhead + 1.0 / std::max(1.0, f.fps);
     if (m_spanStart < 0.0 || f.playhead < m_spanStart) m_spanStart = f.playhead;

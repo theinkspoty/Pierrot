@@ -203,6 +203,15 @@ void EffectsWidget::buildTree() {
     auto* dissolve = addFolder(videoTree, videoTr, tr("Dissolve"));
     addEffectItem(dissolve, tr("Dissolve"), QStringLiteral("trans:dissolve"),
                   tr("Crossfade quando o próximo clipe se sobrepõe"));
+    auto* motion = addFolder(videoTree, videoTr, tr("Motion"));
+    addEffectItem(motion, tr("Zoom"), QStringLiteral("trans:zoom"),
+                  tr("O próximo clipe entra ampliado e assenta em 1.0"));
+    addEffectItem(motion, tr("Slide Left"), QStringLiteral("trans:slide"),
+                  tr("O próximo clipe desliza da direita"));
+    addEffectItem(motion, tr("Spin"), QStringLiteral("trans:spin"),
+                  tr("O próximo clipe gira enquanto entra"));
+    addEffectItem(motion, tr("Blur"), QStringLiteral("trans:blur"),
+                  tr("Desfoca o clipe de saída durante a transição"));
     auto* wipe = addFolder(videoTree, videoTr, tr("Wipe"));
     addEffectItem(wipe, tr("Wipe Left"), QStringLiteral("trans:wipeleft"));
     addEffectItem(wipe, tr("Wipe Right"), QStringLiteral("trans:wiperight"));

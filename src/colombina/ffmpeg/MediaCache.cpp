@@ -36,7 +36,9 @@ constexpr int kMaxDiskThumbs = 4096;
 // (~2,4 MB por 5 min de áudio a 1000 bps). Sem ele, reabrir um projeto com
 // LRU estourado re-decodificava o stream de áudio INTEIRO para a waveform.
 constexpr int kMaxDiskPeaks = 512;
-constexpr quint32 kPeaksMagic = 0x504B5331; // "PKS1"
+constexpr quint32 kPeaksMagic = 0x504B5332; // "PKS2" — v2: min/máx por
+// amostra (frameBuckets); a v1 gravava o range do frame inteiro num bucket
+// só e a onda saía como penteira. Bump invalida caches antigos no disco.
 constexpr qint32 kPeaksMaxBuckets = 2'500'000;
 
 QImage loadImageThumb(const QString& path, int maxWidth) {

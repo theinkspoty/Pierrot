@@ -397,6 +397,12 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
         if (m_tool == ToolScissors) {
             m_dragMode = Razor;
             m_razorT = std::max(0.0, snapTime(t));
+            // Alvo do corte: o clipe sob o cursor (estilo Premiere). Clique em
+            // área vazia não corta nada (m_razorClipId fica vazio e o release
+            // ignora) — o corte global de todos os clipes em `t` fica para o
+            // atalho/tecla (TimelineCommands::razorSplitAt).
+            Clip* rc = clipAt(row, audio, t);
+            m_razorClipId = rc ? rc->id : QString();
             m_dragStart = e->pos();
             update();
             return;

@@ -420,8 +420,8 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
         m_proxies = new QCheckBox(tr("Usar proxies em previews e pan/crop (alta resolução)"), page);
         m_proxies->setChecked(s.value("proxiesEnabled", true).toBool());
         m_proxies->setToolTip(tr("Gera versões leves (H.264 baixo bitrate) de vídeos "
-                                  "2K ou maiores para preview, pan/crop e thumbnails. "
-                                  "A exportação sempre usa o original."));
+                                  "a partir do limiar abaixo para preview, pan/crop e "
+                                  "thumbnails. A exportação sempre usa o original."));
         perfLay->addWidget(m_proxies);
         // Limiar do proxy: a política "só 2K+ ganha proxy" (2560) deixava
         // fontes 2048×1152 sem proxy e o corte pagava ~1s de GOP do original.
@@ -431,7 +431,7 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
         m_proxyMinWidth->setRange(320, 8192);
         m_proxyMinWidth->setSingleStep(128);
         m_proxyMinWidth->setSuffix(tr(" px"));
-        m_proxyMinWidth->setValue(s.value("proxyMinWidth", 2560).toInt());
+        m_proxyMinWidth->setValue(s.value("proxyMinWidth", 1920).toInt());
         m_proxyMinWidth->setToolTip(tr("Vídeos com largura >= este valor ganham proxy "
                                        "leve para o preview. Baixe para 1920/2048 se o "
                                        "computador aguentar — arquivos 2K também ganham "
@@ -441,6 +441,27 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
         proxyRow->addWidget(m_proxyMinWidth);
         proxyRow->addStretch(1);
         perfLay->addLayout(proxyRow);
+        // Geração do proxy: hardware (GPU) e prioridade do processo filho.
+        m_proxyHwEncode = new QCheckBox(tr("Gerar proxy por hardware (GPU)"), page);
+        m_proxyHwEncode->setChecked(s.value("proxyHwEncode", true).toBool());
+        m_proxyHwEncode->setToolTip(tr("Pipeline completo na placa: decodificação "
+                                       "(NVDEC) + escala (scale_cuda) + encode "
+                                       "(NVENC). Sem NVENC o Pierrot cai no "
+                                       "libx264 automaticamente."));
+        perfLay->addWidget(m_proxyHwEncode);
+        auto* proxyNiceRow = new QHBoxLayout;
+        auto* proxyNiceLbl = new QLabel(tr("Prioridade do processo de proxy:"), page);
+        m_proxyNice = new QSpinBox(page);
+        m_proxyNice->setRange(0, 19);
+        m_proxyNice->setValue(s.value("proxyNice", 15).toInt());
+        m_proxyNice->setToolTip(tr("0 = mesma prioridade da interface; 15 = baixa "
+                                   "(padrão). Quanto mais alto, menos a geração de "
+                                   "proxy atrapalha o resto do sistema."));
+        proxyNiceLbl->setToolTip(m_proxyNice->toolTip());
+        proxyNiceRow->addWidget(proxyNiceLbl);
+        proxyNiceRow->addWidget(m_proxyNice);
+        proxyNiceRow->addStretch(1);
+        perfLay->addLayout(proxyNiceRow);
         auto* perfHint = new QLabel(tr("Transfere a decodificação de vídeo para a "
                                        "placa de vídeo, aliviando a CPU (útil em 4K e "
                                        "projetos com muitos cortes). Se algum arquivo "
@@ -975,6 +996,8 @@ void SettingsDialog::accept() {
     ProxyManager::instance().setEnabled(m_proxies->isChecked());
     s.setValue("proxyMinWidth", m_proxyMinWidth->value());
     ProxyManager::instance().setThresholdWidth(m_proxyMinWidth->value());
+    s.setValue("proxyHwEncode", m_proxyHwEncode->isChecked());
+    s.setValue("proxyNice", m_proxyNice->value());
     s.setValue("exportHwEncode", m_hwEncode->isChecked());
     s.setValue("exportHwDevice", m_hwGpu ? m_hwGpu->currentData().toString() : QString());
     s.setValue("graphSensitivity", m_graphSens->value());

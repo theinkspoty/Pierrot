@@ -310,7 +310,12 @@ void TimelineWidget::pasteAttributes() {
     // assim nenhum efeito (cor, LAINKA, Motion, plugins…) fica de fora.
     QJsonObject obj = clipattrs::toJson(src);
     // Transição é relação de sobreposição na timeline, não atributo do clipe.
+    // Transição é uma relação com o clipe seguinte, não um atributo colável.
     obj.remove(QStringLiteral("transitionType"));
+    obj.remove(QStringLiteral("transitionDuration"));
+    obj.remove(QStringLiteral("transitionEasing"));
+    obj.remove(QStringLiteral("transitionDirection"));
+    obj.remove(QStringLiteral("transitionIntensity"));
 
     auto drop = [&obj](const QStringList& keys) {
         for (const QString& k : keys) obj.remove(k);

@@ -5,6 +5,8 @@
 
 #include "ProxyManager.h"
 
+#include "HwEncode.h"
+#include "ProxyArgs.h"
 #include "laartman/Decoder.h"
 
 #include <QStandardPaths>
@@ -20,20 +22,47 @@
 #include <QSettings>
 #include <QtDebug>
 
+#ifdef Q_OS_UNIX
+#include <sys/resource.h>
+#endif
+
 namespace {
 
 QString ffmpegExe() {
     return QStringLiteral("ffmpeg");
+}
+
+// Prioridade ABSOLUTA do processo filho (padrão nice 15): a fila de proxy
+// roda em background e não pode disputar CPU em igualdade com a UI/testes —
+// é o que editores profissionais fazem (render abaixo da prioridade da app).
+// setpriority (não `nice -n`): o comando nice é RELATIVO ao nice do pai e o
+// shell/app podem nascer com nice negativo (ex.: -4 → nice -n 15 virava 11).
+// proxyNice=0 desliga; env PIERROT_PROXY_NICE sobrescreve na largada.
+int proxyNiceLevel() {
+    bool ok = false;
+    const int envN = qEnvironmentVariableIntValue("PIERROT_PROXY_NICE", &ok);
+    if (ok && envN >= 0) return envN;
+    return QSettings().value(QStringLiteral("proxyNice"), 15).toInt();
+}
+
+// HW encode no proxy: default LIGADO (proxyHwEncode). Env
+// PIERROT_PROXY_HW=0/1 força; só NVENC é aceito (ver HwEncode.h).
+bool proxyHwEncodeEnabled() {
+    const QByteArray env = qgetenv("PIERROT_PROXY_HW");
+    if (!env.isEmpty())
+        return env != "0" && env != "false" && env != "off";
+    return QSettings().value(QStringLiteral("proxyHwEncode"), true).toBool();
 }
 }
 
 // ── ProxyWorker ─────────────────────────────────────────────────────────
 
 void ProxyWorker::process(const QString& srcPath, const QString& proxyPath) {
-    // Transcoda para H.264 baixo bitrate, metade da largura (mantém AR),
-    // vídeo-apenas (-an). Escala 1920 na maior dimensão (suficiente p/ preview)
-    // mantendo o aspect ratio. Gera um arquivo temporário e move por cima só
-    // quando terminado, para nunca deixar um proxy parcial.
+    // Transcoda para H.264 baixo bitrate, escala 1920 na maior dimensão
+    // (mantém AR), vídeo-apenas (-an). Pipeline GPU completo quando há
+    // NVENC+scale_cuda (decode+resize+encode na placa); senão libx264.
+    // Gera arquivo temporário e move por cima só quando terminado, para
+    // nunca deixar um proxy parcial.
     // O temporário PRECISA manter a extensão do container: com "...mp4.tmp" o
     // ffmpeg não consegue inferir o formato de saída e aborta com exit 234
     // ("Unable to choose an output format"), o que fazia TODA geração de proxy
@@ -41,39 +70,71 @@ void ProxyWorker::process(const QString& srcPath, const QString& proxyPath) {
     const QString tmp = proxyPath + QStringLiteral(".tmp.mp4");
     QFile::remove(tmp);
 
-    QProcess proc;
-    QStringList args;
-    args << QStringLiteral("-y")
-         << QStringLiteral("-i") << srcPath
-         << QStringLiteral("-vf") << QStringLiteral("scale='min(1920,iw)':-2")
-         << QStringLiteral("-c:v") << QStringLiteral("libx264")
-         << QStringLiteral("-preset") << QStringLiteral("veryfast")
-         << QStringLiteral("-crf") << QStringLiteral("28")
-         << QStringLiteral("-an")
-         << QStringLiteral("-sn")
-         << tmp;
+    const bool hwOn = proxyHwEncodeEnabled();
+    const QString hwCodec = hwOn ? detectProxyHwEncoder() : QString();
+    const bool gpuPipeline = hwOn && detectProxyGpuPipeline();
+    QStringList ffArgs = buildProxyVideoArgs(srcPath, tmp, hwCodec, gpuPipeline);
 
-    proc.start(ffmpegExe(), args);
-    if (!proc.waitForStarted(5000)) {
+    QProcess proc;
+    const int niceLevel = proxyNiceLevel();
+
+    auto startAndWait = [&](const QStringList& args) -> int {
+        // Retorna exit code, ou -1 se não iniciou, -2 se timeout.
+        proc.start(ffmpegExe(), args);
+        if (!proc.waitForStarted(5000)) return -1;
+#ifdef Q_OS_UNIX
+        if (niceLevel > 0) {
+            // Prioridade absoluta após o start (setpriority não é relativa).
+            setpriority(PRIO_PROCESS, static_cast<id_t>(proc.processId()),
+                        niceLevel);
+        }
+#else
+        Q_UNUSED(niceLevel);
+#endif
+        if (!proc.waitForFinished(1200000)) { // 20 min de teto
+            proc.kill();
+            proc.waitForFinished(2000);
+            return -2;
+        }
+        return proc.exitCode();
+    };
+
+    // Sempre loga o caminho escolhido (GPU/software) — sem isso dá pra
+    // confundir "NVENC não detectado" com "fila travada" só olhando o silêncio.
+    const QByteArray encLabel =
+        hwCodec.isEmpty() ? QByteArrayLiteral("libx264") : hwCodec.toUtf8();
+    qInfo("[proxy] encode=%s pipeline=%s nice=%d",
+          encLabel.constData(), gpuPipeline ? "gpu" : "cpu-scale", niceLevel);
+
+    int code = startAndWait(ffArgs);
+    // Fallback: o pipeline GPU falhou (fonte sem nvdec, codec raro, driver).
+    // Re-tenta 1× em software puro antes de desistir do arquivo.
+    if (gpuPipeline && code != 0) {
+        qWarning("[proxy] pipeline GPU falhou (exit %d) em %s — fallback software",
+                 code, qPrintable(srcPath));
+        QFile::remove(tmp);
+        ffArgs = buildProxyVideoArgs(srcPath, tmp, QString(), false);
+        code = startAndWait(ffArgs);
+    }
+
+    if (code == -1) {
         qWarning("[proxy] nao consegui iniciar ffmpeg para %s: %s",
                  qPrintable(srcPath), qPrintable(proc.errorString()));
         emit proxyFailed(srcPath);
         return;
     }
-    if (!proc.waitForFinished(1200000)) { // 20 min de teto
-        proc.kill();
-        proc.waitForFinished(2000);
+    if (code == -2) {
         qWarning("[proxy] tempo esgotado (20 min) em %s", qPrintable(srcPath));
         emit proxyFailed(srcPath);
         return;
     }
-    if (proc.exitCode() != 0 || !QFileInfo::exists(tmp)) {
+    if (code != 0 || !QFileInfo::exists(tmp)) {
         // A falha era silenciosa: o preview só continuava usando o original e
         // nada indicava por quê. A cauda do stderr do ffmpeg é o que separa
         // "codec ausente", "disco cheio" e "fonte corrompida".
         const QByteArray errTail = proc.readAllStandardError().right(600);
         qWarning("[proxy] ffmpeg falhou (exit %d) em %s\n%s",
-                 proc.exitCode(), qPrintable(srcPath), errTail.constData());
+                 code, qPrintable(srcPath), errTail.constData());
         QFile::remove(tmp);
         emit proxyFailed(srcPath);
         return;

@@ -25,6 +25,7 @@
 #include <QLinearGradient>
 #include <QCheckBox>
 #include <QCursor>
+#include <QDateTime>
 #include <QList>
 #include <QApplication>
 #include <QMouseEvent>
@@ -113,10 +114,26 @@ TimelineWidget::TimelineWidget(QWidget* parent) : QWidget(parent) {
         m_viewTop = v;
         refreshView();
     });
+    // Coalesce: várias waveforms/thumbs prontas em sequência não disparam
+    // N invalidações de cena — uma por frame é suficiente.
     connect(&MediaCache::instance(), &MediaCache::waveformReady, this,
-            [this](const QString&, int) { invalidateScene(); });
+            [this](const QString&, int) {
+                if (m_sceneInvalidationPending) return;
+                m_sceneInvalidationPending = true;
+                QTimer::singleShot(16, this, [this]() {
+                    m_sceneInvalidationPending = false;
+                    invalidateScene();
+                });
+            });
     connect(&MediaCache::instance(), &MediaCache::thumbnailReady, this,
-            [this](const QString&, double) { invalidateScene(); });
+            [this](const QString&, double) {
+                if (m_sceneInvalidationPending) return;
+                m_sceneInvalidationPending = true;
+                QTimer::singleShot(16, this, [this]() {
+                    m_sceneInvalidationPending = false;
+                    invalidateScene();
+                });
+            });
     // Qualquer alteração estrutural do projeto invalida a cena estática
     // (clipes, marcadores, etc.). Durante um arraste contínuo (mover/aparar
     // clipe, redimensionar faixa) `modified` é emitido por frame: nesse caso
@@ -693,9 +710,29 @@ void TimelineWidget::ensurePlayheadVisible() {
     // "começar no meio" — a view rolava cedo demais. Ao rolar, a agulha é
     // recolocada a ~90% (à direita), não no centro: menos teleporte, mais
     // conteúdo já reproduzido à vista.
-    const double rightEdge = kHeaderW + (viewW - kHeaderW) * 0.95;
+    // Durante o play, afasta a borda de scroll (96% em vez de 95%) e
+    // recoloca a agulha mais à esquerda (86% em vez de 90%): a agulha percorre
+    // ~10% da view entre scrolls em vez de 5%, dobrando o intervalo entre
+    // re-renders completos da cena (renderScene) na UI thread. Fora do play,
+    // mantém 95%/90% (comportamento original).
+    const double trigger = m_playing ? 0.96 : 0.95;
+    const double recenter = m_playing ? 0.86 : 0.90;
+    const double rightEdge = kHeaderW + (viewW - kHeaderW) * trigger;
     if (px < kHeaderW || px > rightEdge) {
-        const double frac = px < kHeaderW ? 0.3 : 0.9;
+        // Durante o play, adia o scroll para reduzir re-renders completos —
+        // mas NUNCA deixa a agulha sair da view: se ela já passou da borda
+        // direita (ou da esquerda), força o scroll mesmo dentro da janela de
+        // throttle, evitando playhead invisível.
+        const bool offScreen = (px > width() || px < kHeaderW);
+        if (m_playing && !offScreen) {
+            const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+            if (nowMs - m_lastFollowScrollMs < 200)
+                return; // adia; a agulha ainda está dentro da view
+            m_lastFollowScrollMs = nowMs;
+        } else if (m_playing) {
+            m_lastFollowScrollMs = QDateTime::currentMSecsSinceEpoch();
+        }
+        const double frac = px < kHeaderW ? 0.3 : recenter;
         const int before = m_hbar->value();
         // scroll alvo = tempo×pps − fração×largura_útil  (não misturar
         // segundos com pixels: era isso que teleportava a view pro zero).
@@ -1331,8 +1368,29 @@ QStringList TimelineWidget::expandToGroups(const QStringList& ids) {
 
 void TimelineWidget::razorSplitAt(double t) {
     if (!m_project) return;
-    emit undoLabel(tr("Dividir clipes"));
-    emit editStart();
+
+    // Alvo explícito (clique da tesoura sobre um clipe): corta apenas esse
+    // clipe (e os membros do seu grupo), estilo Premiere — um corte por clique,
+    // para o Ctrl+Z desfazer um corte de cada vez.
+    if (!m_razorClipId.isEmpty()) {
+        Clip* cc = findClipById(m_razorClipId);
+        if (cc && t > cc->pos + 1e-6 && t < cc->pos + cc->dur - 1e-6) {
+            emit undoLabel(tr("Dividir clipes"));
+            emit editStart();
+            splitClipAt(cc, t);
+            updateScrollRanges();
+            update();
+            emit modified();
+            m_razorClipId.clear();
+            return;
+        }
+        m_razorClipId.clear();
+        // Caiu fora da área útil do clipe: trata como clique vazio (sem undo).
+        return;
+    }
+
+    // Sem alvo explícito (chamada programática): comportamento anterior
+    // (corta todos os clipes que intersectam t).
     QStringList toSplit;
     auto consider = [&](const Clip& c) {
         if (t > c.pos + 1e-6 && t < c.pos + c.dur - 1e-6)
@@ -1342,16 +1400,21 @@ void TimelineWidget::razorSplitAt(double t) {
         for (const Clip& c : tr.clips) consider(c);
     for (Track& tr : m_project->audioTracks)
         for (const Clip& c : tr.clips) consider(c);
+    // Sem alvo: não empurra undo nem emite modified() — evita que um clique
+    // vazio crie uma entrada de undo que, no Ctrl+Z, desfaça cortes anteriores.
+    if (toSplit.isEmpty()) return;
+    emit undoLabel(tr("Dividir clipes"));
+    emit editStart();
     // Coleta os alvos primeiro; depois divide. Não pode iterar o vetor de
     // clipes enquanto o split insere nele (iterator inválido).
     QStringList handled; // dedupe por grupo (vídeo+áudio vinculados)
     for (const QString& id : toSplit) {
-        Clip* cc = findClipById(id);
-        if (!cc) continue;
-        const QString key = cc->groupId.isEmpty() ? cc->id : cc->groupId;
+        Clip* c2 = findClipById(id);
+        if (!c2) continue;
+        const QString key = c2->groupId.isEmpty() ? c2->id : c2->groupId;
         if (handled.contains(key)) continue;
         handled.append(key);
-        splitClipAt(cc, t);
+        splitClipAt(c2, t);
     }
     updateScrollRanges();
     update();

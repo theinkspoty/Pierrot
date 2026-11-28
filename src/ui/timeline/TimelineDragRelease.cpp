@@ -55,7 +55,13 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent* e) {
         setCursor(Qt::ArrowCursor);
         break;
     case Razor:
-        razorSplitAt(m_razorT);
+        // Clique sobre um clipe: corta só esse (estilo Premiere). Clique em
+        // área vazia: não corta nada (evita corte global acidental e entrada
+        // de undo vazia). O corte de todos os clipes em `t` continua disponível
+        // via atalho/tecla (TimelineCommands::razorSplitAt).
+        if (!m_razorClipId.isEmpty())
+            razorSplitAt(m_razorT);
+        m_razorClipId.clear();
         break;
     case Marquee:
         if (m_marqueeRect.width() < 4 && m_marqueeRect.height() < 4) {

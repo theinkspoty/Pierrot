@@ -24,6 +24,14 @@ static bool playDbg() {
     return on;
 }
 
+// Mantém o timer periódico antigo (2x o fps) para comparar A/B no mesmo
+// binário: PIERROT_TICK_PERIODIC=1. Sem a variável, o timer é single-shot e
+// cada tick é agendado no limiar do próximo quadro (scheduleNextTick).
+static bool periodicTick() {
+    static const bool on = qEnvironmentVariableIsSet("PIERROT_TICK_PERIODIC");
+    return on;
+}
+
 PlaybackEngine::PlaybackEngine() = default;
 PlaybackEngine::~PlaybackEngine() = default;
 
@@ -42,21 +50,57 @@ void PlaybackEngine::setProject(Project* p) {
 void PlaybackEngine::setFrameInterval() {
     const double fps = projFps(m_project);
     if (!m_timer) return;
-    // Dispara em metade do período do frame: o tick calcula o frame alvo pelo
-    // clock de alta precisão e avança exatamente 1 frame por vez. Com timer
-    // grosseiro (1x/frame), o QTimer atrasado pela UI fazia o llround pular frames.
-    // Taxa de polling do loop. Medido: a 2x o fps sobra so ~0,67 ms de folga
-    // entre o intervalo (8 ms) e a duracao do quadro (16,67 ms a 60 fps), e
-    // qualquer jitter do timer acima disso faz o playhead atravessar dois
-    // quadros num unico tick — o quadro do meio nunca e exibido. Isso explica
-    // os drops de 1 quadro que apareciam com decode e event loop rapidos.
-    // PIERROT_TICK_DIV=2|3|4|5 permite medir; maior divisor = mais folga.
+    // Timer SINGLE-SHOT: cada tick agenda o próximo no limiar do quadro
+    // seguinte (scheduleNextTick). Antes o timer era periódico a 2x o fps
+    // (~17 ms a 30 fps) e a apresentação ficava quantizada nessa grade: quando
+    // a fase do timer cruzava um limiar, dois quadros apareciam a ~17 ms um
+    // do outro (metade do período) — um micro-engasgo a cada ~1 s mesmo com
+    // dropped=0. O intervalo abaixo é só o valor nominal/fallback do primeiro
+    // disparo; o regime permanente usa o período real do projeto.
+    // PIERROT_TICK_PERIODIC=1 volta ao timer periódico para A/B.
+    m_timer->setSingleShot(!periodicTick());
+    m_timer->setTimerType(Qt::PreciseTimer);
     static const int kTickDiv = [] {
         bool ok = false;
         const int d = qEnvironmentVariableIntValue("PIERROT_TICK_DIV", &ok);
         return (ok && d >= 1 && d <= 8) ? d : 2;
     }();
     m_timer->setInterval(fps > 0.0 ? qBound(2, (int)std::lround(1000.0 / fps / kTickDiv), 40) : 33);
+}
+
+// Rearma o timer para o instante do PRÓXIMO boundary de quadro. O atraso é
+// calculado a partir da posição do último tick + o tempo já decorrido desde
+// que ela foi amostrada (o próprio tick pode ter custado alguns ms), então a
+// cadência não deriva: o intervalo fica 33/34 ms alternados a 30 fps em vez de
+// deslizar até perder um frame. Um tick atrasado por bloqueio da UI também não
+// desloca os seguintes — o próximo é sempre medido a partir do boundary.
+void PlaybackEngine::scheduleNextTick() {
+    if (periodicTick()) { // modo A/B: timer periódico antigo, só dispara
+        if (m_timer) m_timer->start();
+        return;
+    }
+    if (!m_timer || !m_playing || !m_project) return;
+    const double fps = projFps(m_project);
+    const double rate = std::fabs(m_playRate);
+    if (fps <= 0.0 || rate < 1e-6) return;
+    const double age = double(PreviewProfiler::nowNs() - m_lastTickClockNs) / 1e9;
+    const double tNow = m_lastTickT + age * m_playRate;
+    // O engine considera o quadro N "vencido" quando llround(t*fps) == N, ou
+    // seja, em (N - 0,5)/fps. Agenda para logo depois desse limiar, mantendo a
+    // mesma latência do polling antigo — mas sem a grade fixa que comprimia
+    // dois quadros para ~metade do período.
+    // Ré: o frame anterior (N-1) vira "vencido" em (N-1,5)/fps, não em
+    // (N-0,5)/fps — a fórmula antiga rearmava o timer no instante errado
+    // (já passado), causando disparo imediato/busy-loop em reprodução reversa.
+    const double nextT = (m_currentFrameIndex + (m_playRate >= 0.0 ? 0.5 : -1.5)) / fps;
+    double delaySec = (m_playRate >= 0.0 ? (nextT - tNow) : (tNow - nextT)) / rate;
+    if (delaySec < 0.0) delaySec = 0.0; // limiar já passou (bloqueio): tenta já
+    // Sem folga fixa: somar +1 ms a cada quadro enviesaria a cadência para
+    // cima e exigiria um tick de "recuperação" a cada ~2 s (novo engasgo). Se
+    // o timer acordar um fio antes do limiar, o tick retorna cedo e reagenda
+    // com 1 ms — o desvio fica abaixo de 1 ms.
+    const int ms = qBound(1, int(std::lround(delaySec * 1000.0)), 250);
+    m_timer->start(ms);
 }
 
 void PlaybackEngine::seek(double t) {
@@ -87,6 +131,13 @@ void PlaybackEngine::seek(double t) {
                         .arg(m_playhead, 0, 'f', 2).arg(snapped, 0, 'f', 2));
     }
     applySeekInternal(snapped);
+    // Scrub durante a reprodução: reancora o agendamento no boundary do novo
+    // playhead, para o próximo tick não cair no meio de um quadro.
+    if (m_playing && !periodicTick()) {
+        m_lastTickT = m_playhead;
+        m_lastTickClockNs = PreviewProfiler::nowNs();
+        scheduleNextTick();
+    }
 }
 
 void PlaybackEngine::applySeekInternal(double t) {
@@ -136,7 +187,9 @@ void PlaybackEngine::togglePlay() {
     m_awaitAudioDeadlineMs = m_clock.elapsed() + 2000;
     m_playing = true;
     setFrameInterval();
-    if (m_timer) m_timer->start();
+    m_lastTickT = m_playhead;
+    m_lastTickClockNs = PreviewProfiler::nowNs();
+    scheduleNextTick();
     // Mostra o primeiro frame imediatamente.
     onSeek(m_playhead);
     if (m_playBtn) m_playBtn->setText(QStringLiteral("Pausar"));
@@ -166,7 +219,17 @@ void PlaybackEngine::shuttle(int dir) {
         onStartAudio(m_playhead);
     else
         onStopAudio();
-    if (m_playing) return;
+    if (m_playing) {
+        // Mudou a velocidade/direção em pleno play: reancora o agendamento na
+        // posição atual para o próximo tick usar a nova taxa imediatamente.
+        if (!periodicTick()) {
+            m_currentFrameIndex = std::llround(m_playhead * projFps(m_project));
+            m_lastTickT = m_playhead;
+            m_lastTickClockNs = PreviewProfiler::nowNs();
+            scheduleNextTick();
+        }
+        return;
+    }
     if (!m_project || m_project->duration() <= 0) return;
     const double fps = projFps(m_project);
     m_currentFrameIndex = std::llround(m_playhead * fps);
@@ -177,7 +240,9 @@ void PlaybackEngine::shuttle(int dir) {
     m_awaitAudioDeadlineMs = m_awaitingAudio ? (m_clock.elapsed() + 2000) : -1;
     m_playing = true;
     setFrameInterval();
-    if (m_timer) m_timer->start();
+    m_lastTickT = m_playhead;
+    m_lastTickClockNs = PreviewProfiler::nowNs();
+    scheduleNextTick();
     if (m_playBtn) m_playBtn->setText(QStringLiteral("Pausar"));
     onStateChanged(true);
 }
@@ -197,7 +262,9 @@ void PlaybackEngine::playFrom(double t) {
     m_awaitAudioDeadlineMs = m_clock.elapsed() + 2000;
     m_playing = true;
     setFrameInterval();
-    if (m_timer) m_timer->start();
+    m_lastTickT = m_playhead;
+    m_lastTickClockNs = PreviewProfiler::nowNs();
+    scheduleNextTick();
     if (m_playBtn) m_playBtn->setText(QStringLiteral("Pausar"));
     onStartAudio(m_playhead);
     onStateChanged(true);
@@ -231,13 +298,18 @@ void PlaybackEngine::stopPlaybackInternal() {
 // retornam cedo por ainda não ter cruzado o boundary do frame — são esses que
 // revelam o tick "barato" ao lado do tick caro).
 void PlaybackEngine::tick() {
-    if (!PreviewProfiler::active()) { tickImpl(); return; }
+    if (!PreviewProfiler::active()) {
+        tickImpl();
+        if (!periodicTick()) scheduleNextTick();
+        return;
+    }
     const qint64 t0 = PreviewProfiler::nowNs();
     tickImpl();
     m_prof.tickNs = PreviewProfiler::nowNs() - t0;
     m_prof.seq = ++m_profSeq;
     PreviewProfiler::instance().add(m_prof);
     m_prof = PreviewProfiler::Frame();
+    if (!periodicTick()) scheduleNextTick();
 }
 
 void PlaybackEngine::profileStep() {
@@ -347,10 +419,16 @@ void PlaybackEngine::tickImpl() {
     // Determina o índice de frame com base no clock de alta precisão
     const qint64 targetFrame = std::llround(t * fps);
 
-    // Atraso sobre o agendamento. O loop roda a 2x o fps do projeto, então
-    // entre ticks há ~8 ms de ociosidade que NAO e bloqueio: so conta o
-    // excedente acima do intervalo do timer. Medido sempre (nao so quando o
-    // profiler esta ligado) porque e a metrica que explica perda de quadro.
+    // Âncora do agendamento: posição amostrada e instante monotônico em que ela
+    // vale. scheduleNextTick() projeta a partir daqui para achar o próximo
+    // boundary de quadro sem contar o custo deste tick duas vezes.
+    m_lastTickT = t;
+    m_lastTickClockNs = PreviewProfiler::nowNs();
+
+    // Atraso sobre o agendamento. O timer é rearmado para o boundary do quadro,
+    // então o intervalo agendado é ~1 período de quadro (não mais 2x o fps):
+    // conta só o excedente sobre esse intervalo. Medido sempre (não só com o
+    // profiler ligado) porque é a métrica que explica perda de quadro.
     {
         const qint64 now = PreviewProfiler::nowNs();
         const qint64 scheduled = m_timer ? qint64(m_timer->interval()) * 1000000 : 0;

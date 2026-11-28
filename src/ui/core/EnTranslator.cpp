@@ -10,7 +10,7 @@ const QHash<QString, QString>& enTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → English. Gerada por
         // tools/i18n/gen_en.py — não editar manualmente.
-        // Entradas: 1271
+        // Entradas: 1276
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  (%1 ignored)") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  Error: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  Could not start ffmpeg.") },
@@ -54,6 +54,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("+ Retângulo"), QStringLiteral("+ Rectangle") },
         { QStringLiteral("+kf"), QStringLiteral("+kf") },
         { QStringLiteral(", grupo %1"), QStringLiteral(", group %1") },
+        { QStringLiteral("0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema."), QStringLiteral("0 = same priority as the interface; 15 = low (default). The higher, the less proxy generation disturbs the rest of the system.") },
         { QStringLiteral("00:00:00:00"), QStringLiteral("00:00:00:00") },
         { QStringLiteral("3D"), QStringLiteral("3D") },
         { QStringLiteral("3D %1"), QStringLiteral("3D %1") },
@@ -297,6 +298,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Correção de cor (Lumetri)"), QStringLiteral("Color correction (Lumetri)") },
         { QStringLiteral("Correção de cor…"), QStringLiteral("Color correction…") },
         { QStringLiteral("Cor…"), QStringLiteral("Color…") },
+        { QStringLiteral("Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original."), QStringLiteral("Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.") },
         { QStringLiteral("Criar Mesa"), QStringLiteral("Create Mesa") },
         { QStringLiteral("Criar clipe de texto"), QStringLiteral("Create text clip") },
         { QStringLiteral("Criar multicam"), QStringLiteral("Create multicam") },
@@ -521,13 +523,14 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Gamma"), QStringLiteral("Gamma") },
         { QStringLiteral("Ganho"), QStringLiteral("Gain") },
         { QStringLiteral("Gaussian Blur"), QStringLiteral("Gaussian Blur") },
-        { QStringLiteral("Gera versões leves (H.264 baixo bitrate) de vídeos 2K ou maiores para preview, pan/crop e thumbnails. A exportação sempre usa o original."), QStringLiteral("Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original.") },
+        { QStringLiteral("Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original."), QStringLiteral("Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.") },
         { QStringLiteral("Gerador"), QStringLiteral("Generator") },
         { QStringLiteral("Geral"), QStringLiteral("General") },
         { QStringLiteral("Gerando proxy"), QStringLiteral("Generating proxy") },
         { QStringLiteral("Gerando proxy: %1 restante(s)…"), QStringLiteral("Generating proxy: %1 remaining…") },
         { QStringLiteral("Gerando proxy…"), QStringLiteral("Generating proxy…") },
         { QStringLiteral("Gerar proxy a partir de (largura):"), QStringLiteral("Generate proxy from (width):") },
+        { QStringLiteral("Gerar proxy por hardware (GPU)"), QStringLiteral("Generate proxy on hardware (GPU)") },
         { QStringLiteral("Gerenciar perfis de atalhos"), QStringLiteral("Manage shortcut profiles") },
         { QStringLiteral("Gizmo 3D + keyframes de transform no dock Pivot"), QStringLiteral("3D gizmo + transform keyframes in the Pivot dock") },
         { QStringLiteral("Grade"), QStringLiteral("Grid") },
@@ -842,6 +845,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)"), QStringLiteral("Pierrot (*.Blanc *.ovp);;All files (*)") },
         { QStringLiteral("Pierrot (*.Blanc);;Todos os arquivos (*)"), QStringLiteral("Pierrot (*.Blanc);;All files (*)") },
         { QStringLiteral("Pierrot fechou inesperadamente"), QStringLiteral("Pierrot closed unexpectedly") },
+        { QStringLiteral("Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente."), QStringLiteral("Full pipeline on the GPU: decode (NVDEC) + scale (scale_cuda) + encode (NVENC). Without NVENC Pierrot falls back to libx264 automatically.") },
         { QStringLiteral("Pivot"), QStringLiteral("Pivot") },
         { QStringLiteral("Pivot (3D do clipe)"), QStringLiteral("Pivot (clip 3D)") },
         { QStringLiteral("Pivot · %1  |  arraste=girar  Shift=Z  Ctrl=escala/snap  RX/RY/RZ=eixo"), QStringLiteral("Pivot · %1  |  drag=rotate  Shift=Z  Ctrl=scale/snap  RX/RY/RZ=axis") },
@@ -881,6 +885,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Preto e branco"), QStringLiteral("Black and white") },
         { QStringLiteral("Pretos"), QStringLiteral("Blacks") },
         { QStringLiteral("Preview externo — Pierrot"), QStringLiteral("External preview — Pierrot") },
+        { QStringLiteral("Prioridade do processo de proxy:"), QStringLiteral("Proxy process priority:") },
         { QStringLiteral("Procurar .cube…"), QStringLiteral("Browse for .cube…") },
         { QStringLiteral("Profundidade:"), QStringLiteral("Depth:") },
         { QStringLiteral("Program: "), QStringLiteral("Program: ") },

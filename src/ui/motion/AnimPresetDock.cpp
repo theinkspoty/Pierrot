@@ -4,6 +4,8 @@
 #include "ui/motion/AnimPresetDock.h"
 #include "ui/timeline/TimelineWidget.h"
 #include "colombina/models/Project.h"
+#include "colombina/render/Transition.h"
+#include "colombina/render/TransitionBlur.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -18,9 +20,11 @@
 #include <QMouseEvent>
 #include <QLinearGradient>
 #include <QColor>
+#include <QImage>
 #include <QPolygonF>
 #include <QTimer>
 #include <QEvent>
+#include <cmath>
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
 #include <QEnterEvent>
 #endif
@@ -729,33 +733,107 @@ const Preset kElasticos[] = {
     {"Mola (laço)", pMola},
 };
 
-// ── Transições (grupo separado: seta transitionType, não keyframes) ─────
-struct TransDef { const char* name; const char* type; };
+// ── Transições (grupo separado: seta o TransitionSpec, não keyframes) ───
+// Os movimentos entram antes dos wipes legados; o card usa o MESMO avaliador
+// (`transition::evaluate`) do preview/export, então a miniatura não mente.
+struct TransDef { const char* name; const char* type; int direction; };
 const TransDef kTransicoes[] = {
-    {"Dissolve",     "dissolve"},
-    {"Wipe Esquerda","wipeleft"},
-    {"Wipe Direita", "wiperight"},
-    {"Wipe Cima",    "wipeup"},
-    {"Wipe Baixo",   "wipedown"},
-    {"Canto TL",     "wipetl"},
-    {"Canto TR",     "wipetr"},
-    {"Canto BR",     "wipebr"},
-    {"Canto BL",     "wipebl"},
+    {"Dissolve",     "dissolve", 0},
+    {"Zoom",         "zoom",     0},
+    {"Slide ←",      "slide",    0},
+    {"Slide →",      "slide",    1},
+    {"Slide ↑",      "slide",    2},
+    {"Slide ↓",      "slide",    3},
+    {"Giro",         "spin",     0},
+    {"Desfoque",     "blur",     0},
+    {"Wipe Esquerda","wipeleft", 0},
+    {"Wipe Direita", "wiperight",0},
+    {"Wipe Cima",    "wipeup",   0},
+    {"Wipe Baixo",   "wipedown", 0},
+    {"Canto TL",     "wipetl",   0},
+    {"Canto TR",     "wipetr",   0},
+    {"Canto BR",     "wipebr",   0},
+    {"Canto BL",     "wipebl",   0},
 };
 
 // ── Card de transição: miniatura animada de dois quadros ────────────────
-// Pinta dois retângulos coloridos (A = fundo, B = topo) e anima a
-// transição entre eles — dissolve (alpha) ou wipe (deslize/recorte).
+// Os dois padrões (A frio com grade/círculo, B quente com triângulo/faixas)
+// tornam zoom/slide/giro/desfoque legíveis. O estado vem do MESMO avaliador
+// usado pelo preview e pelo export — a miniatura não pode mentir.
+QImage makeTransitionThumb(const QSize& size, bool warm) {
+    QImage img(size, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+
+    QLinearGradient g(0, 0, size.width(), size.height());
+    if (warm) {
+        g.setColorAt(0.0, QColor("#d47a2a"));
+        g.setColorAt(1.0, QColor("#6e2e0e"));
+    } else {
+        g.setColorAt(0.0, QColor("#204a70"));
+        g.setColorAt(1.0, QColor("#0c1a2a"));
+    }
+    p.fillRect(QRect(QPoint(0, 0), size), g);
+
+    if (warm) {
+        // Faixas diagonais + triângulo: mostram rotação/escala/deslocamento.
+        p.setPen(QPen(QColor(255, 255, 255, 38), 2));
+        for (int x = -size.height(); x < size.width(); x += 14)
+            p.drawLine(x, size.height(), x + size.height(), 0);
+        QPolygonF tri;
+        tri << QPointF(size.width() * 0.50, size.height() * 0.20)
+            << QPointF(size.width() * 0.80, size.height() * 0.80)
+            << QPointF(size.width() * 0.20, size.height() * 0.80);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 245, 230, 210));
+        p.drawPolygon(tri);
+    } else {
+        // Grade + círculos: dão referência visual para o blur e o zoom.
+        p.setPen(QPen(QColor(255, 255, 255, 28), 1));
+        for (int x = 0; x < size.width(); x += 12)
+            p.drawLine(x, 0, x, size.height());
+        for (int y = 0; y < size.height(); y += 12)
+            p.drawLine(0, y, size.width(), y);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(120, 190, 255, 190));
+        p.drawEllipse(QPointF(size.width() * 0.35, size.height() * 0.42),
+                      size.width() * 0.16, size.width() * 0.16);
+        p.setBrush(QColor(255, 255, 255, 90));
+        p.drawEllipse(QPointF(size.width() * 0.70, size.height() * 0.62),
+                      size.width() * 0.08, size.width() * 0.08);
+    }
+    p.end();
+    return img;
+}
+
+void drawTransitionFrame(QPainter& p, const QImage& img, const QRectF& frame,
+                         double scale, double rot, double dx, double dy,
+                         double alpha) {
+    if (img.isNull() || alpha <= 0.001) return;
+    p.save();
+    p.setOpacity(std::clamp(alpha, 0.0, 1.0));
+    // Offsets normalizados (1.0 = quadro inteiro), iguais ao preview/export.
+    p.translate(frame.center() + QPointF(dx * frame.width(), dy * frame.height()));
+    p.rotate(rot);
+    p.scale(scale, scale);
+    p.translate(-frame.width() / 2.0, -frame.height() / 2.0);
+    p.drawImage(QRectF(0, 0, frame.width(), frame.height()), img);
+    p.restore();
+}
+
 class TransitionCard : public QWidget {
 public:
-    TransitionCard(const QString& type, const QString& name,
+    TransitionCard(const QString& type, const QString& name, int direction,
                    AnimPresetDock* dock, QWidget* parent = nullptr)
-        : QWidget(parent), m_type(type), m_name(name), m_dock(dock) {
+        : QWidget(parent), m_type(type), m_name(name),
+          m_direction(direction), m_dock(dock) {
         setObjectName(QStringLiteral("transBtn_") + name);
         setFocusPolicy(Qt::NoFocus);
         setCursor(Qt::PointingHandCursor);
         setToolTip(name);
         setMinimumSize(sizeHint());
+        m_t = restProgress();
         if (QTimer* t = dock->thumbTimer())
             connect(t, &QTimer::timeout, this, [this]() { tick(); });
     }
@@ -783,53 +861,39 @@ protected:
         const QPointF ctr = th.center();
         QRectF frame(-960 * k, -540 * k, 1920 * k, 1080 * k);
         frame.moveCenter(ctr);
+
+        // Gera os padrões no tamanho do quadro (cache; só refaz no resize).
+        const QSize isz(qMax(1, qRound(frame.width())),
+                        qMax(1, qRound(frame.height())));
+        if (m_imgA.size() != isz) {
+            m_imgA = makeTransitionThumb(isz, false);
+            m_imgB = makeTransitionThumb(isz, true);
+            m_imgABlur = m_imgA;
+            transition::boxBlur(
+                m_imgABlur,
+                qMax(1, qRound(transition::blurFraction(0.5) * isz.width())));
+        }
+
+        const TransitionSpec spec = transition::defaultSpec(m_type, m_direction);
+        const transition::State st =
+            transition::evaluate(spec, qBound(0.0, m_t, 1.0));
+
+        // A (saída) por baixo, B (entrada) por cima. No blur o desfoque é do
+        // clipe de saída, como no preview/export.
+        const QImage& imgA = st.blurBack > 0.0 ? m_imgABlur : m_imgA;
+        drawTransitionFrame(p, imgA, frame, st.sBack, st.rotBack,
+                            st.dxBack, st.dyBack, st.aBack);
+        drawTransitionFrame(p, m_imgB, frame, st.sFront, st.rotFront,
+                            st.dxFront, st.dyFront, st.aFront);
+
+        // Moldura de referência por cima dos quadros.
         p.setPen(QPen(QColor(255, 255, 255, 36), 1, Qt::DashLine));
         p.setBrush(Qt::NoBrush);
         p.drawRect(frame);
 
-        // Quadro A (fundo): azul escuro. Quadro B (topo): laranja.
-        const QColor colA("#1a3a5c");
-        const QColor colB("#c86a20");
-        const double prog = m_t; // 0..1
-
-        // Fundo A sempre visível
-        p.fillRect(frame, colA);
-
-        if (m_type == QLatin1String("dissolve")) {
-            // B aparece com alpha crescente
-            p.setOpacity(prog);
-            p.fillRect(frame, colB);
-            p.setOpacity(1.0);
-        } else {
-            // Wipes: B desliza/recorta sobre A
-            QRectF visB = frame;
-            if (m_type == QLatin1String("wipeleft"))
-                visB.setLeft(frame.left() + frame.width() * prog);
-            else if (m_type == QLatin1String("wiperight"))
-                visB.setRight(frame.right() - frame.width() * prog);
-            else if (m_type == QLatin1String("wipeup"))
-                visB.setTop(frame.top() + frame.height() * prog);
-            else if (m_type == QLatin1String("wipedown"))
-                visB.setBottom(frame.bottom() - frame.height() * prog);
-            else if (m_type == QLatin1String("wipetl")) {
-                visB.setLeft(frame.left() + frame.width() * prog);
-                visB.setTop(frame.top() + frame.height() * prog);
-            } else if (m_type == QLatin1String("wipetr")) {
-                visB.setRight(frame.right() - frame.width() * prog);
-                visB.setTop(frame.top() + frame.height() * prog);
-            } else if (m_type == QLatin1String("wipebr")) {
-                visB.setRight(frame.right() - frame.width() * prog);
-                visB.setBottom(frame.bottom() - frame.height() * prog);
-            } else if (m_type == QLatin1String("wipebl")) {
-                visB.setLeft(frame.left() + frame.width() * prog);
-                visB.setBottom(frame.bottom() - frame.height() * prog);
-            }
-            if (visB.isValid() && !visB.isEmpty())
-                p.fillRect(visB, colB);
-        }
-
-        // Ícone play central (só quando em repouso)
-        if (prog < 0.01) {
+        // Ícone play central (só quando em repouso). O quadro de repouso mostra
+        // a transição pela metade para o card ser legível sem hover.
+        if (!m_running) {
             const double ph = frame.height() * 0.18;
             QPolygonF tri;
             tri << QPointF(ctr.x() - ph * 0.4, ctr.y() - ph * 0.6)
@@ -870,17 +934,21 @@ protected:
     void leaveEvent(QEvent*) override {
         m_hover = false;
         m_running = false;
-        m_t = 0.0;
+        m_t = restProgress();
         update();
     }
     void mouseReleaseEvent(QMouseEvent* e) override {
         if (e->button() == Qt::LeftButton && m_dock) {
             e->accept();
-            m_dock->applyTransition(m_type);
+            m_dock->applyTransition(m_type, m_direction);
         }
     }
 
 private:
+    // Progresso do quadro estático: metade da transição, para o card mostrar
+    // o efeito (e não só o quadro A) sem precisar de hover.
+    static double restProgress() { return 0.55; }
+
     void tick() {
         if (!m_running || !isVisible()) return;
         m_t += 0.035; // ~35 ms por passo a 33 ms de timer → ~1.1 s por loop
@@ -890,10 +958,16 @@ private:
 
     QString m_type;
     QString m_name;
+    int m_direction = 0;
     AnimPresetDock* m_dock = nullptr;
     double m_t = 0.0;
     bool m_hover = false;
     bool m_running = false;
+    // Padrões dos dois quadros + versão desfocada do A (saída), gerados no
+    // tamanho da miniatura e reaproveitados entre frames.
+    QImage m_imgA;
+    QImage m_imgB;
+    QImage m_imgABlur;
 };
 
 QGroupBox* makeTransitionGroup(AnimPresetDock* dock) {
@@ -906,7 +980,8 @@ QGroupBox* makeTransitionGroup(AnimPresetDock* dock) {
     for (int i = 0; i < n; ++i) {
         auto* card = new TransitionCard(
             QString::fromUtf8(kTransicoes[i].type),
-            QString::fromUtf8(kTransicoes[i].name), dock, box);
+            QString::fromUtf8(kTransicoes[i].name),
+            kTransicoes[i].direction, dock, box);
         grid->addWidget(card, i / cols, i % cols);
     }
     return box;
@@ -1220,7 +1295,7 @@ void AnimPresetDock::applyPreset(const QString& name) {
     emit presetsApplied(applied);
 }
 
-void AnimPresetDock::applyTransition(const QString& type) {
+void AnimPresetDock::applyTransition(const QString& type, int direction) {
     if (!m_timeline) return;
     Project* p = m_timeline->project();
     if (!p) return;
@@ -1238,7 +1313,7 @@ void AnimPresetDock::applyTransition(const QString& type) {
     for (Track& tr : p->videoTracks) {
         for (Clip& c : tr.clips) {
             if (!ids.contains(c.id)) continue;
-            c.transitionType = type;
+            c.transition = transition::defaultSpec(type, direction);
             ++applied;
             // Verifica se há sobreposição com o próximo clipe da faixa.
             bool hasOverlap = false;

@@ -10,6 +10,7 @@
 #pragma once
 
 #include "ProjectExporter.h"
+#include "colombina/ffmpeg/HwEncode.h"
 #include "colombina/util.h"
 #include "colombina/generators.h"
 #include "colombina/render/MesaRenderer.h"
@@ -278,24 +279,6 @@ QString codecFor(ExportSettings::Format f, bool video) {
         return QStringLiteral("libmp3lame");
     }
     return QStringLiteral("libx264");
-}
-
-// Detector (com cache por sessão) dos encoders H.264 por hardware do ffmpeg do
-// sistema. Prioridade: NVENC (NVIDIA → qualquer SO) → VAAPI (Linux/Intel/AMD).
-// Devolve "" quando nenhum existe (aí o export usa o libx264 normalmente).
-static QString detectHwEncoder() {
-    static QString cached = [] {
-        QProcess p;
-        p.start(QStringLiteral("ffmpeg"), QStringList() << QStringLiteral("-encoders"));
-        if (!p.waitForFinished(8000)) return QString();
-        const QString out = QString::fromUtf8(p.readAllStandardOutput());
-        if (out.contains(QStringLiteral("h264_nvenc")))
-            return QStringLiteral("h264_nvenc");
-        if (out.contains(QStringLiteral("h264_vaapi")))
-            return QStringLiteral("h264_vaapi");
-        return QString();
-    }();
-    return cached;
 }
 
 QString num(double v) {

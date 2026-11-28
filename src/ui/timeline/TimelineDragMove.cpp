@@ -89,22 +89,29 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
     }
 
     // Destaque das alças (opacidade no centro, fades nos cantos) ao passar o
-    // mouse sobre o topo de um clipe de vídeo. Repinta só quando o alvo muda.
-    // Ignorado durante arrastos. Throttle: só recalcula a cada 4px de movimento.
+    // mouse sobre o topo de um clipe de vídeo + chip de range no hover do
+    // clipe (estilo Vegas). Repinta só quando o alvo muda. Throttle: 4px.
     QString newCorner;
     int newSide = 0;
-    if (m_dragMode == None && !(e->buttons() & Qt::LeftButton)
-        && e->pos().y() >= kRulerH) {
+    QString newHoverClip;
+    int newHoverRow = -1;
+    bool newHoverAudio = false;
+    const bool overTracks = e->pos().y() >= kRulerH;
+    if (m_dragMode == None && !(e->buttons() & Qt::LeftButton)) {
         const int hoverDx = e->pos().x() - m_lastHoverPos.x();
         const int hoverDy = e->pos().y() - m_lastHoverPos.y();
         if (std::abs(hoverDx) >= 4 || std::abs(hoverDy) >= 4
-            || m_hoverCornerClip.isEmpty() != m_lastHoverClipId.isEmpty()) {
+            || m_hoverCornerClip.isEmpty() != m_lastHoverClipId.isEmpty()
+            || overTracks != !m_hoverClipId.isEmpty()) {
             m_lastHoverPos = e->pos();
             bool hAudio = false;
             int hrow = -1;
-            if (rowFromY(e->pos().y(), hrow, hAudio) && hrow >= 0) {
+            if (overTracks && rowFromY(e->pos().y(), hrow, hAudio) && hrow >= 0) {
                 Clip* hc = clipAt(hrow, hAudio, std::max(0.0, xToTime(e->pos().x())));
                 if (hc) {
+                    newHoverClip = hc->id;
+                    newHoverRow = hrow;
+                    newHoverAudio = hAudio;
                     const int topY = hAudio ? rowY(-1, hrow) : rowY(hrow, -1);
                     if (e->pos().y() - topY <= 14) {
                         const int hcx = (int)timeToX(hc->pos);
@@ -116,12 +123,22 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                 }
             }
             if (newCorner != m_hoverCornerClip
-                || newSide != m_hoverCornerSide) {
+                || newSide != m_hoverCornerSide
+                || newHoverClip != m_hoverClipId) {
                 m_hoverCornerClip = newCorner;
                 m_hoverCornerSide = newSide;
+                m_hoverClipId = newHoverClip;
+                m_hoverClipRow = newHoverRow;
+                m_hoverClipAudio = newHoverAudio;
                 update();
             }
         }
+    } else if (!m_hoverClipId.isEmpty()) {
+        // Arrasto/régua: o chip de range some (o corner fica como está,
+        // comportamento pré-existente).
+        m_hoverClipId.clear();
+        m_hoverClipRow = -1;
+        update();
     }
 
     // Tooltip dB: sobre a linha de volume/envelope de uma faixa de áudio,
@@ -663,6 +680,13 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
     }
 
     if (m_tool == ToolScissors) {
+        // Linha guia da tesoura: segue o mouse (snap por frame) mesmo sem
+        // clicar, para localizar o ponto de corte — estilo Premiere.
+        const double nt = std::max(0.0, snapTime(xToTime(e->pos().x())));
+        if (std::fabs(nt - m_razorT) > 1e-9) {
+            m_razorT = nt;
+            update();
+        }
         setCursor(Qt::SplitVCursor);
         return;
     }

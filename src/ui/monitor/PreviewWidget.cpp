@@ -463,7 +463,7 @@ void PreviewWidget::setProject(Project* p) {
     m_underRequested = false;
     m_underPending = false;
     m_transAlpha = -1.0;
-    m_transType.clear();
+    m_transSpec = TransitionSpec();
     {
         QMutexLocker l(&m_frameMutex);
         m_reqQueue.clear();

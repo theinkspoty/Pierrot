@@ -41,6 +41,7 @@
 + Retângulo
 +kf
 , grupo %1
+0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema.
 00:00:00:00
 3D
 3D %1
@@ -101,6 +102,7 @@ Alinhar
 Alternar animação
 Alternar entre lista e miniaturas
 Alternar keyframe no playhead
+Altura
 Alvo:
 Alça de entrada — entorta para a esquerda
 Alça de saída — entorta para a direita
@@ -116,6 +118,7 @@ Aplica ruído monocromático animado (estética de película).
 Aplicar
 Aplicar Preset
 Aplicar Preset…
+Aplicar look ao clipe selecionado
 Arquivo de projeto inválido:\n%1
 Arquivo de projeto recusado (versão não suportada):\n%1
 Arquivo não existe:\n%1
@@ -129,6 +132,7 @@ Arrastar move só na vertical
 Arrastar no canvas gira no eixo X
 Arrastar no canvas gira no eixo Y
 Arrastar no canvas gira no eixo Z (roll)
+Arraste = mover · cantos = escala · alça do topo = girar
 Arraste efeitos da lista para cá\nou selecione um clipe na timeline
 Arraste os pontos na vertical (ganho ±12 dB).
 Arraste um keyframe para a esquerda/direita para mover sua posição no tempo
@@ -155,6 +159,7 @@ Audio Transitions
 Auto (CRF)
 Auto Bezier
 Auto-keyframe: alterar um valor cria/atualiza o keyframe no playhead
+Auto-keyframe: mover/escalar/girar cria ou atualiza keyframes de transform no playhead.
 Automação desligada (ler envelope). Clique para gravar.
 Automática
 Avançar (JKL)
@@ -181,7 +186,10 @@ Bitrate vídeo:
 Bitrate áudio:
 Black & White
 Blend:
+Blur
 Blur & Sharpen
+Borda (stroke)
+Borda px
 Borra o movimento do clipe por amostragem temporal (MotiOn).
 Borra o quadro inteiro por amostragem temporal. Cada camada precisa do flag 'Motion blur (allow)'.
 Bounce
@@ -210,6 +218,7 @@ Caminho do arquivo de saída…
 Caminhos de plugins OFX
 Cancelar
 Cancelar render?
+Cantos
 Carrega no Source Monitor para marcar In/Out e inserir
 Carregando áudio
 Carregando áudio e miniaturas…
@@ -223,6 +232,7 @@ Checkboard %1×%1
 Checkboard…
 Chroma Key
 Chroma key
+Cine Suave
 Claro (Final Cut)
 Clicar cria um ponto suave; arrastar define a curva (B)
 Clicar no gráfico adiciona um keyframe (P)
@@ -232,6 +242,7 @@ Clipe: %1
 Clique cria keyframe linear (P)
 Clique no gráfico para criar keyframes; arraste para mover; duplo clique remove. Export usa a mesma curva (pré-render).
 Clique num atalho e, em seguida, pressione a nova combinação de teclas para alterá-lo. Esc cancela.
+Clique para aplicar ao clipe selecionado.
 Cobre o aplicativo inteiro (timeline, playhead, monitor, gráficos) por definir as cores de toda a UI. Chaves ausentes herdam do tema acima. Requer reinício do aplicativo.
 Codificar vídeo por hardware no export (NVENC/VAAPI)
 Codificação
@@ -264,11 +275,14 @@ Converter para clipe
 Copiar
 Copiar todo o log para a área de transferência
 Copiar tudo
-Cor
 Cor %1
+Cor (fill)
+Cor / Technicolor (lift/gamma/gain, curvas, LUT)
 Cor 1 do checkboard
 Cor 2 do checkboard
+Cor da borda
 Cor da camada sólida
+Cor da forma
 Cor da mídia
 Cor do chroma key
 Cor do grão
@@ -279,11 +293,12 @@ Cor e contorno
 Cor final do gradiente
 Cor inicial do gradiente
 Cor sólida
-Cor — Correction (estilo DaVinci)
 Cor:
+Correção
 Correção de cor (Lumetri)
 Correção de cor…
 Cor…
+Crepúsculo
 Criar Mesa
 Criar clipe de texto
 Criar multicam
@@ -318,6 +333,7 @@ Desempenho
 Desenhar contorno atrás do texto
 Desfazer
 Desfazer (Ctrl+Z)
+Desfoca o clipe de saída durante a transição
 Desfoque
 Desfoque (%):
 Desfoque gaussiano (box blur no preview/export)
@@ -337,6 +353,9 @@ Dividir clipe no playhead (S)
 Dividir clipes
 Dividir e excluir
 Dividir no playhead
+Dottore
+Dottore — %1
+Dottore — Motion
 Duplicar
 Duplicar camada
 Duplicar clipe
@@ -364,6 +383,7 @@ Editor de vídeo
 Edição
 Efeitos
 Efeitos (%1)
+Efeitos Frei0r (plugins)
 Efeitos OFX (plugins de terceiros)
 Efeitos de vídeo
 Efeitos de vídeo (brilho, contraste, saturação, blur, grayscale, chroma key)
@@ -375,11 +395,13 @@ Efeitos de áudio…
 Effects
 Elastic
 Elipse
+Elipse…
 Elástico (estilo AE)
 Elásticos
 Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir.
 Encaixar nos frames (S; Ctrl durante o arrasto = livre)
 Encode acelerado
+Entrada Reduzida
 Entradas
 Envelope (%1 kfs). Clique na linha para criar keyframe; arraste as alças para entortar.
 Envelope (E)
@@ -469,6 +491,7 @@ Faixa %1
 Falha ao montar o comando de exportação.
 Falha na exportação. Veja o log acima.
 Falha no .blend — %1
+Fallback LAINKA via filtros ffmpeg: apenas stop motion, jitter e flicker.
 Família da fonte do texto
 Feather
 Fechar
@@ -491,16 +514,18 @@ Fonte (%1x%2)
 Fonte em negrito
 Fonte:
 Fontes 2K+ são transcondificadas para o preview e \nthumbs (rápido). Desligue para decodificar o original \nno preview. A exportação sempre usa o original.
+Forma
 Formato:
 Força da LUT
 Frame Rate
 Freq
+Fresco
 Fundo
 Fundo colorido
 Fundo transparente
 G
-GAIN  (realces)
-GAMMA (meios)
+GAIN
+GAMMA
 GIF (*.gif)
 GIF: deixa transparente tudo o que não tem clipe\npor cima (o fundo preto vira alfa 0).
 GPU:
@@ -508,14 +533,16 @@ Gain
 Gamma
 Ganho
 Gaussian Blur
-Gera versões leves (H.264 baixo bitrate) de vídeos 2K ou maiores para preview, pan/crop e thumbnails. A exportação sempre usa o original.
+Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.
 Gerador
 Geral
 Gerando proxy
 Gerando proxy: %1 restante(s)…
 Gerando proxy…
 Gerar proxy a partir de (largura):
+Gerar proxy por hardware (GPU)
 Gerenciar perfis de atalhos
+Girar
 Gizmo 3D + keyframes de transform no dock Pivot
 Grade
 Grade de Terços
@@ -623,10 +650,11 @@ L:
 LAINKA (stop motion)
 LAINKA pré-renderizado: %1 clipe(s)
 LAINKA: frame %1/%2
-LIFT  (sombras)
+LIFT
 LUT: %1
 LUTs (*.cube);;Todos (*)
 Laranja
+Largura
 Latch (começa a gravar ao tocar)
 Layout anterior restaurado.
 Layout destravado — arraste os painéis para reorganizar.
@@ -639,6 +667,7 @@ Lazzi Ruído
 Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e formas/fundos coloridos (shape:). Converta em clipe animado.
 Lento
 Lift
+Lift / Gamma / Gain
 Lift = sombras · Gamma = meios · Gain = realces
 Limpar
 Limpar loop
@@ -649,6 +678,8 @@ Linear
 Linear (padrão)
 Lista
 Log da renderização: %1
+Look aplicado: %1
+Looks
 Loop (repete o trecho in/out)
 Low Shelf
 Lupa (Z)
@@ -683,6 +714,7 @@ Mesa %1
 Mesa %1 · %2
 Mesa %1 · 3D %2
 Mesa %1 · Track %2
+Meu look
 Meu projeto
 Miniaturas
 Miniaturas nos clipes:
@@ -710,6 +742,7 @@ Motion blur por amostragem da imagem
 Motion básico
 Mover
 Mover (M)
+Movimento
 Mudo
 Multicam (%1 ângulos)
 Multicam: %1 ângulos (teclas 1..N)
@@ -740,9 +773,11 @@ Nenhum preset salvo ainda. Use\n“Salvar Preset…” em um clipe para criar um
 Nenhum projeto recente.
 Nenhuma
 Nenhuma Mesa selecionada\nClique direito na timeline \xe2\x86\x92 Criar Mesa
+Neutro Revelado
 Nitidez
 Nome
 Nome da pasta:
+Nome do look:
 Nome do marcador:
 Nome do perfil:
 Nome do preset:
@@ -751,6 +786,7 @@ Nome do workspace:
 Normal
 Normal (padrão)
 Normalizar (-14 LUFS)
+Nostálgico
 Nova Mesa…
 Nova camada
 Novo
@@ -771,11 +807,15 @@ Não foi possível ler o arquivo:\n%1
 Não foi possível salvar a imagem.
 Não foi possível salvar o arquivo.
 Não há quadro para exportar neste momento.
+O clipe selecionado não é uma forma (use \"Forma\" na Central de Mídias)
 O clipe tem texto. Como criar a cópia?
 O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo para tomar efeito.
 O perfil \"%1\" já existe. Sobrescrever?
 O projeto contém mídia em 4K ou superior. O preview pode engasgar nesses arquivos — reduza a qualidade do preview (botão no monitor) para aliviar a reprodução.
 O projeto tem alterações não salvas. Deseja salvá-las antes de continuar?
+O próximo clipe desliza da direita
+O próximo clipe entra ampliado e assenta em 1.0
+O próximo clipe gira enquanto entra
 O que deseja fazer com \"%1\"?
 OFX
 OFX (nenhum instalado)
@@ -792,6 +832,7 @@ Opacidade da faixa: %1%
 Opacidade:
 Ordem
 Os clipes compartilham o mesmo texto e estilo: editar um atualiza os outros.
+Os efeitos OFX afetados não entram na exportação.
 Os efeitos de vídeo estão em fase de criação e ainda não estão bons para uso.
 Out
 Out aqui (O)
@@ -819,6 +860,7 @@ Pasta:
 Pausar
 Pausar (JKL)
 Pausar (K)
+Película Quente
 Pena da vinheta
 Perfil:
 Permite que esta camada borre nas sub-passadas do motion blur global (Ctrl+Shift+B). Desligue para a camada ficar fixa.
@@ -829,6 +871,7 @@ Pierrot %1 — Editor de Vídeo
 Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)
 Pierrot fechou inesperadamente
+Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.
 Pivot
 Pivot (3D do clipe)
 Pivot · %1  |  arraste=girar  Shift=Z  Ctrl=escala/snap  RX/RY/RZ=eixo
@@ -868,6 +911,7 @@ Preto e Branco
 Preto e branco
 Pretos
 Preview externo — Pierrot
+Prioridade do processo de proxy:
 Procurar .cube…
 Profundidade:
 Program: 
@@ -962,7 +1006,6 @@ Requer reinício do aplicativo para tomar efeito.
 Requer reinício do aplicação para tomar efeito.
 Reset
 Reset de transformação
-Resetar
 Resetar grade
 Resolução
 Resolução:
@@ -971,6 +1014,8 @@ Restaurar padrão do atalho selecionado
 Resto
 Reta
 Retroceder (JKL)
+Retângulo
+Retângulo…
 Reverb
 Reverb EX
 Reverb simples (Schroeder) no áudio do clipe
@@ -994,10 +1039,12 @@ Salvamento automático: salve o projeto uma vez (Ctrl+S) para ativar.
 Salvamento em andamento — aguarde.
 Salvando...
 Salvar
+Salvar Look
 Salvar Preset
 Salvar Preset…
 Salvar como novo perfil…
 Salvar como…
+Salvar look atual
 Salvar projeto
 Salvar projeto (Ctrl+S)
 Salvar projeto?
@@ -1028,9 +1075,9 @@ Selecione pelo menos um clipe na timeline antes de aplicar um preset.
 Selecione pelo menos um clipe na timeline antes de aplicar uma transição.
 Selecione um clipe 3D (imagem ou malha)
 Selecione um clipe 3D (imagem ou malha).
+Selecione um clipe de forma
 Selecione um clipe de texto para editar.
 Selecione um clipe de vídeo
-Selecione um clipe de vídeo na timeline.
 Selecione um clipe de vídeo para aplicar a transição.
 Selecione um clipe de vídeo para editar o pantalone.
 Selecione um clipe na timeline para\neditar os keyframes.
@@ -1050,6 +1097,9 @@ Sensibilidade das curvas:
 Sensibilidade do arraste vertical no editor de curvas. Acima de 1× deixa as curvas mais exageradas.
 Seu projeto usa uma versão antiga do Laartman — foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo 
 Similaridade:
+Slide
+Slide Left
+Slide ← (próximo vem da direita)
 Snap
 Snap (ímã)
 Snap desligado (Ctrl = livre)
@@ -1068,6 +1118,7 @@ Source: (nenhuma mídia)
 Source: defina In e Out antes de inserir.
 Source: defina In e Out antes de sobrescrever.
 Source: mídia %1 não encontrada.
+Spin
 Stop motion: jitter, flicker, warp, dust, scratch
 Stylize
 Suave
@@ -1088,6 +1139,7 @@ Tamanho da sala (0–100%)
 Tamanho da sala:
 Tamanho do grão:
 Target FPS:
+Technicolor
 Tela (screen)
 Tela cheia (Esc para sair)
 Tela cheia (F11; Esc sai)
@@ -1213,6 +1265,7 @@ Y:
 Z
 Zera recorte, zoom, posição, rotação, achatamento, âncora e opacidade do clipe
 Zera transform 2D/3D do clipe
+Zoom
 Zoom do preview
 Zoom e Posição
 Zoom, posição, rotação e âncora

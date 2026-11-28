@@ -490,7 +490,7 @@ private:
     bool m_underPending = false;
     int m_underCropL = 0, m_underCropR = 0, m_underCropT = 0, m_underCropB = 0;
     double m_transAlpha = -1.0;
-    QString m_transType;
+    TransitionSpec m_transSpec;
 
     // ── OFX plugin manager ────────────────────────────────────────────
     OfxPluginManager* m_ofxManager = nullptr;

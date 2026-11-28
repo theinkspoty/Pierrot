@@ -43,7 +43,7 @@ constexpr int kHeaderBtnH = 18;    // altura dos botões do header
 constexpr int kHeaderNameH = 18;   // altura da caixa de nome no header
 constexpr int kVideoRowH = 56;
 constexpr int kAudioRowH = 56;     // padrão: alto o bastante p/ a barra de volume
-constexpr int kMinRowH = 24;       // faixa recolhida
+constexpr int kMinRowH = 18;       // faixa recolhida (estilo Vegas)
 constexpr int kFolderH = 22;
 // Painel de efeitos da faixa de efeitos expandida (estilo After Effects):
 // barra do grupo "Efeitos" + uma linha por efeito + respiro inferior.
@@ -482,6 +482,9 @@ private:
     // separada e independente do playhead de reprodução (m_playhead). -1 = oculta.
     double m_cursorT = -1.0;
     bool m_playing = false;       // reprodução em andamento
+    // Throttle do follow-scroll durante o play: evita re-render completo da
+    // cena (renderScene) a cada frame. Último scroll em ms (monotônico).
+    qint64 m_lastFollowScrollMs = 0;
     bool m_mouseOnRuler = false;  // mouse parado sobre a régua
     double m_pps = 80.0;
     double m_viewStart = 0.0;
@@ -550,16 +553,22 @@ private:
     double m_loopPressT = 0.0;
     int m_loopEdge = LoopEdgeNone;   // borda da região de loop sendo arrastada
     double m_loopEdgeOther = 0.0;    // borda oposta mantida fixa durante o arraste
-    double m_razorT = 0.0;
+    double m_razorT = -1.0;
+    QString m_razorClipId; // clipe alvo do corte da tesoura (vazio = todos)
     double m_zoomT0 = 0.0;
     double m_zoomT1 = 0.0;
     QRect m_marqueeRect;
     QPoint m_mousePos{-1, -1}; // posição atual do mouse (destaque das alças)
     QString m_hoverCornerClip; // clipe cujo canto de fade está sob o mouse
     int m_hoverCornerSide = 0; // -1 esquerdo, +1 direito, 0 nenhum
+    // Clipe sob o mouse (chip de range desenhado no hover, estilo Vegas).
+    QString m_hoverClipId;
+    int m_hoverClipRow = -1;
+    bool m_hoverClipAudio = false;
     QString m_lastVolTip; // texto do último tooltip dB mostrado
     QPixmap m_staticCache;
     bool m_staticDirty = true;
+    bool m_sceneInvalidationPending = false;
     QHash<QString, ClipOrig> m_dragOrig;
     QHash<QString, ClipOrig> m_rippleOrig; // faixa inteira no início do ripple
     // Ripple MOVE (ferramenta Ripple, arrasto pelo meio do clipe): os clipes à

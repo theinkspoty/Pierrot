@@ -8,6 +8,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+#include <QHash>
 #include <QUuid>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -16,6 +17,8 @@
 #include <QVariant>
 #include <algorithm>
 #include <cmath>
+
+#include "colombina/render/Transition.h"
 
 // ── Estruturas de plugins OFX ────────────────────────────────────────────
 
@@ -337,11 +340,13 @@ struct MesaComposition {
     double motionBlurShutter = 0.5;
 };
 
-// Tipos de transição de saída de um clipe (aplicada quando ele se sobrepõe ao
-// próximo clipe da mesma faixa de vídeo; a duração é o tamanho da sobreposição).
-//  ""/"dissolve" = crossfade; "wipeleft"/"wiperight"/"wipeup"/"wipedown" = o
-//  próximo clipe desliza de um dos lados sobre o atual; "wipetl"/"wipetr"/
-//  "wipebr"/"wipebl" = variações diagonais (canto de onde o próximo entra).
+// Transições de saída: o clipe carrega um TransitionSpec (tipo, duração,
+// easing, direção e intensidade) aplicado quando ele se sobrepõe ao próximo
+// clipe da mesma faixa. A duração efetiva é a sobreposição (ou um valor menor
+// em `duration`), limitada à duração dos dois clipes.
+//  vazio/"dissolve" = crossfade; "slide" + direction = o próximo entra
+//  deslizando; "zoom"/"spin"/"blur" = movimentos; os wipes legados
+//  ("wipeleft", "wipetl", ...) continuam válidos para abrir .Blanc antigos.
 inline bool isTransition(const QString& type) {
     return !type.isEmpty();
 }
@@ -391,7 +396,7 @@ struct Clip {
     double in = 0.0;
     double dur = 0.0;
     QString name;
-    QString transitionType; // transição de saída (vazio = dissolve ao sobrepor)
+    TransitionSpec transition; // transição de saída (tipo vazio = dissolve ao sobrepor)
     // Stream de áudio que este clipe usa (0 = primeiro). Só importa para
     // clipes de áudio de arquivos com múltiplos streams (ex.: OBS/câmera).
     int audioStreamIndex = 0;
@@ -964,6 +969,13 @@ public:
     void touch() { ++revision; }
 
     QVector<MediaItem> media;
+
+    // Caches de busca por id (O(1) amortizado). São estado derivado e não
+    // participam da serialização — podem ser descartados a qualquer momento.
+    mutable QHash<QString, int> m_mediaIndex;
+    mutable QHash<QString, int> m_mesaIndex;
+    mutable QHash<QString, int> m_mesaTrackIndex;
+    mutable int m_lastMesaTrackCount = -1;
     QVector<Track> videoTracks;
     QVector<Track> audioTracks;
     // Faixas de gravação: seção própria, pintada de vermelho, abaixo das de
@@ -1011,14 +1023,32 @@ public:
     }
 
     MesaComposition* findMesa(const QString& id) {
-        for (auto& m : mesas)
-            if (m.id == id) return &m;
-        return nullptr;
+        return const_cast<MesaComposition*>(static_cast<const Project*>(this)->findMesa(id));
     }
     const MesaComposition* findMesa(const QString& id) const {
-        for (const auto& m : mesas)
-            if (m.id == id) return &m;
-        return nullptr;
+        // Índice por id (O(1) amortizado). Reconstrói só quando o número de
+        // mesas muda ou quando a entrada cacheada não bate mais (remoção +
+        // inserção mantendo o mesmo tamanho).
+        if (m_mesaIndex.size() != mesas.size()) {
+            m_mesaIndex.clear();
+            m_mesaIndex.reserve(mesas.size());
+            for (int i = 0; i < mesas.size(); ++i)
+                m_mesaIndex.insert(mesas[i].id, i);
+        }
+        auto it = m_mesaIndex.constFind(id);
+        if (it == m_mesaIndex.constEnd()) return nullptr;
+        const int idx = it.value();
+        if (idx < 0 || idx >= mesas.size() || mesas[idx].id != id) {
+            m_mesaIndex.clear();
+            for (int i = 0; i < mesas.size(); ++i)
+                m_mesaIndex.insert(mesas[i].id, i);
+            it = m_mesaIndex.constFind(id);
+            if (it == m_mesaIndex.constEnd()) return nullptr;
+            if (it.value() < 0 || it.value() >= mesas.size() || mesas[it.value()].id != id)
+                return nullptr;
+            return &mesas[it.value()];
+        }
+        return &mesas[idx];
     }
 
     // Mesa que contém a track `trackId` (via mesa.trackIds, a fonte da
@@ -1026,9 +1056,35 @@ public:
     // o vínculo track.groupId→group.mesaId, que pode se perder se a pasta for
     // excluída/desagrupada.
     const MesaComposition* findMesaForTrack(const QString& trackId) const {
-        for (const auto& m : mesas)
-            if (m.trackIds.contains(trackId)) return &m;
-        return nullptr;
+        // Índice trackId -> mesa (O(1) amortizado). Mesma estratégia de
+        // findMesa: reconstrói quando o número de mesas muda ou quando a
+        // entrada cacheada não bate.
+        if (m_mesaTrackIndex.size() != m_lastMesaTrackCount) {
+            m_mesaTrackIndex.clear();
+            m_lastMesaTrackCount = mesas.size();
+            for (int i = 0; i < mesas.size(); ++i)
+                for (const QString& tid : mesas[i].trackIds)
+                    m_mesaTrackIndex.insert(tid, i);
+        }
+        auto it = m_mesaTrackIndex.constFind(trackId);
+        if (it == m_mesaTrackIndex.constEnd()) return nullptr;
+        const int idx = it.value();
+        if (idx < 0 || idx >= mesas.size()) return nullptr;
+        if (!mesas[idx].trackIds.contains(trackId)) {
+            // cache stale: reconstrói
+            m_mesaTrackIndex.clear();
+            m_lastMesaTrackCount = mesas.size();
+            for (int i = 0; i < mesas.size(); ++i)
+                for (const QString& tid : mesas[i].trackIds)
+                    m_mesaTrackIndex.insert(tid, i);
+            it = m_mesaTrackIndex.constFind(trackId);
+            if (it == m_mesaTrackIndex.constEnd()) return nullptr;
+            const int idx2 = it.value();
+            if (idx2 < 0 || idx2 >= mesas.size() || !mesas[idx2].trackIds.contains(trackId))
+                return nullptr;
+            return &mesas[idx2];
+        }
+        return &mesas[idx];
     }
 
     void addMarker(const Marker& m) {
@@ -1112,9 +1168,27 @@ public:
     }
 
     const MediaItem* findMedia(const QString& id) const {
-        for (const auto& m : media)
-            if (m.id == id) return &m;
-        return nullptr;
+        if (m_mediaIndex.size() != media.size()) {
+            m_mediaIndex.clear();
+            m_mediaIndex.reserve(media.size());
+            for (int i = 0; i < media.size(); ++i)
+                m_mediaIndex.insert(media[i].id, i);
+        }
+        auto it = m_mediaIndex.constFind(id);
+        if (it == m_mediaIndex.constEnd()) return nullptr;
+        const int idx = it.value();
+        if (idx < 0 || idx >= media.size() || media[idx].id != id) {
+            m_mediaIndex.clear();
+            for (int i = 0; i < media.size(); ++i)
+                m_mediaIndex.insert(media[i].id, i);
+            it = m_mediaIndex.constFind(id);
+            if (it == m_mediaIndex.constEnd()) return nullptr;
+            const int idx2 = it.value();
+            if (idx2 < 0 || idx2 >= media.size() || media[idx2].id != id)
+                return nullptr;
+            return &media[idx2];
+        }
+        return &media[idx];
     }
 
     double duration() const {

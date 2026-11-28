@@ -85,11 +85,14 @@
 #include <cmath>
 #include <utility>
 
-// Ao sair do widget, limpa os destaques de alças.
+// Ao sair do widget, limpa os destaques de alças e o chip de hover.
 void TimelineWidget::leaveEvent(QEvent*) {
-    if (!m_hoverCornerClip.isEmpty() || m_hoverCornerSide != 0) {
+    if (!m_hoverCornerClip.isEmpty() || m_hoverCornerSide != 0
+        || !m_hoverClipId.isEmpty()) {
         m_hoverCornerClip.clear();
         m_hoverCornerSide = 0;
+        m_hoverClipId.clear();
+        m_hoverClipRow = -1;
         m_mousePos = QPoint(-1, -1);
         m_mouseOnRuler = false;
         update();

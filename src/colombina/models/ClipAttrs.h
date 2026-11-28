@@ -97,7 +97,13 @@ inline QJsonObject toJson(const Clip& c) {
     o["fadeIn"] = c.fadeIn;
     o["fadeOut"] = c.fadeOut;
     o["speed"] = c.speed;
-    o["transitionType"] = c.transitionType;
+    // Mantém `transitionType` (compatibilidade com .Blanc 0.8) e grava os
+    // parâmetros novos como chaves planas — leitores antigos ignoram o resto.
+    o["transitionType"] = c.transition.type;
+    o["transitionDuration"] = c.transition.duration;
+    o["transitionEasing"] = c.transition.easing;
+    o["transitionDirection"] = c.transition.direction;
+    o["transitionIntensity"] = c.transition.intensity;
 
     o["brightness"] = c.brightness;
     o["contrast"] = c.contrast;
@@ -269,7 +275,15 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("fadeIn")) c.fadeIn = d("fadeIn", c.fadeIn);
     if (key("fadeOut")) c.fadeOut = d("fadeOut", c.fadeOut);
     if (key("speed")) c.speed = d("speed", c.speed);
-    if (key("transitionType")) c.transitionType = o["transitionType"].toString();
+    if (key("transitionType")) c.transition.type = o["transitionType"].toString();
+    if (key("transitionDuration"))
+        c.transition.duration = std::max(0.0, d("transitionDuration", 0.0));
+    if (key("transitionEasing"))
+        c.transition.easing = std::clamp(o["transitionEasing"].toInt(0), 0, 3);
+    if (key("transitionDirection"))
+        c.transition.direction = std::clamp(o["transitionDirection"].toInt(0), 0, 3);
+    if (key("transitionIntensity"))
+        c.transition.intensity = std::clamp(d("transitionIntensity", 0.5), 0.0, 1.0);
 
     if (key("brightness")) c.brightness = d("brightness", c.brightness);
     if (key("contrast")) c.contrast = d("contrast", c.contrast);

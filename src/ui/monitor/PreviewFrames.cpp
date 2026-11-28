@@ -276,11 +276,17 @@ void PreviewWidget::updateFrame() {
     // completa no fim do clipe em vez de nunca chegar a 100%.
     if (under)
         overlap = std::min(under->pos + under->dur - clip->pos, clip->dur);
-    if (under && overlap > 1e-6 && m_playhead < clip->pos + overlap - 1e-9) {
-        m_transAlpha = std::clamp((m_playhead - clip->pos) / overlap, 0.0, 1.0);
-        m_transType = isTransition(under->transitionType)
-                          ? under->transitionType
-                          : QStringLiteral("dissolve");
+    // Spec da transição: vazio = dissolve (o comportamento histórico quando há
+    // sobreposição); a duração pode ser menor que a sobreposição.
+    const TransitionSpec underSpec =
+        under ? (under->transition.isActive()
+                     ? under->transition
+                     : transition::defaultSpec(QStringLiteral("dissolve")))
+              : TransitionSpec();
+    const double transDur = under ? transition::effectiveDuration(underSpec, overlap) : 0.0;
+    if (under && transDur > 1e-6 && m_playhead < clip->pos + transDur - 1e-9) {
+        m_transAlpha = std::clamp((m_playhead - clip->pos) / transDur, 0.0, 1.0);
+        m_transSpec = underSpec;
         const double rel = m_playhead - under->pos;
         m_underCropL = (int)std::lround(
             std::clamp(kfValue(under->kfCropL, under->cropL, rel), 0.0, 0.9) * 1000.0);
@@ -330,6 +336,7 @@ void PreviewWidget::updateFrame() {
         }
     } else {
         m_transAlpha = -1.0;
+        m_transSpec = TransitionSpec();
         m_underFrame = QImage();
         m_underRequested = false;
         m_underPending = false;

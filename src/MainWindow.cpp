@@ -224,7 +224,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                 Clip* c = m_timeline->findClipById(m_timeline->lastSelectedId());
                 if (c && !c->isText) {
                     emit m_timeline->editStart();
-                    c->transitionType = t;
+                    c->transition = transition::defaultSpec(t);
                     m_timeline->update();
                     setModified();
                     statusBar()->showMessage(
