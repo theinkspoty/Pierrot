@@ -246,6 +246,9 @@ private:
     QWidget* m_bottomBar = nullptr; // transporte + quality/zoom (rodapé, como no Premiere)
     double m_zoom = 0.0; // 0 = ajustar à área; senão fração (1.0 = 100%)
     int m_previewQuality = 720; // largura máxima de decodificação (360/480/720/1080/3840)
+    // Degradação automática: 0=normal, 1=meia resolução, 2=um terço.
+    int m_degradationLevel = 0;
+    int m_goodFrames = 0;
     QToolButton* m_qualityBtn = nullptr;
     QMenu* m_qualityMenu = nullptr;
     // Transporte do monitor (estilo Premiere): quadro anterior, play/pausa,

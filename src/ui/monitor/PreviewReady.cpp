@@ -260,6 +260,20 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
         m_lastDecodeW = maxW;
         m_lastFile = path;
 
+        // Ladder de degradação simples: se o decode está lento, reduz a
+        // resolução de decodificação; quando estabiliza, sobe de volta.
+        if (workerLatNs > 150000000LL) {
+            if (m_degradationLevel < 2) ++m_degradationLevel;
+            m_goodFrames = 0;
+        } else if (workerLatNs < 50000000LL) {
+            if (++m_goodFrames > 12 && m_degradationLevel > 0) {
+                --m_degradationLevel;
+                m_goodFrames = 0;
+            }
+        } else {
+            m_goodFrames = 0;
+        }
+
         // Pré-aquecimento (warmup) do clipe seguinte: se o clipe atual está
         // perto do fim, abre (em background) o decoder do próximo clipe da
         // mesma faixa, para o corte não pagar open() a frio.

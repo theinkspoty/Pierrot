@@ -107,7 +107,11 @@ void PreviewWidget::updateFrame() {
         // Mesmo com Mesa no topo, tracks inferiores precisam ser decodificadas
         // para que paintEvent possa compô-las por baixo (transparência, blend).
         const int widgetW = m_videoRect.width() > 0 ? m_videoRect.width() : 960;
-        const int decW = qMax(160, qMax(m_previewQuality, widgetW));
+            const int baseW = qMax(m_previewQuality, widgetW);
+    int degradedCap = baseW;
+    if (m_degradationLevel >= 1) degradedCap = qMax(160, baseW / 2);
+    if (m_degradationLevel >= 2) degradedCap = qMax(160, baseW / 3);
+    const int decW = qMax(160, qMin(baseW, degradedCap));
         requestLowerLayers(decW);
         m_underFrame = QImage();
         m_underRequested = false;
@@ -201,7 +205,11 @@ void PreviewWidget::updateFrame() {
     // nunca abaixo do tamanho de tela (evita pixelização ao esticar), e nem
     // além do que o monitor precisa, exceto quando a qualidade pede mais.
     const int widgetW = m_videoRect.width() > 0 ? m_videoRect.width() : 960;
-    const int decW = qMax(160, qMax(m_previewQuality, widgetW));
+        const int baseW = qMax(m_previewQuality, widgetW);
+    int degradedCap = baseW;
+    if (m_degradationLevel >= 1) degradedCap = qMax(160, baseW / 2);
+    if (m_degradationLevel >= 2) degradedCap = qMax(160, baseW / 3);
+    const int decW = qMax(160, qMin(baseW, degradedCap));
 
     // Camadas inferiores (empilhamento multi-faixa): pede os quadros dos
     // clipes de vídeo que estão por baixo do topo, para compor transparência
