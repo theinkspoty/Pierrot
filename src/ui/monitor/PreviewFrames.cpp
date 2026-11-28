@@ -335,7 +335,10 @@ void PreviewWidget::updateFrame() {
                 m_underCropL = m_underCropR = m_underCropT = m_underCropB = 0; // recortado no onFrame
                 m_underRequested = true;
                 m_underPending = true;
-                QMetaObject::invokeMethod(m_frameWorker, "decodePrefetch", Qt::QueuedConnection,
+                // Prefetch usa o worker de camadas (dedicado) quando disponível,
+                // para não competir com o frame do topo no worker principal.
+                FrameWorker* pw = m_layerWorker ? m_layerWorker : m_frameWorker;
+                QMetaObject::invokeMethod(pw, "decodePrefetch", Qt::QueuedConnection,
                                           Q_ARG(QString, uvpath),
                                           Q_ARG(double, uSrcT),
                                           Q_ARG(int, decW),
