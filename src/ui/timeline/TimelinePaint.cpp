@@ -792,10 +792,9 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         }
     }
 
-    // Chip de range (in–out do clipe) só enquanto o mouse está sobre ele —
-    // estilo Vegas: o rodapé dos clipes fica limpo fora do hover. Desenhado
-    // aqui (overlay) para não invalidar o cache estático a cada mousemove.
-    if (!m_hoverClipId.isEmpty() && m_project) {
+    // Chip de range (in–out do clipe) só enquanto o mouse está sobre ele e o
+    // projeto não está em reprodução (evita trabalho de overlay no playback).
+    if (!m_playing && !m_hoverClipId.isEmpty() && m_project) {
         Clip* hc = findClipById(m_hoverClipId);
         if (hc && m_hoverClipRow >= 0) {
             const bool hAudio = m_hoverClipAudio;
