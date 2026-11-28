@@ -279,7 +279,7 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
         // mesma faixa, para o corte não pagar open() a frio.
         if (m_project && top->dur > 1e-6) {
             const double remaining = (top->pos + top->dur) - m_playhead;
-            if (remaining > 0.0 && remaining < 1.0
+            if (remaining > 0.0 && remaining < 2.0
                 && m_warmedNextClipId != top->id) {
                 const Clip* nextClip = nullptr;
                 for (int tr = 0; tr < (int)m_project->videoTracks.size(); ++tr) {
