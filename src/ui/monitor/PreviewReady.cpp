@@ -303,10 +303,8 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
                         && !nmi->filePath.isEmpty()) {
                         m_warmedNextClipId = top->id;
                         const QString npath = resolvePreviewVideo(nmi->filePath);
-                        const double nin = nextClip->in;
-                        QtConcurrent::run([npath, nin]() {
-                            auto dec = SourcePool::instance().acquire(npath);
-                            if (dec) dec->frameAt(nin, 960);
+                        QtConcurrent::run([npath]() {
+                            SourcePool::instance().acquire(npath);
                         });
                     }
                 }
