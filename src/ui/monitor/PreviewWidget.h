@@ -416,6 +416,7 @@ private:
     // de outro clipe na virada de corte: "a imagem congela/puxa animação
     // de clipes").
     QString m_shownClipId;
+    QString m_warmedNextClipId;
     // Carência na virada do corte: enquanto o clipe do topo é NOVO e o worker
     // ainda não entregou o primeiro quadro dele (m_shownClipId != clip->id), o
     // último quadro (do clipe ANTERIOR, transform neutro) continua na tela — o

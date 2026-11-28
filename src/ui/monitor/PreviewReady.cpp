@@ -39,6 +39,7 @@
 #include <QPixmap>
 #include <QPolygon>
 #include <QTimer>
+#include <QtConcurrent/QtConcurrent>
 #include <QThread>
 #include <QElapsedTimer>
 #include <QPushButton>
@@ -258,6 +259,43 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
         m_lastSrcT = t;
         m_lastDecodeW = maxW;
         m_lastFile = path;
+
+        // Pré-aquecimento (warmup) do clipe seguinte: se o clipe atual está
+        // perto do fim, abre (em background) o decoder do próximo clipe da
+        // mesma faixa, para o corte não pagar open() a frio.
+        if (m_project && top->dur > 1e-6) {
+            const double remaining = (top->pos + top->dur) - m_playhead;
+            if (remaining > 0.0 && remaining < 1.0
+                && m_warmedNextClipId != top->id) {
+                const Clip* nextClip = nullptr;
+                for (int tr = 0; tr < (int)m_project->videoTracks.size(); ++tr) {
+                    const Track& track = m_project->videoTracks[tr];
+                    bool inTrack = false;
+                    for (const Clip& c : track.clips)
+                        if (c.id == top->id) { inTrack = true; break; }
+                    if (!inTrack) continue;
+                    for (const Clip& c : track.clips) {
+                        if (c.isText) continue;
+                        if (c.pos > top->pos + 1e-6
+                            && (!nextClip || c.pos < nextClip->pos))
+                            nextClip = &c;
+                    }
+                    break;
+                }
+                if (nextClip) {
+                    const MediaItem* nmi = m_project->findMedia(
+                        nextClip->mediaIdAt(0.0));
+                    if (nmi && nmi->hasVideo && !nmi->isSolid
+                        && !nmi->filePath.isEmpty()) {
+                        m_warmedNextClipId = top->id;
+                        const QString npath = resolvePreviewVideo(nmi->filePath);
+                        QtConcurrent::run([npath]() {
+                            SourcePool::instance().acquire(npath);
+                        });
+                    }
+                }
+            }
+        }
         if (processed) {
             // Camada rápida: crop + efeitos básicos/máscaras foram aplicados na
             // thread de vídeo — aplicar applyCrop() aqui duplicaria o pipeline.
