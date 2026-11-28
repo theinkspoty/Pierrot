@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
 
-#include "ui/monitor/PlaybackEngine.h"
+#include "playback/PlaybackEngine.h"
 
 #include "colombina/models/Project.h"
 #include "ui/timeline/TlLog.h"

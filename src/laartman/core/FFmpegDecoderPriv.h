@@ -132,15 +132,28 @@ inline int resolveAudioStream(const AVFormatContext* fmt, int k) {
 // auto-cura: se o driver entregar quadros vazios repetidamente (formato
 // incomum/10-bit, transferência falha, etc.), o Pierrot desativa a GPU sozinho
 // para a sessão — o vídeo continua, em software.
+//
+// O toggle do usuário é lido em RUNTIME (não mais cacheado por processo):
+// SettingsDialog chama FFmpegDecoder::setHardwareDecodeEnabled(), que atualiza
+// s_hwUserEnabled. -1 = ainda não inicializado → lê QSettings na primeira vez.
 inline std::atomic<bool> s_hwBroken{false};
 inline std::atomic<int> s_hwFailSeq{0};
+inline std::atomic<int> s_hwUserEnabled{-1};
+
+inline bool hwUserEnabled() {
+    int v = s_hwUserEnabled.load(std::memory_order_acquire);
+    if (v < 0) {
+        v = QSettings().value("hwDecode", true).toBool() ? 1 : 0;
+        s_hwUserEnabled.store(v, std::memory_order_release);
+    }
+    return v == 1;
+}
 
 inline bool hwDisabled() {
     if (qEnvironmentVariableIsSet("PIERROT_GPU")
         && (QString::fromLatin1(qgetenv("PIERROT_GPU")).trimmed() == QLatin1String("0")))
         return true;
-    static const bool cfgDisabled = !QSettings().value("hwDecode", true).toBool();
-    return cfgDisabled || s_hwBroken;
+    return !hwUserEnabled() || s_hwBroken.load(std::memory_order_acquire);
 }
 
 // Dispositivo VAAPI compartilhado pelo processo: os decoders abrem/fecham a

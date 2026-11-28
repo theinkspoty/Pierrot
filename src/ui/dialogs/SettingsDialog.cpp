@@ -6,6 +6,7 @@
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/core/Theme.h"
 #include "colombina/ffmpeg/ProxyManager.h"
+#include "laartman/core/FFmpegDecoder.h"
 
 #include <QCheckBox>
 #include <QGroupBox>
@@ -992,6 +993,7 @@ void SettingsDialog::accept() {
     s.setValue("timelineRippleDelete", m_rippleDelete->isChecked());
     s.setValue("timelineTrimmer", m_trimmer->isChecked());
     s.setValue("hwDecode", m_hwDecode->isChecked());
+    FFmpegDecoder::setHardwareDecodeEnabled(m_hwDecode->isChecked());
     s.setValue("proxiesEnabled", m_proxies->isChecked());
     ProxyManager::instance().setEnabled(m_proxies->isChecked());
     s.setValue("proxyMinWidth", m_proxyMinWidth->value());

@@ -87,6 +87,13 @@ public:
     // agendamento derrubava o app. Precisa ser chamado antes de open().
     void setHardwareDecodeAllowed(bool allowed);
 
+    // Toggle global de VAAPI em RUNTIME (sem restart). Atualiza o estado
+    // compartilhado pelo processo; decoders já abertos mantêm o que negociaram
+    // no open(), novos opens obedecem o novo valor. Reativar também limpa o
+    // auto-cura (s_hwBroken), permitindo nova tentativa na GPU.
+    static void setHardwareDecodeEnabled(bool enabled);
+    static bool isHardwareDecodeEnabled();
+
     // `cancel` (Fase 3): token cooperativo opcional. Quando a UI marca o
     // token enquanto este frameAt roda, ele aborta no próximo ponto seguro e
     // devolve QImage nula — o progresso já decodificado é preservado, então o

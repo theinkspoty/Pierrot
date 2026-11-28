@@ -592,3 +592,12 @@ void FFmpegDecoder::releaseBuffers() {
         m_lastPtsSec = -1.0;
     }
 }
+
+void FFmpegDecoder::setHardwareDecodeEnabled(bool enabled) {
+    s_hwUserEnabled.store(enabled ? 1 : 0, std::memory_order_release);
+    if (enabled) s_hwBroken.store(false, std::memory_order_release);
+}
+
+bool FFmpegDecoder::isHardwareDecodeEnabled() {
+    return hwUserEnabled();
+}

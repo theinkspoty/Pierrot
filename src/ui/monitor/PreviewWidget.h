@@ -19,7 +19,7 @@
 #include "colombina/models/Project.h"
 #include "laartman/Decoder.h"
 #include "colombina/render/MesaRenderer.h"
-#include "ui/monitor/PlaybackEngine.h"
+#include "playback/PlaybackEngine.h"
 
 class QTimer;
 class QPushButton;

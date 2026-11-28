@@ -184,7 +184,7 @@ set(PIERROT_APP_SOURCES
     src/ui/timeline/TimelineDragMove.cpp
     src/ui/timeline/TimelineDragRelease.cpp
     src/ui/timeline/TimelineDragDnd.cpp
-    src/ui/monitor/PlaybackEngine.cpp
+    src/playback/PlaybackEngine.cpp
     src/ui/monitor/PreviewProfiler.cpp
     src/ui/monitor/PreviewWidget.cpp
     src/ui/monitor/PreviewRender.cpp
@@ -272,7 +272,7 @@ set(PIERROT_APP_HEADERS
     src/ui/monitor/PreviewDebug.h
     src/ui/monitor/FrameWorker.h
     src/ui/monitor/MonitorScrubBar.h
-    src/ui/monitor/PlaybackEngine.h
+    src/playback/PlaybackEngine.h
     src/ui/monitor/PreviewMonitor.h
     src/ui/monitor/MonitorUtils.h
     src/ui/mesa/PantaloneWidget.h
