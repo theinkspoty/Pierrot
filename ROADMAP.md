@@ -572,3 +572,23 @@ bug de latência, não de correção.
   real do arquivo em vez de 3s fixos.
 - [ ] **Build stamp no binário** — commit + data em `version.h` via CMake, no
   título/About/crash report (todo build mostra "0.8" hoje).
+
+## Laartman Express — migração futura (planejado)
+
+Objetivo: extrair o Laartman como biblioteca independente (`liblaartman`),
+estabilizar a API pública (`laartman/Decoder.h` + `MediaReader`) e só então
+migrar para um repositório separado.
+
+- [ ] **Fase 1 — Biblioteca interna** — manter `src/laartman/` no Pierrot,
+  remover exceções que incluem `core/FFmpegDecoder.h` fora de `src/laartman/`,
+  cobrir decode/áudio/seek/VFR/GIF com testes.
+- [ ] **Fase 2 — Lib estática/shared** — compilar Laartman como
+  `liblaartman` no CMake e fazer o app linkar a lib, forçando a fronteira.
+- [ ] **Fase 3 — Repo separado** — migrar para repositório próprio apenas
+  quando a API estiver estável e reutilizada em outro binário.
+- [ ] **Escopo do repo separado** — apenas `Decoder.h`, `core/`, `io/`,
+  testes e docs. Sem UI, timeline, render ou export.
+- [ ] **Escopo que fica no Pierrot** — `SourcePool`, `FrameCache`,
+  `FramePipeline`, `MesaRenderer`, `ProjectExporter` e adapters Qt.
+- [ ] **Regra** — Laartman só decodifica; playback fica em `src/playback/`;
+  VAAPI policy e indicadores ficam no Pierrot.
