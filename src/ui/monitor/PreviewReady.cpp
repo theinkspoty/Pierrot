@@ -485,7 +485,11 @@ void PreviewWidget::updatePrefetch() {
     const double srcT = nextClip->in;
     // Prefetch no mesmo tamanho do quadro com qualidade (nunca abaixo da tela).
     const int widgetW = m_videoRect.width() > 0 ? m_videoRect.width() : 960;
-    const int decW = qMax(160, qMax(m_previewQuality, widgetW));
+    const int baseW = qMax(m_previewQuality, widgetW);
+    int degradedCap = baseW;
+    if (m_degradationLevel >= 1) degradedCap = qMax(160, baseW / 2);
+    if (m_degradationLevel >= 2) degradedCap = qMax(160, baseW / 3);
+    const int decW = qMax(160, qMin(baseW, degradedCap));
     const QString vpath = resolvePreviewVideo(nextMedia->filePath);
 
     // ── Frame0 do próximo clipe (crítico: o corte mais próximo) ──────────

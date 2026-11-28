@@ -404,8 +404,8 @@ void PreviewWidget::updateFrame() {
         // que vai aparecer na tela (o clipe do topo), não quantas camadas
         // inferiores resolveram para proxy.
         profFrame().proxy = (vpath != m->filePath);
-        profFrame().cut = (m_profTopClipId != m->id);
-        m_profTopClipId = m->id;
+        profFrame().cut = (m_profTopClipId != clip->id);
+        m_profTopClipId = clip->id;
     }
 
     // Se temos um quadro pré-carregado que bate com a posição de entrada do novo clipe, exibe imediatamente.
