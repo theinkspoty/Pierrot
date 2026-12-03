@@ -729,12 +729,38 @@ private:
     QHash<QPair<bool,int>, QHash<int, int32_t>> m_tailXX;
 };
 
+// Par (clipe, faixa) que originou um SourceInfo. O cache de topologia
+// (mixSourcesCached) guarda estes ponteiros para recalcular vol/pan/mediaPos
+// por tick sem re-varrer o projeto — válidos enquanto `Project::revision` não
+// muda (contrato: toda edição chama MainWindow::setModified → touch()).
+struct MixTopoEntry {
+    const Clip* clip = nullptr;
+    const Track* track = nullptr;
+};
+
 // Fontes ativas do mix em `t` (clipes de áudio sob o playhead, dedupe,
 // mute/solo, envelopes). Usado por PreviewWidget::onMixAudio e pelo warm.
-QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t);
+// `topo`, se fornecido, é limpo e recebe um MixTopoEntry por fonte, na mesma
+// ordem do vetor retornado (paridade de índices obrigatória).
+QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t,
+                                                QVector<MixTopoEntry>* topo = nullptr);
 
 // Fontes "warm" à frente do playhead (lookahead do mixer): mesma geometria
 // das ativas, com o MESMO ganho da costura, para a troca esquerda→direita
 // ser amostra-exata.
 QVector<AudioMixer::SourceInfo> buildWarmSources(
+    const Project* p, double t, const QVector<AudioMixer::SourceInfo>& active);
+
+// Fix 6 — variantes com CACHE DE TOPOLOGIA (H4 do Relatorio-Performance-
+// Playback): reutilizam o resultado enquanto nada que importa muda — edição
+// (revision) ou fronteira do playhead (corte, janela de warm 0,8 s, ângulo
+// multicam). Entre isso, só vol/pan/mediaPos são recalculados por tick, a
+// partir dos ponteiros guardados: sem varredura de clipes, sem findMedia e
+// sem alocação de SourceInfo.
+// Só pode ser chamado da thread da UI (há um Q_ASSERT no build); os três
+// call sites existentes são dela. `warmSourcesCached` só reusa o warm se
+// `active` for o próprio mix cacheado (retornado por mixSourcesCached) —
+// caso contrário cai no build completo, correto mas sem cache.
+const QVector<AudioMixer::SourceInfo>& mixSourcesCached(const Project* p, double t);
+const QVector<AudioMixer::SourceInfo>& warmSourcesCached(
     const Project* p, double t, const QVector<AudioMixer::SourceInfo>& active);

@@ -587,7 +587,7 @@ void PreviewWidget::warmPlayhead() {
     // Áudio: pede (async) a janela de conform do trecho sob a agulha. No play,
     // updateSources() pede a MESMA janela — já preenchida, o sink parte com o
     // conteúdo certo em vez de silêncio.
-    const QVector<AudioMixer::SourceInfo> sources = buildMixSources(m_project, m_playhead);
+    const QVector<AudioMixer::SourceInfo>& sources = mixSourcesCached(m_project, m_playhead);
     if (!sources.isEmpty()) {
         AudioConformCache& conform = AudioConformCache::instance();
         for (const AudioMixer::SourceInfo& w : sources) {

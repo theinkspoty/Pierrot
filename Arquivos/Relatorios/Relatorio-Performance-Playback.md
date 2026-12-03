@@ -2,7 +2,8 @@
 
 **Data:** 2026-09-28 (atualizado 2026-10-17)  
 **Status:** Análise completa; fixes 2/8/9/10 aplicados — ver "Causa raiz do freeze" na seção 7  
-**Arquivos analisados:** PlaybackEngine.cpp/h, PreviewWidget.cpp/h, FFmpegDecoder.cpp, AudioMixer
+**Arquivos analisados:** PlaybackEngine.cpp/h, PreviewWidget.cpp/h, FFmpegDecoder.cpp, AudioMixer  
+**Referência externa:** `../Arquitetura/Playback-Plano.md` (estudo do schneidi v0.27.0 + plano de fases A–E)
 
 ---
 
@@ -163,10 +164,10 @@ Segura: `BgPrefetchWorker::decode()` termina antes de emitir `done()` → `done(
 |------------|-----|---------|---------|
 | 1 | Mover `applyCrop()` + `applyBasicEffects()` para o worker thread | Alto | CRÍTICO — elimina C2, C3, H6 — **PARCIAL** (crop+efeitos básicos+máscaras no worker via snapshot `FrameFx`; falta LAINKA/MotiOn/OFX/frei0r) |
 | 2 | Limitar requests de camadas inferiores a 1 por tick | Baixo | ALTO — prioriza frame do topo — **FEITO** (`break` após 1 camada) |
-| 3 | Pré-alocar buffer de compositing (reutilizar entre frames) | Baixo | ALTO — elimina H1 |
+| 3 | Pré-alocar buffer de compositing (reutilizar entre frames) | Baixo | ALTO — elimina H1 — **FEITO** (`m_compositedCache` reaproveitado; verificado 2026-12-03) |
 | 4 | Usar `QPainter::setOpacity()` em vez de COW manual | Baixo | ALTO — elimina H2 — **FEITO** (`drawLayer()`, ver `PreviewWidget.cpp:2330`) |
 | 5 | Double-buffer no AudioMixer (staging + swap atômico) | Médio | ALTO — elimina H5 |
-| 6 | Cache de mix sources (reconstruir só na troca de clipe) | Baixo | MÉDIO — elimina H4 |
+| 6 | Cache de mix sources (reconstruir só na troca de clipe) | Baixo | MÉDIO — elimina H4 — **CÓDIGO APLICADO** 2026-12-03 (`mixSourcesCached`/`warmSourcesCached` em `AudioMixer.cpp`: reconstrói só em edição (`revision`) ou fronteira de playhead; entre isso só vol/pan/mediaPos por tick) — **pendente: compilar e medir** |
 | 7 | Tornar `desengasga` adaptativo (intervalo > 10s para clipes curtos) | Baixo | MÉDIO — reduz M3 — **FEITO** (default desligado; env `PIERROT_DESENGASGA_MS` religa) |
 | 8 | Pré-criar `QAudioSink` e reutilizar entre play/stop | Baixo | CRÍTICO — **FEITO** (pré-aquecido no startup; reutilizado entre play/stop) |
 | 9 | Remover `waitReadyBeforeSink()` do path da UI thread | Baixo | CRÍTICO — **FEITO** |

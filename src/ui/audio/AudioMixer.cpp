@@ -5,7 +5,11 @@
 
 #include "ui/audio/AudioMixer.h"
 
+#include <QCoreApplication>
 #include <QDebug>
+#include <QThread>
+
+#include <limits>
 
 namespace {
 // Ganho efetivo de um clipe de áudio em `t` (tempo de timeline): volume do
@@ -50,8 +54,10 @@ double previewClipAudioVol(const Track& tr, const Clip& c, double t) {
 // vinculados (mesmo groupId): a faixa de áudio vence, senão o som sobraria
 // duas vezes. Respeita mute/solo das faixas, volume de faixa, volume/envelope
 // do clipe e fades.
-QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t) {
+QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t,
+                                                QVector<MixTopoEntry>* topo) {
     QVector<AudioMixer::SourceInfo> out;
+    if (topo) topo->clear();
     if (!p) return out;
     bool anySolo = false;
     // Só faixas de ÁUDIO têm solo com efeito no mix: faixas de vídeo nunca
@@ -147,6 +153,17 @@ QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t) {
                 si.trackFxReverbSize = tr.reverbSize;
             }
         }
+        // Paridade de índices com `topo`: um entry por fonte, na mesma ordem.
+        if (topo) {
+            const int ti = it.value().trackIdx;
+            const Track* trp = nullptr;
+            if (ti >= 0) {
+                trp = it.value().isAudio
+                          ? (ti < (int)p->audioTracks.size() ? &p->audioTracks[ti] : nullptr)
+                          : (ti < (int)p->videoTracks.size() ? &p->videoTracks[ti] : nullptr);
+            }
+            topo->append({it.value().clip, trp});
+        }
         out.append(si);
     }
     return out;
@@ -239,4 +256,118 @@ QVector<AudioMixer::SourceInfo> buildWarmSources(
     };
     warmCollect(p->audioTracks, true);
     return out;
+}
+
+// ── Fix 6 — cache de topologia do mix (H4 do Relatorio-Performance-Playback) ──
+// Antes, buildMixSources + buildWarmSources re-varriam TODOS os clipes a cada
+// tick (0,5–2 ms): achava a mídia, montava SourceInfo com EQ/efeitos e
+// avaliava envelopes. Aqui a reconstrução completa só acontece quando algo que
+// importa muda:
+//
+//   • edição do projeto → Project::revision (contrato: toda edição passa por
+//     MainWindow::setModified → touch(); undo/redo também);
+//   • fronteira do playhead → próxima entrada/saída de clipe, o t+0,8 s do
+//     warm cruzando um início de clipe, ou troca de ângulo num multicam
+//     (mediaIdAt muda o caminho/hasAudio).
+//
+// Entre esses eventos, o que varia por tick — vol (envelopes/fades/crossfade),
+// pan (keyframes) e mediaPos (cursor do conform) — é recalculado barato a
+// partir dos ponteiros guardados, sem varredura nem alocação. Os campos
+// estáticos (path, stream, EQ, FX de faixa...) são invariantes na janela.
+//
+// Só a thread da UI (Q_ASSERT): os três call sites são dela.
+namespace {
+
+// Próxima fronteira em que a topologia pode mudar sem edição. Só comparações
+// — sem findMedia nem alocação. Eventos: início de clipe (ativa), início −
+// 0,8 s (entra no warm), fim de clipe (sai da ativa) e próximo keyframe de
+// ângulo de um multicam ATIVO (o único caso em que o conteúdo muda com t).
+double nextMixBoundary(const Project* p, double t0) {
+    constexpr double kWarmWin = 0.8;
+    double next = std::numeric_limits<double>::infinity();
+    for (const Track& tr : p->audioTracks) {
+        for (const Clip& c : tr.clips) {
+            if (c.pos > t0) next = std::min(next, c.pos);
+            const double warmIn = c.pos - kWarmWin;
+            if (warmIn > t0) next = std::min(next, warmIn);
+            if (t0 >= c.pos && t0 < c.pos + c.dur) {
+                next = std::min(next, c.pos + c.dur);
+                if (c.hasMulticam()) {
+                    const double rel = t0 - c.pos;
+                    for (const Keyframe& k : c.kfAngle)
+                        if (k.time > rel + 1e-9) {
+                            next = std::min(next, c.pos + k.time);
+                            break;
+                        }
+                }
+            }
+        }
+    }
+    return next;
+}
+
+struct MixCache {
+    const Project* proj = nullptr;
+    quint64 rev = 0;
+    double tBuild = 0.0;
+    double tValid = 0.0;        // válido para tBuild <= t < tValid
+    QVector<AudioMixer::SourceInfo> active;
+    QVector<MixTopoEntry> topo; // mesmo índice de `active`
+    QVector<AudioMixer::SourceInfo> warm;
+    bool warmOk = false;        // `warm` reflete o `active` atual
+};
+MixCache g_mix;
+
+void mixRefresh(const Project* p, double t) {
+    Q_ASSERT(QCoreApplication::instance()
+             && QCoreApplication::instance()->thread() == QThread::currentThread());
+    MixCache& c = g_mix;
+    if (!p) {
+        c = MixCache();
+        return;
+    }
+    if (c.proj == p && c.rev == p->revision && t >= c.tBuild && t < c.tValid) {
+        // Na janela: só o que varia por tick. Os campos estáticos (path,
+        // stream, EQ, FX de faixa) e o próprio conjunto de fontes não mudam
+        // até a fronteira ou uma edição.
+        const qsizetype n = qMin(c.active.size(), c.topo.size());
+        for (int i = 0; i < n; ++i) {
+            const MixTopoEntry& e = c.topo[i];
+            if (!e.clip || !e.track) continue;
+            AudioMixer::SourceInfo& si = c.active[i];
+            si.vol = previewClipAudioVol(*e.track, *e.clip, t);
+            si.pan = kfValue(e.track->kfPan, e.track->pan, t);
+            si.mediaPos = e.clip->in + (t - e.clip->pos) * e.clip->speed;
+        }
+        return;
+    }
+    // Reconstrução: edição, seek para trás ou fronteira cruzada. Usa o build
+    // completo de sempre (fonte única das regras do mix) — só roda muito
+    // menos vezes (antes: a cada tick).
+    c.proj = p;
+    c.rev = p->revision;
+    c.tBuild = t;
+    c.tValid = nextMixBoundary(p, t);
+    c.active = buildMixSources(p, t, &c.topo);
+    c.warm.clear();
+    c.warmOk = false;
+}
+
+} // namespace
+
+const QVector<AudioMixer::SourceInfo>& mixSourcesCached(const Project* p, double t) {
+    mixRefresh(p, t);
+    return g_mix.active;
+}
+
+const QVector<AudioMixer::SourceInfo>& warmSourcesCached(
+    const Project* p, double t, const QVector<AudioMixer::SourceInfo>& active) {
+    mixRefresh(p, t);
+    MixCache& c = g_mix;
+    if (&active == &c.active && c.warmOk) return c.warm;
+    // Warm construído junto com o mix (mesma janela) → reusa; senão (chamador
+    // passou um mix que não é o cacheado) refaz completo, correto sem cache.
+    c.warm = buildWarmSources(p, t, active);
+    c.warmOk = (&active == &c.active);
+    return c.warm;
 }

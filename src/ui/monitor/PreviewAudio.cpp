@@ -123,7 +123,7 @@ void PreviewWidget::startAudio(double t) {
     QElapsedTimer tStage;
     tStage.start();
     stopAudio();
-    const QVector<AudioMixer::SourceInfo> sources = buildMixSources(m_project, t);
+    const QVector<AudioMixer::SourceInfo>& sources = mixSourcesCached(m_project, t);
     if (sources.isEmpty() && audioDbg())
         qDebug() << "[audio] startAudio em t=" << t << "- nenhuma fonte (mixer será criado mudo)";
     if (audioDbg()) {
@@ -154,8 +154,8 @@ void PreviewWidget::startAudio(double t) {
     // Inclui o lookahead (mesmo se o play começa colado num corte): o sink
     // enche o buffer à frente do playhead e um clipe curto que começa logo
     // precisa já estar no mix para não ser pulado.
-    const QVector<AudioMixer::SourceInfo> warm =
-        buildWarmSources(m_project, t, sources);
+    const QVector<AudioMixer::SourceInfo>& warm =
+        warmSourcesCached(m_project, t, sources);
     m_audioFeed->updateSources(sources, /*reseek=*/true, warm, -1, t);
     const qint64 afterSourcesMs = tStage.elapsed();
 
@@ -236,9 +236,9 @@ void PreviewWidget::updateMixAudio(double t, bool reseek) {
         m_audioFeed->setMasterGraphicEq(m_project->masterGraphicEq);
         m_audioFeed->setMasterParametricEq(m_project->masterParametricEq);
     }
-    const QVector<AudioMixer::SourceInfo> sources = buildMixSources(m_project, t);
-    const QVector<AudioMixer::SourceInfo> warm =
-        buildWarmSources(m_project, t, sources);
+    const QVector<AudioMixer::SourceInfo>& sources = mixSourcesCached(m_project, t);
+    const QVector<AudioMixer::SourceInfo>& warm =
+        warmSourcesCached(m_project, t, sources);
     m_audioFeed->updateSources(sources, reseek, warm, -1, t);
 }
 

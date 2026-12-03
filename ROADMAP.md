@@ -378,16 +378,22 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
   LAINKA/MotiOn/OFX/frei0r); falta mover esses efeitos para o worker com
   paridade preview↔export.
 - [x] **Fix 2 — limitar `requestLowerLayers()` a 1/tick** — já limitado a 1 camada inferior nova por tick.
-- [ ] **Fix 3 — pré-alocar o buffer de compositing** — hoje alocado por paint;
-  `ImgPool` já existe para chroma/blur/motionblur.
+- [x] **Fix 3 — pré-alocar o buffer de compositing** — **FEITO**: o
+  `m_compositedCache` é reaproveitado entre frames (só realoca se o canvas
+  mudar de tamanho/formato) — ver `PreviewRender.cpp:532`.
 - [x] **Fix 4 — `QPainter::setOpacity()` no lugar do COW manual** — já usado
   em `drawLayer()` (substituiu o `DestinationIn` que despreendia o COW a cada
   paint com alpha < 1); ver comentário em `PreviewWidget.cpp:2330`.
 - [ ] **Fix 5 — double-buffer no `AudioMixer`** — lock ainda segura o chunk
   inteiro; a classe em si deixou de ser intestável: extraída para
   `src/ui/audio/AudioMixer.*` (ver `Relatorio-Estudo-Decodificacao.md`, F4).
-- [ ] **Fix 6 — cache de mix sources** — separar topologia (invariante) dos
-  valores por tick (`vol`/`mediaPos` variam).
+- [x] **Fix 6 — cache de mix sources** — **CÓDIGO APLICADO** (2026-12-03):
+  `buildMixSources` agora expõe os pares (clipe, faixa) via `MixTopoEntry` e
+  as variantes `mixSourcesCached`/`warmSourcesCached` reconstruem só quando o
+  `Project::revision` muda (edição/undo/redo) ou o playhead cruza uma
+  fronteira (corte, janela de warm 0,8 s, ângulo multicam); entre isso só
+  `vol`/`pan`/`mediaPos` são recalculados por tick. **Pendente: compilar e
+  medir** (campo `mixNs` do PreviewProfiler por sessão, `mix` por quadro; H4 deve cair de 0,5–2 ms/tick).
 - [x] **Fix 7 — `desengasga` adaptativo** — **FEITO**: default **desligado**
   (0 = off; `PIERROT_DESENGASGA_MS=<ms>` religa). Medição em 1080p60: com
   flush a cada 30 s, 7 travamentos de 114–338 ms; desligado, zero picos e p95
