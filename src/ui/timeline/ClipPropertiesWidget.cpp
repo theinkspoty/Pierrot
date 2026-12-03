@@ -24,6 +24,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <cmath>
 #include <functional>
 
@@ -210,7 +211,7 @@ void ClipPropertiesWidget::clearBody() {
 QDoubleSpinBox* ClipPropertiesWidget::addSpinRow(
         const QString& label, double lo, double hi, double step, int dec, int minW,
         double dim, std::function<double()> read, std::function<void(double)> write,
-        std::function<QVector<Keyframe>*()> keys) {
+        std::function<QVector<Keyframe>*()> keys, std::function<double()> kfTime) {
     auto* spin = new QDoubleSpinBox(m_body);
     spin->setRange(lo, hi);
     spin->setSingleStep(step);
@@ -246,16 +247,24 @@ QDoubleSpinBox* ClipPropertiesWidget::addSpinRow(
         sw->setStyleSheet(QStringLiteral("QToolButton { background:transparent;"
                                          " border:none; }"));
         h->addWidget(sw, 0);
+        // Tempo do playhead na base de tempo dos keyframes desta linha. Clipes
+        // usam tempo RELATIVO (kf de clipe é relativo ao início); Mesa e
+        // câmera usam o absoluto. Sem isso o stopwatch gravava kf de clipe com
+        // tempo absoluto → fora de [0, dur], invisível na calha mas ainda
+        // avaliado por kfValue (animação quebrada no limite).
+        const std::function<double()> t = kfTime ? kfTime
+                                                 : [this] { return m_playhead; };
         connect(sw, &QToolButton::clicked, this,
-                [this, read, keys]() {
+                [this, read, keys, t]() {
                     QVector<Keyframe>* ks = keys();
                     if (!ks) return;
                     beginEdit();
-                    const int i = keyframeAt(*ks, m_playhead);
+                    const double kt = t();
+                    const int i = keyframeAt(*ks, kt);
                     if (i >= 0)
                         ks->removeAt(i);
                     else
-                        upsertKeyframe(*ks, m_playhead, read());
+                        upsertKeyframe(*ks, kt, read());
                     refreshValues();
                     refreshStopwatches();
                     emitEdited();
@@ -272,7 +281,7 @@ QDoubleSpinBox* ClipPropertiesWidget::addSpinRow(
             });
 
     m_spinRows.append({ spin, sw, std::move(read), std::move(write),
-                        std::move(keys), dim });
+                        std::move(keys), std::move(kfTime), dim });
     m_body->layout()->addWidget(row);
     return spin;
 }
@@ -406,15 +415,22 @@ void ClipPropertiesWidget::rebuild() {
     // ═══ 1. Clipe (normal) ═══════════════════════════════════════════
     if (clip) {
         addSectionTitle(tr("CLIPE"));
+        // Base de tempo dos keyframes do clipe: RELATIVA ao início do clipe,
+        // limitada a [0, dur] (mesma convenção de PreviewRender e do editor
+        // de curvas). m_playhead é absoluto e só serviria para clipe em 0.
+        const std::function<double()> relT = [this, clip]() {
+            return std::clamp(m_playhead - clip->pos, 0.0, clip->dur);
+        };
         if (audio) {
             addSpinRow(tr("Volume (%):"), 0, 400, 1, 0, 60, 100.0,
-                [this, clip]() { return kfValue(clip->kfVolume, clip->volume, m_playhead); },
-                [this, clip](double v) {
+                [this, clip, relT]() { return kfValue(clip->kfVolume, clip->volume, relT()); },
+                [this, clip, relT](double v) {
                     if (!clip->kfVolume.isEmpty())
-                        upsertKeyframe(clip->kfVolume, m_playhead, v);
+                        upsertKeyframe(clip->kfVolume, relT(), v);
                     else clip->volume = v;
                 },
-                [this, clip]() { return &clip->kfVolume; });
+                [this, clip]() { return &clip->kfVolume; },
+                relT);
         } else {
             // Opacidade geral e velocidade saíram daqui: opacidade geral é
             // controlada no Pantalone e a velocidade no dock Velocidade. Ficar
@@ -422,13 +438,14 @@ void ClipPropertiesWidget::rebuild() {
             // propriedade. O fade (opacidade das pontas) continua no clipe,
             // porque é do clipe e não tem casa melhor.
             addSpinRow(tr("Volume (%):"), 0, 400, 1, 0, 60, 100.0,
-                [this, clip]() { return kfValue(clip->kfVolume, clip->volume, m_playhead); },
-                [this, clip](double v) {
+                [this, clip, relT]() { return kfValue(clip->kfVolume, clip->volume, relT()); },
+                [this, clip, relT](double v) {
                     if (!clip->kfVolume.isEmpty())
-                        upsertKeyframe(clip->kfVolume, m_playhead, v);
+                        upsertKeyframe(clip->kfVolume, relT(), v);
                     else clip->volume = v;
                 },
-                [this, clip]() { return &clip->kfVolume; });
+                [this, clip]() { return &clip->kfVolume; },
+                relT);
             addSpinRow(tr("Fade in (s):"), 0, 10, 0.1, 2, 60, 1.0,
                 [clip]() { return clip->fadeIn; },
                 [clip](double v) { clip->fadeIn = v; });
@@ -508,60 +525,72 @@ void ClipPropertiesWidget::rebuild() {
     // ═══ 2. Motion (AE) — transform do clipe de vídeo ═════════════════
     if (clip && !audio) {
         addSectionTitle(tr("MOTION"));
+        // Mesma base RELATIVA da seção 1 (kf de clipe é relativo ao início
+        // do clipe; ver comentário em "1. Clipe").
+        const std::function<double()> relT = [this, clip]() {
+            return std::clamp(m_playhead - clip->pos, 0.0, clip->dur);
+        };
         addSpinRow(tr("Posição X (px):"), -8000, 8000, 1, 1, 70, 1.0,
-            [this, clip]() { return kfValue(clip->kfTx, clip->tx, m_playhead); },
-            [this, clip](double v) {
-                if (!clip->kfTx.isEmpty()) upsertKeyframe(clip->kfTx, m_playhead, v);
+            [this, clip, relT]() { return kfValue(clip->kfTx, clip->tx, relT()); },
+            [this, clip, relT](double v) {
+                if (!clip->kfTx.isEmpty()) upsertKeyframe(clip->kfTx, relT(), v);
                 else clip->tx = v;
             },
-            [this, clip]() { return &clip->kfTx; });
+            [this, clip]() { return &clip->kfTx; },
+            relT);
         addSpinRow(tr("Posição Y (px):"), -8000, 8000, 1, 1, 70, 1.0,
-            [this, clip]() { return kfValue(clip->kfTy, clip->ty, m_playhead); },
-            [this, clip](double v) {
-                if (!clip->kfTy.isEmpty()) upsertKeyframe(clip->kfTy, m_playhead, v);
+            [this, clip, relT]() { return kfValue(clip->kfTy, clip->ty, relT()); },
+            [this, clip, relT](double v) {
+                if (!clip->kfTy.isEmpty()) upsertKeyframe(clip->kfTy, relT(), v);
                 else clip->ty = v;
             },
-            [this, clip]() { return &clip->kfTy; });
+            [this, clip]() { return &clip->kfTy; },
+            relT);
         addSpinRow(tr("Escala X (%):"), 0, 2000, 1, 0, 70, 100.0,
-            [this, clip]() { return kfValue(clip->kfScaleX, clip->scaleX, m_playhead); },
-            [this, clip](double v) {
+            [this, clip, relT]() { return kfValue(clip->kfScaleX, clip->scaleX, relT()); },
+            [this, clip, relT](double v) {
                 if (!clip->kfScaleX.isEmpty())
-                    upsertKeyframe(clip->kfScaleX, m_playhead, v);
+                    upsertKeyframe(clip->kfScaleX, relT(), v);
                 else clip->scaleX = v;
             },
-            [this, clip]() { return &clip->kfScaleX; });
+            [this, clip]() { return &clip->kfScaleX; },
+            relT);
         addSpinRow(tr("Escala Y (%):"), 0, 2000, 1, 0, 70, 100.0,
-            [this, clip]() { return kfValue(clip->kfScaleY, clip->scaleY, m_playhead); },
-            [this, clip](double v) {
+            [this, clip, relT]() { return kfValue(clip->kfScaleY, clip->scaleY, relT()); },
+            [this, clip, relT](double v) {
                 if (!clip->kfScaleY.isEmpty())
-                    upsertKeyframe(clip->kfScaleY, m_playhead, v);
+                    upsertKeyframe(clip->kfScaleY, relT(), v);
                 else clip->scaleY = v;
             },
-            [this, clip]() { return &clip->kfScaleY; });
+            [this, clip]() { return &clip->kfScaleY; },
+            relT);
         addSpinRow(tr("Rotação (°):"), -720, 720, 1, 1, 70, 1.0,
-            [this, clip]() { return kfValue(clip->kfRotation, clip->rotation, m_playhead); },
-            [this, clip](double v) {
+            [this, clip, relT]() { return kfValue(clip->kfRotation, clip->rotation, relT()); },
+            [this, clip, relT](double v) {
                 if (!clip->kfRotation.isEmpty())
-                    upsertKeyframe(clip->kfRotation, m_playhead, v);
+                    upsertKeyframe(clip->kfRotation, relT(), v);
                 else clip->rotation = v;
             },
-            [this, clip]() { return &clip->kfRotation; });
+            [this, clip]() { return &clip->kfRotation; },
+            relT);
         addSpinRow(tr("Âncora X:"), -4, 4, 0.01, 2, 70, 1.0,
-            [this, clip]() { return kfValue(clip->kfAnchorX, clip->anchorX, m_playhead); },
-            [this, clip](double v) {
+            [this, clip, relT]() { return kfValue(clip->kfAnchorX, clip->anchorX, relT()); },
+            [this, clip, relT](double v) {
                 if (!clip->kfAnchorX.isEmpty())
-                    upsertKeyframe(clip->kfAnchorX, m_playhead, v);
+                    upsertKeyframe(clip->kfAnchorX, relT(), v);
                 else clip->anchorX = v;
             },
-            [this, clip]() { return &clip->kfAnchorX; });
+            [this, clip]() { return &clip->kfAnchorX; },
+            relT);
         addSpinRow(tr("Âncora Y:"), -4, 4, 0.01, 2, 70, 1.0,
-            [this, clip]() { return kfValue(clip->kfAnchorY, clip->anchorY, m_playhead); },
-            [this, clip](double v) {
+            [this, clip, relT]() { return kfValue(clip->kfAnchorY, clip->anchorY, relT()); },
+            [this, clip, relT](double v) {
                 if (!clip->kfAnchorY.isEmpty())
-                    upsertKeyframe(clip->kfAnchorY, m_playhead, v);
+                    upsertKeyframe(clip->kfAnchorY, relT(), v);
                 else clip->anchorY = v;
             },
-            [this, clip]() { return &clip->kfAnchorY; });
+            [this, clip]() { return &clip->kfAnchorY; },
+            relT);
     }
 
     // ═══ 3. Motion Blur (MotiOn) do clipe ════════════════════════════
@@ -858,7 +887,8 @@ void ClipPropertiesWidget::refreshValues() {
 void ClipPropertiesWidget::refreshStopwatches() {
     for (const SpinRow& r : m_spinRows) {
         if (!r.sw || !r.keys || !r.keys()) continue;
-        const bool on = keyframeAt(*r.keys(), m_playhead) >= 0;
+        const double kt = r.kfTime ? r.kfTime() : m_playhead;
+        const bool on = keyframeAt(*r.keys(), kt) >= 0;
         const QSignalBlocker b(r.sw);
         r.sw->setChecked(on);
         r.sw->setIcon(stopwatchIcon(on));

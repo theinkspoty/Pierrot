@@ -1428,7 +1428,10 @@ void TimelineWidget::envelopePress(Clip* c, double t) {
     QVector<Keyframe>& keys = audio ? c->kfVolume : c->kfOpacity;
     double& base = audio ? c->volume : c->opacity;
     // t é absoluto na timeline; keyframes são relativos ao clipe.
-    const double rel = t - c->pos;
+    // Clampeia a [0, dur]: o snap do caller pode jogar t antes do início ou
+    // depois do fim do clipe, e kf fora de faixa fica invisível na calha mas
+    // ainda é avaliado por kfValue — a curva então entra errada no limite.
+    const double rel = std::clamp(t - c->pos, 0.0, c->dur);
     for (int i = 0; i < keys.size(); ++i) {
         if (std::fabs(keys[i].time - rel) < 1e-3) {
             keys.removeAt(i);
