@@ -204,10 +204,11 @@ private:
     void drawPerfOverlay(QPainter& p);
     void onFrameReady(const QString& clipId, const QString& path, double t, int maxW, const QImage& img,
                       bool processed);
-    // Corpo comum de onFrameReady; `fromLayer` diz se o quadro veio do worker
-    // de camadas inferiores (H3) — aí só o estado do worker de camadas zera.
+    // Corpo comum de onFrameReady; `fromLayer` diz se o quadro veio de uma
+    // bobina de camadas inferiores (H3/sistema magnético) — aí só o estado da
+    // bobina `coil` que entregou zera (as demais seguem decodificando).
     void handleFrameReady(const QString& clipId, const QString& path, double t, int maxW,
-                          const QImage& img, bool processed, bool fromLayer);
+                          const QImage& img, bool processed, bool fromLayer, int coil = -1);
     void onPrefetchReady(const QString& path, double t, int maxW, const QImage& img);
     void onBgPrefetchDone(const QString& path, double t, int maxW,
                           const QImage& frame0, const QImage& frame1);
@@ -356,12 +357,16 @@ private:
     // Decodificação de vídeo em thread própria (não trava a UI na reprodução).
     QThread* m_frameThread = nullptr;
     FrameWorker* m_frameWorker = nullptr;
-    // Worker DEDICADO das camadas inferiores (H3): antes uma única thread
-    // serializava topo + camadas — em multi-track as camadas "roubavam
-    // slot" do topo (vídeo engasgava com áudio perfeito). Agora as camadas
-    // rodam em paralelo com o topo, cada uma com acesso compartilhado ao pool.
-    QThread* m_layerThread = nullptr;
-    FrameWorker* m_layerWorker = nullptr;
+    // Sistema magnético (V1): N BOBINAS de camadas inferiores em threads
+    // próprias (antes o H3 dava um único worker para todas — com 3+ faixas
+    // empilhadas elas serializavam nele). Cada bobina tem seu FrameWorker e o
+    // kickFrameWorker preenche todas as livres no mesmo tick; o topo segue com
+    // prioridade absoluta na bobina principal. N = PIERROT_LAYER_COILS (1–4,
+    // padrão 2); com N=1 o comportamento é o do H3 puro (baseline A/B).
+    QVector<QThread*> m_layerThreads;
+    QVector<FrameWorker*> m_layerWorkers;
+    int m_layerCoils = 1;       // N configurado (vira o tamanho dos vetores)
+    int m_layerCoilRR = 0;      // round-robin p/ prefetch de transição
     // Pool de decodificadores quentes (vida do PreviewWidget; usado pelos dois
     // workers via acesso compartilhado por caminho de arquivo).
     SourcePool* m_decPool = nullptr;
@@ -410,10 +415,12 @@ private:
     // decidir cancelá-la quando um alvo novo a supera; Fase 3).
     FrameReq m_inflightReq;
     bool m_hasInflightReq = false;
-    // Estado do worker de camadas inferiores (H3).
-    bool m_layerBusy = false;
-    FrameReq m_layerInflight;
-    bool m_hasLayerInflight = false;
+    // Estado POR BOBINA de camadas inferiores (H3 → sistema magnético V1):
+    // cada bobina decodifica um pedido por vez e zera o próprio busy quando
+    // entrega (handleFrameReady com o índice da bobina).
+    QVector<bool> m_layerBusy;
+    QVector<FrameReq> m_layerInflight;
+    QVector<bool> m_hasLayerInflight;
     QString m_shownPath;
     // ClipId que produziu o m_frame atual — o fast-path só desenha m_frame
     // quando o clipe do topo é o DONO do quadro (evita exibir o frame stale
@@ -436,7 +443,7 @@ private:
     // Diagnóstico de performance (overlay com PIERROT_PERF_DEBUG=1).
     QElapsedTimer m_perfT;
     qint64 m_perfWorkerStartNs = 0;
-    qint64 m_perfLayerStartNs = 0;  // dispatch do worker de camadas (H3)
+    QVector<qint64> m_perfLayerStartNs;  // dispatch por bobina de camadas (H3)
     qint64 m_perfPrefetchStartNs = 0;
     // Instante do início do play (agora do 1º quadro): usado para medir a
     // latência "apertar play -> 1º quadro na tela" (log com PIERROT_PLAY_DEBUG).

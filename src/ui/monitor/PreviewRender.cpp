@@ -661,6 +661,12 @@ void PreviewWidget::drawPerfOverlay(QPainter& p) {
     const PreviewProfiler::Frame& fr = profFrame();
     const PreviewProfiler& prof = PreviewProfiler::instance();
     const auto ms = [](double ns) { return ns / 1e6; };
+    // Sistema magnético: bobinas ocupadas agora / total configurado — durante
+    // o teste em projeto real dá pra ver as bobinas trabalhando (e se uma
+    // ficou presa ocupada, o número não volta a zero).
+    int busyCoils = 0;
+    for (int i = 0; i < m_layerBusy.size(); ++i)
+        if (m_layerBusy[i]) ++busyCoils;
 
     p.save();
     p.resetTransform();
@@ -695,7 +701,8 @@ void PreviewWidget::drawPerfOverlay(QPainter& p) {
         .arg(ms(fr.resolveNs), 0, 'f', 1)
         .arg(fr.prefetchHit ? QStringLiteral("HIT") : QStringLiteral("miss"))
         .arg(fr.queue)
-        .arg(fr.layers)
+        .arg(QStringLiteral("%1 (bobinas %2/%3)")
+                  .arg(fr.layers).arg(busyCoils).arg(m_layerCoils))
         .arg(prof.cuts())
         .arg(m_perf.droppedTotal)
         .arg(fr.skipped)

@@ -254,6 +254,51 @@ decidimos no `tick()` de 8 ms na UI. O plano (quando A–C estiverem medidos):
   (o `warmPlayhead` já faz por clipe; generalizar para o primeiro frame do
   projeto enquanto a janela monta).
 
+### Fase F — Sistema magnético V1: N bobinas de decode de camada (in-process)
+
+**Sintoma que motiva** (medido 2026-12-05, projeto "teste de reprodução
+05-12"): o clipe de baixo servido como camada inferior atualiza a ~7.5 fps
+(re-decode a cada 133 ms) enquanto sem clipe acima anda a 30 fps — e com o
+topo animado (LAINKA+kf) a latência do worker de camada sobe (lay p95=63 ms,
+max=517 ms medido). O H3 deu **um** worker dedicado para **todas** as camadas
+inferiores: com 3+ faixas empilhadas elas serializam nele.
+
+**O que é**: generalizar de 1 worker de camada fixo para **N bobinas** (cada
+bobina = `QThread` própria + `FrameWorker` próprio), com o `kickFrameWorker`
+preenchendo **todas** as bobinas livres no mesmo tick. Topo mantém prioridade
+absoluta na bobina principal.
+
+- **Config**: `PIERROT_LAYER_COILS` (1–4, padrão **2**). `=1` reproduz o
+  comportamento H3 puro → **A/B no mesmo binário** (baseline vs. magnético).
+- **Dispatch**: `kickFrameWorker` itera bobinas livres e despacha pedidos de
+  camada (nunca do topo — regra do H3 mantida); teto de decodes novos por
+  tick em `requestLowerLayers` passa de 2 para **N** (uma bobina absorve um).
+- **Slot quente**: bobinas compartilham o papel `WarmLayer` (o `warmKey` é
+  `(path, papel)`); no corte, a primeira bobina leva o warm, as demais caem no
+  `acquire()` — aceitável no V1, documentado como limitação.
+- **Estado**: `m_layerBusy`/`m_layerInflight`/`m_perfLayerStartNs` viram
+  vetor por bobina; `handleFrameReady(fromLayer, coil)` zera só a bobina que
+  entregou.
+- **Métricas**: `lay` (latência por bobina) passa a refletir a bobina que
+  entregou; série verbose permite comparar `lay`/`wrk`/`stall` entre
+  `PIERROT_LAYER_COILS=1..4`.
+
+**Limitação conhecida (V1)**: camadas do **mesmo arquivo** compartilham a
+instância do `SourcePool` (chave = path) e serializam no `m_mutex` do próprio
+`FFmpegDecoder` — o ganho de paralelismo aparece entre arquivos distintos.
+V2 (se medido necessário): instância de decoder por bobina.
+
+**Medição obrigatória** (regra 4): projeto sintético com 3–4 faixas de vídeo
+(arquivos distintos, gerados com `testsrc`), harness `--autoplay` com
+`PIERROT_PERF_VERBOSE=1`, comparar `lay`, `wrk`, `stall` e cadência de
+entrega da camada com `PIERROT_LAYER_COILS=1` (baseline) vs `2/3/4`.
+Paridade preview↔export não muda: só a **entrega** acelera, a composição é a
+mesma (lei do KERNEL.md).
+
+**Riscos**: +N−1 threads de decode no processo; memória por bobina
+(decoder adotado + `m_ready` pipeline); se o CPU não couber, bobinas extras
+não ganham throughput (medir — se `lay` piorar com 4, o número certo é 2).
+
 ---
 
 ## 5. Regras

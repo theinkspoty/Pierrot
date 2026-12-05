@@ -90,7 +90,7 @@ void PreviewWidget::onFrameReady(const QString& clipId, const QString& path, dou
 }
 
 void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path, double t, int maxW,
-                                     const QImage& img, bool processed, bool fromLayer) {
+                                     const QImage& img, bool processed, bool fromLayer, int coil) {
     // Latência do decode SÓ do worker do topo: o m_perfWorkerStartNs é o
     // dispatch do último quadro do topo — se um resultado de CAMADA chegasse
     // segundos depois, a subtração gerava latência falsa de 1 s (poluía o
@@ -110,9 +110,11 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
     // Latência do worker de CAMADAS (H3): antes era invisível (workerNs e o
     // aviso LENTO eram gated em !fromLayer) — o vídeo de baixo "ficando mais
     // lento" com topo animado não aparecia em métrica nenhuma. Agora mede e
-    // avisa igual ao topo.
-    if (PreviewProfiler::active() && fromLayer && m_perfLayerStartNs > 0) {
-        const qint64 layerLatNs = PreviewProfiler::nowNs() - m_perfLayerStartNs;
+    // avisa igual ao topo. Com sistema magnético (N bobinas) a latência é POR
+    // bobina: m_perfLayerStartNs[coil] é o dispatch da bobina que entregou.
+    if (PreviewProfiler::active() && fromLayer && coil >= 0
+        && coil < m_perfLayerStartNs.size() && m_perfLayerStartNs[coil] > 0) {
+        const qint64 layerLatNs = PreviewProfiler::nowNs() - m_perfLayerStartNs[coil];
         profFrame().layerNs = double(layerLatNs);
         if (layerLatNs > 500000000LL)
             qWarning().noquote() << QStringLiteral(
@@ -132,10 +134,13 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
     {
         QMutexLocker l(&m_frameMutex);
         if (fromLayer) {
-            // Resultado do worker DEDICADO de camadas (H3): só o estado dele
-            // zera; o worker principal segue com o quadro do topo.
-            m_layerBusy = false;
-            m_hasLayerInflight = false;
+            // Resultado de uma bobina de camadas (H3/sistema magnético): só o
+            // estado da bobina QUE ENTREGOU zera; as demais bobinas e o worker
+            // principal seguem com seus decodes.
+            if (coil >= 0 && coil < m_layerBusy.size()) {
+                m_layerBusy[coil] = false;
+                m_hasLayerInflight[coil] = false;
+            }
         } else {
             m_workerBusy = false;
             m_hasInflightReq = false;

@@ -342,9 +342,20 @@ void PreviewWidget::updateFrame() {
                 m_underCropL = m_underCropR = m_underCropT = m_underCropB = 0; // recortado no onFrame
                 m_underRequested = true;
                 m_underPending = true;
-                // Prefetch usa o worker de camadas (dedicado) quando disponível,
-                // para não competir com o frame do topo no worker principal.
-                FrameWorker* pw = m_layerWorker ? m_layerWorker : m_frameWorker;
+                // Prefetch usa uma bobina de camada (dedicada) quando
+                // disponível, para não competir com o frame do topo no worker
+                // principal. Sistema magnético: escolhe bobina LIVRE (evita
+                // enfileirar atrás de um decode em curso); round-robin se
+                // todas ocupadas. Sem bobinas, cai no worker principal.
+                FrameWorker* pw = m_frameWorker;
+                if (!m_layerWorkers.isEmpty()) {
+                    int pick = -1;
+                    for (int i = 0; i < m_layerWorkers.size(); ++i)
+                        if (!m_layerBusy[i]) { pick = i; break; }
+                    if (pick < 0) pick = m_layerCoilRR++ % m_layerWorkers.size();
+                    if (m_layerCoilRR >= m_layerWorkers.size()) m_layerCoilRR = 0;
+                    pw = m_layerWorkers[pick];
+                }
                 QMetaObject::invokeMethod(pw, "decodePrefetch", Qt::QueuedConnection,
                                           Q_ARG(QString, uvpath),
                                           Q_ARG(double, uSrcT),
@@ -621,11 +632,16 @@ void PreviewWidget::requestLowerLayers(int decW) {
                 && std::fabs(it->t - srcT) < 3.0 / projFps(m_project)
                 && it->maxW == decW && !it->img.isNull())
                 continue; // já em cache (3 frames: evita re-decode de background a cada frame)
-            // Já em voo (worker ou fila)? Passa adiante — senão a camada de
+            // Já em voo (bobina ou fila)? Passa adiante — senão a camada de
             // cima, que fica "expirada" até o decode terminar, monopolizava o
             // loop e as camadas 3+ nunca eram pedidas (frame velho/ausente).
-            if ((m_hasInflightReq && m_inflightReq.clipId == c->id)
-                || (m_hasLayerInflight && m_layerInflight.clipId == c->id)) {
+            bool layerInflight = false;
+            for (int i = 0; i < m_layerCoils; ++i)
+                if (m_hasLayerInflight[i] && m_layerInflight[i].clipId == c->id) {
+                    layerInflight = true;
+                    break;
+                }
+            if ((m_hasInflightReq && m_inflightReq.clipId == c->id) || layerInflight) {
                 pending = true; // em decode: não dá pra re-mirar, só esperar
             } else {
                 for (const FrameReq& r : m_reqQueue)
@@ -650,11 +666,12 @@ void PreviewWidget::requestLowerLayers(int decW) {
             return fx;
         }());
         ++dbgLayerDecodes;
-        // Teto de decodes NOVAS por tick: prioriza o clipe do topo sem afogar
-        // o worker, mas cobre 2 camadas novas — com 1 por tick e 3+ faixas
-        // empilhadas, o pedido em voo re-expirava a cada tick e as camadas
-        // fundas nunca alcançavam.
-        if (dbgLayerDecodes >= 2) break;
+        // Teto de decodes NOVAS por tick = nº de bobinas (sistema magnético):
+        // cada bobina absorve um pedido por tick, então N camadas novas
+        // cobrem N bobinas sem afogar o worker do topo — com 1 por tick e 3+
+        // faixas empilhadas, o pedido em voo re-expirava a cada tick e as
+        // camadas fundas nunca alcançavam.
+        if (dbgLayerDecodes >= m_layerCoils) break;
     }
 
     // Tracks Mesa: decodifica o frame individual de cada track via MesaRenderer
@@ -745,30 +762,32 @@ void PreviewWidget::kickFrameWorker() {
         }
     }
 
-    // 2) Camadas inferiores → worker DEDICADO (H3), em paralelo com o topo.
-    if (!m_layerBusy && m_layerWorker && !m_reqQueue.isEmpty()) {
-        // Só pedidos de CAMADA: o primeiro da fila pode ser um pedido do TOPO
-        // (o worker principal estava ocupado e o pedido ficou na fila) —
-        // mandá-lo para o worker de camadas gasta o slot do dedicado num frame
-        // que já tem dono e ATRASA a entrega da camada de verdade: com o topo
-        // lento (animação/efeitos/cena pesada) os clipes de baixo ficavam sem
-        // quadro — "não reproduzidos" enquanto o topo estava animado.
+    // 2) Camadas inferiores → BOBINAS LIVRES (H3 → sistema magnético V1), em
+    // paralelo com o topo. Cada bobina absorve um pedido por vez; com N
+    // bobinas, até N pedidos de camada despacham no mesmo tick. Mantém as
+    // regras do H3: só pedidos de CAMADA (o primeiro da fila pode ser um
+    // pedido do TOPO — o worker principal estava ocupado e o pedido ficou na
+    // fila; mandá-lo para uma bobina de camada gasta o slot de um frame que
+    // já tem dono e ATRASA a entrega da camada de verdade: com o topo lento
+    // (animação/efeitos/cena pesada) os clipes de baixo ficavam sem quadro —
+    // "não reproduzidos" enquanto o topo estava animado).
+    for (int coil = 0; coil < m_layerCoils && !m_reqQueue.isEmpty(); ++coil) {
+        if (m_layerBusy[coil] || !m_layerWorkers[coil]) continue;
         int idx = -1;
         for (int i = 0; i < m_reqQueue.size(); ++i) {
             if (!top || m_reqQueue[i].clipId != top->id) { idx = i; break; }
         }
-        if (idx >= 0) {
-            const FrameReq r = m_reqQueue.takeAt(idx);
-            m_layerBusy = true;
-            m_layerInflight = r;
-            m_hasLayerInflight = true;
-            if (PreviewProfiler::active())
-                m_perfLayerStartNs = PreviewProfiler::nowNs();
-            QMetaObject::invokeMethod(m_layerWorker, "decodeOne", Qt::QueuedConnection,
-                                      Q_ARG(QString, r.clipId), Q_ARG(QString, r.path),
-                                      Q_ARG(double, r.t), Q_ARG(int, r.maxW),
-                                      Q_ARG(double, r.dt), Q_ARG(FrameFx, r.fx));
-        }
+        if (idx < 0) break; // só sobrou pedido do topo (dono = bobina principal)
+        const FrameReq r = m_reqQueue.takeAt(idx);
+        m_layerBusy[coil] = true;
+        m_layerInflight[coil] = r;
+        m_hasLayerInflight[coil] = true;
+        if (PreviewProfiler::active())
+            m_perfLayerStartNs[coil] = PreviewProfiler::nowNs();
+        QMetaObject::invokeMethod(m_layerWorkers[coil], "decodeOne", Qt::QueuedConnection,
+                                  Q_ARG(QString, r.clipId), Q_ARG(QString, r.path),
+                                  Q_ARG(double, r.t), Q_ARG(int, r.maxW),
+                                  Q_ARG(double, r.dt), Q_ARG(FrameFx, r.fx));
     }
 }
 

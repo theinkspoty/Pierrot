@@ -373,25 +373,60 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
             this, &PreviewWidget::onPrefetchReady, Qt::QueuedConnection);
     m_frameThread->start();
 
-    // Worker DEDICADO das camadas inferiores (H3): mesmo formato do principal,
-    // thread própria — as camadas decodificam em paralelo com o topo em vez
-    // de serializarem no mesmo worker (multi-track não "rouba slot" mais).
-    m_layerThread = new CrashReporter::TrackedThread("preview-layers", this);
-    m_layerWorker = new FrameWorker(m_decPool);
-    m_layerWorker->setEffectManagers(m_ofxManager, m_frei0rManager);
-    // Camada adota o slot quente WARM_LAYER (preparado pelo warm channel no
-    // boundary do corte) — sem isto o vídeo de baixo pagava seek+GOP a cada
-    // corte (medido: lay p95=63ms, max=517ms,0 frames no tick do corte).
-    m_layerWorker->setWarmRole(SourcePool::WarmLayer);
-    m_layerWorker->moveToThread(m_layerThread);
-    connect(m_layerThread, &QThread::finished, m_layerWorker, &QObject::deleteLater);
-    connect(m_layerWorker, &FrameWorker::frameReady, this,
-            [this](const QString& clipId, const QString& path, double t, int maxW,
-                   const QImage& img, bool processed) {
-                handleFrameReady(clipId, path, t, maxW, img, processed, /*fromLayer=*/true);
-            },
-            Qt::QueuedConnection);
-    m_layerThread->start();
+    // Sistema magnético (V1): N BOBINAS de camada em threads próprias — o
+    // kickFrameWorker despacha para todas as bobinas livres no mesmo tick,
+    // então até N camadas inferiores decodificam em paralelo com o topo.
+    // PIERROT_LAYER_COILS define N (1–4, padrão 2); N=1 reproduz o H3 puro,
+    // servindo de baseline A/B no mesmo binário. Toda bobina adota o slot
+    // quente WARM_LAYER (preparado pelo warm channel no boundary do corte):
+    // no corte a primeira bobina que chegar leva o warm, as demais caem no
+    // acquire() — sem isto o vídeo de baixo pagava seek+GOP a cada corte
+    // (medido: lay p95=63ms, max=517ms, 0 frames no tick do corte).
+    int coils = qgetenv("PIERROT_LAYER_COILS").toInt();
+    if (coils <= 0) coils = 2;
+    m_layerCoils = std::min(std::max(coils, 1), 4);
+    // Log só quando a env var foi mexida: confirma no terminal que o valor
+    // do teste pegou (ausente/inválida → padrão 2; fora de 1..4 → clamp).
+    if (qEnvironmentVariableIsSet("PIERROT_LAYER_COILS"))
+        qDebug().noquote() << QStringLiteral(
+            "[magnético] PIERROT_LAYER_COILS → %1 bobina(s) de camada")
+            .arg(m_layerCoils);
+    m_layerBusy.fill(false, m_layerCoils);
+    m_hasLayerInflight.fill(false, m_layerCoils);
+    m_layerInflight.resize(m_layerCoils);
+    m_perfLayerStartNs.fill(0, m_layerCoils);
+    for (int i = 0; i < m_layerCoils; ++i) {
+        // Literais estáticos: TrackedThread guarda o ponteiro do nome (relatório
+        // de crash) — um temporário QString/QByteArray penduraria o ponteiro.
+        static const char* const kCoilNames[] = {
+            "preview-layers-0", "preview-layers-1",
+            "preview-layers-2", "preview-layers-3"};
+        QThread* th = new CrashReporter::TrackedThread(kCoilNames[i], this);
+        FrameWorker* w = new FrameWorker(m_decPool);
+        w->setEffectManagers(m_ofxManager, m_frei0rManager);
+        w->setWarmRole(SourcePool::WarmLayer);
+        w->moveToThread(th);
+        connect(th, &QThread::finished, w, &QObject::deleteLater);
+        // O índice da bobina vai no lambda: handleFrameReady precisa zerar o
+        // busy da bobina QUE ENTREGOU (com N bobinas, "a" camada em decode
+        // não diz quem terminou).
+        connect(w, &FrameWorker::frameReady, this,
+                [this, i](const QString& clipId, const QString& path, double t, int maxW,
+                          const QImage& img, bool processed) {
+                    handleFrameReady(clipId, path, t, maxW, img, processed,
+                                     /*fromLayer=*/true, i);
+                },
+                Qt::QueuedConnection);
+        // BUG C (53594a1): o prefetch de transição passou a ser despachado
+        // para o worker de camadas, mas só o worker principal tinha este
+        // connect — o resultado saía sem receptor, `m_underPending` ficava
+        // preso em true e o clipe de trás não atualizava durante o dissolve.
+        connect(w, &FrameWorker::prefetchReady, this, &PreviewWidget::onPrefetchReady,
+                Qt::QueuedConnection);
+        th->start();
+        m_layerThreads.append(th);
+        m_layerWorkers.append(w);
+    }
 
     // Pipeline de prefetch (L4): dono da thread de background, da fila de
     // aquecimento à frente e do estado busy. A UI só resolve caminhos e
@@ -434,14 +469,15 @@ PreviewWidget::~PreviewWidget() {
         m_frameThread->quit();
         m_frameThread->wait(5000);
     }
-    if (m_layerThread) {
+    for (QThread* th : m_layerThreads) {
+        if (!th) continue;
         // Mesma razão do worker principal: fila esvaziada antes de parar.
         {
             QMutexLocker l(&m_frameMutex);
             m_reqQueue.clear();
         }
-        m_layerThread->quit();
-        m_layerThread->wait(5000);
+        th->quit();
+        th->wait(5000);
     }
     // Pipeline parado: encerra a thread de prefetch e espera (nenhum warm/decode
     // ativo). O pool é o singleton global (colombina/ffmpeg/SourcePool) — não é
