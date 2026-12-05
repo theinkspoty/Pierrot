@@ -311,6 +311,7 @@ private:
     QImage m_cropMemo;
     QString m_cropMemoClipId;
     QString m_cropMemoFile;       // caminho do arquivo (troca de ângulo multicam)
+    const uchar* m_cropMemoData = nullptr; // bits do m_frameFull de origem (constBits)
     double m_cropMemoTime = -1.0; // tempo quantizado (m_lainkaQuantizedTime)
     double m_cropMemoSrcT = -1.0; // tempo fonte do quadro (m_lastSrcT)
     int m_cropMemoSrcW = 0;       // largura de decodificação (m_lastDecodeW)
@@ -435,6 +436,7 @@ private:
     // Diagnóstico de performance (overlay com PIERROT_PERF_DEBUG=1).
     QElapsedTimer m_perfT;
     qint64 m_perfWorkerStartNs = 0;
+    qint64 m_perfLayerStartNs = 0;  // dispatch do worker de camadas (H3)
     qint64 m_perfPrefetchStartNs = 0;
     // Instante do início do play (agora do 1º quadro): usado para medir a
     // latência "apertar play -> 1º quadro na tela" (log com PIERROT_PLAY_DEBUG).

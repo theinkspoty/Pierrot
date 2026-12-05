@@ -749,15 +749,21 @@ void PreviewWidget::applyCrop() {
     // O crop entra na chave porque os keyframes dele são avaliados no tempo
     // NÃO quantizado: com crop animado o recorte anda dentro da janela de stop
     // motion mesmo com o tempo quantizado parado.
+    // O INPUT entra na chave via m_frameFull.constData(): para imagem (emote)
+    // o buffer é o mesmo dentro da janela → memo acerta DURANTE o play e a
+    // cadeia LAINKA (11-14 ms medidos na UI) roda 1× em vez de a cada frame;
+    // para vídeo o buffer muda a cada frame → miss, como antes. O antigo
+    // `!isPlaying()` matava o memo sempre que a agulha andava — era ele que
+    // deixava os 308 ticks de seek>5ms (todos em clipes LAINKA).
     const bool memoOk = m_clipLainkaEnabled
                         && m_clipOfxFx.isEmpty()
                         && m_clipFrei0rFx.isEmpty()
                         && m_clipMotionEnabled == false
                         && m_clipLainkaOnionSkin < 1e-6
-                        && m_clipLainkaMotionBlur < 1e-6
-                        && !isPlaying();
+                        && m_clipLainkaMotionBlur < 1e-6;
     if (memoOk && !m_cropMemo.isNull() && m_cropMemoClipId == m_clipLainkaId
         && m_cropMemoFile == m_lastFile
+        && m_cropMemoData == m_frameFull.constBits()
         && m_cropMemoTime == m_lainkaQuantizedTime
         && m_cropMemoSrcT == m_lastSrcT
         && m_cropMemoSrcW == m_lastDecodeW
@@ -832,6 +838,7 @@ void PreviewWidget::applyCrop() {
         m_cropMemo = m_frame;
         m_cropMemoClipId = m_clipLainkaId;
         m_cropMemoFile = m_lastFile;
+        m_cropMemoData = m_frameFull.constBits();
         m_cropMemoTime = m_lainkaQuantizedTime;
         m_cropMemoSrcT = m_lastSrcT;
         m_cropMemoSrcW = m_lastDecodeW;
