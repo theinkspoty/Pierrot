@@ -59,7 +59,12 @@ public:
     // Substitui a fila de aquecimento à frente. Cada item é um clipe futuro que
     // vale abrir+posicionar antes do corte. Entra um por vez na thread de
     // prefetch (nunca compete com o frame0, que é despachado antes).
-    struct WarmTarget { QString path; double t = 0.0; int maxW = 0; };
+    struct WarmTarget {
+        QString path;
+        double t = 0.0;
+        int maxW = 0;
+        int role = 0; // SourcePool::WarmRole (0=topo,1=camada)
+    };
     void setWarmQueue(const QVector<WarmTarget>& targets);
 
     // Aquece um único alvo AGORA, sem passar pela fila (playhead parado). Se um

@@ -363,6 +363,8 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     m_frameThread = new CrashReporter::TrackedThread("preview-frame", this);
     m_frameWorker = new FrameWorker(m_decPool);
     m_frameWorker->setEffectManagers(m_ofxManager, m_frei0rManager);
+    // Topo adota o slot quente WARM_TOP no corte (handoff do prefetch).
+    m_frameWorker->setWarmRole(SourcePool::WarmTop);
     m_frameWorker->moveToThread(m_frameThread);
     connect(m_frameThread, &QThread::finished, m_frameWorker, &QObject::deleteLater);
     connect(m_frameWorker, &FrameWorker::frameReady,
@@ -377,6 +379,10 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     m_layerThread = new CrashReporter::TrackedThread("preview-layers", this);
     m_layerWorker = new FrameWorker(m_decPool);
     m_layerWorker->setEffectManagers(m_ofxManager, m_frei0rManager);
+    // Camada adota o slot quente WARM_LAYER (preparado pelo warm channel no
+    // boundary do corte) — sem isto o vídeo de baixo pagava seek+GOP a cada
+    // corte (medido: lay p95=63ms, max=517ms,0 frames no tick do corte).
+    m_layerWorker->setWarmRole(SourcePool::WarmLayer);
     m_layerWorker->moveToThread(m_layerThread);
     connect(m_layerThread, &QThread::finished, m_layerWorker, &QObject::deleteLater);
     connect(m_layerWorker, &FrameWorker::frameReady, this,

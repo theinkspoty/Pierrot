@@ -39,18 +39,30 @@ public slots:
         if (dbg && !clock.isValid()) clock.start();
         const qint64 t0 = dbg ? clock.nsecsElapsed() : 0;
 
-        std::shared_ptr<FFmpegDecoder> d = m_pool->acquire(path);
+        // Decoder do SLOT QUENTE, nunca o do pool: o pool é o que a reprodução
+        // usa e frameAt() segura o m_mutex 0,5–1,4 s (seek+GOP) — dividir a
+        // instância travava o tick da reprodução (wrk até 1960 ms medido).
+        // O slot é adotado pela reprodução no corte (takeWarm) e aposentado
+        // (retireWarm) para o próximo prefetch reusar sem re-open.
+        std::shared_ptr<FFmpegDecoder> d = m_pool->borrowWarm(path, SourcePool::WarmTop, t);
         if (!d) {
             emit failed(path);
             return;
         }
         const quint64 src = qHash(path);
-        QImage frame0 = FrameCache::instance().getOrCompute(
-            {src, d->frameCacheIndex(t), maxW}, [&] { return d->frameAt(t, maxW); });
+        // SEMPRE frameAt (mesma razão do warm): posicionar o slot WarmTop
+        // para o corte — cache hit pularia o frameAt e o frame2 do topo
+        // pagava GOP de posição errada. put mantém o cache quente.
+        QImage frame0 = d->frameAt(t, maxW);
+        if (!frame0.isNull())
+            FrameCache::instance().put({src, d->frameCacheIndex(t), maxW}, frame0);
         QImage frame1;
-        if (!frame0.isNull() && step > 0.0)
-            frame1 = FrameCache::instance().getOrCompute(
-                {src, d->frameCacheIndex(t + step), maxW}, [&] { return d->frameAt(t + step, maxW); });
+        if (!frame0.isNull() && step > 0.0) {
+            frame1 = d->frameAt(t + step, maxW);
+            if (!frame1.isNull())
+                FrameCache::instance().put(
+                    {src, d->frameCacheIndex(t + step), maxW}, frame1);
+        }
 
         if (dbg) {
             const double ms = (clock.nsecsElapsed() - t0) / 1000000.0;
@@ -59,23 +71,44 @@ public slots:
         }
         emit done(path, t, maxW, frame0, frame1);
     }
-
-    void warm(const QString& path, double t, int maxW) {
+    void warm(const QString& path, double t, int maxW, int role) {
         CrashReporter::setActivity("aquecendo clipe a frente");
         static QElapsedTimer clock;
         const bool dbg = playDbg();
         if (dbg && !clock.isValid()) clock.start();
         const qint64 t0 = dbg ? clock.nsecsElapsed() : 0;
 
-        std::shared_ptr<FFmpegDecoder> d = m_pool->acquire(path);
+        std::shared_ptr<FFmpegDecoder> d;
+        if (!m_pool->contains(path)) {
+            // Caminho frio: ninguém o usa — abre e posiciona direto no pool
+            // (1 open só). É o fallback do corte: se o takeWarm falhar, o
+            // acquire devolve este decoder já posicionado.
+            d = m_pool->acquire(path);
+        } else {
+            // Já aberto (em uso pela reprodução/camada): frameAt no POOL
+            // segura o m_mutex 0,5–1,4 s e trava quem está decodificando
+            // (a camada paga o GOP junto — medido: lay p95=63ms). Posiciona
+            // no SLOT privado; a adoção no corte (takeWarm) consome.
+            d = m_pool->borrowWarm(path, role, t);
+        }
         if (d) {
-            // abre+posiciona; soft se já quente. Aquece também o cache (L4).
-            FrameCache::instance().getOrCompute(
-                {qHash(path), d->frameCacheIndex(t), maxW}, [&] { return d->frameAt(t, maxW); });
+            // SEMPRE frameAt — o warm existe para POSICIONAR o decoder no
+            // boundary do corte. Com getOrCompute, um cache hit pulava o
+            // frameAt e deixava o decoder sem posição (especialmente o criado
+            // por borrowWarm depois de uma adoção): o primeiro frame do corte
+            // saía do cache (parecia ok) mas o seguinte pagava GOP de uma
+            // posição errada — medido: lay=498ms no corte em4.367. O put
+            // mantém o cache quente (o primeiro frame da camada vira hit).
+            const QImage img = d->frameAt(t, maxW);
+            if (!img.isNull())
+                FrameCache::instance().put(
+                    {qHash(path), d->frameCacheIndex(t), maxW}, img);
             if (dbg) {
                 const double ms = (clock.nsecsElapsed() - t0) / 1000000.0;
-                qDebug().noquote() << QStringLiteral("[w] WARM(bg) t=%1 %2ms")
-                                          .arg(t, 0, 'f', 3).arg(ms, 0, 'f', 1);
+                qDebug().noquote() << QStringLiteral("[w] WARM(bg) role=%3 t=%1 %2ms  %4")
+                                          .arg(t, 0, 'f', 3).arg(ms, 0, 'f', 1)
+                                          .arg(role)
+                                          .arg(path.section(QLatin1Char('/'), -1));
             }
         }
         emit warmed(path);
@@ -246,7 +279,7 @@ void FramePipeline::warmNow(const QString& path, double t, int maxW) {
     }
     QMetaObject::invokeMethod(m_warmWorker, "warm", Qt::QueuedConnection,
                               Q_ARG(QString, path), Q_ARG(double, t),
-                              Q_ARG(int, maxW));
+                              Q_ARG(int, maxW), Q_ARG(int, SourcePool::WarmTop));
 }
 
 bool FramePipeline::warmInFlight(const QString& path) const {
@@ -264,6 +297,7 @@ void FramePipeline::dispatchNextWarm() {
     QString path;
     double t = 0.0;
     int maxW = 0;
+    int role = SourcePool::WarmTop;
     {
         QMutexLocker l(&m_mutex);
         if (!m_warmInFlight.isEmpty() || m_warmQueue.isEmpty()) return;
@@ -272,10 +306,11 @@ void FramePipeline::dispatchNextWarm() {
         path = w.path;
         t = w.t;
         maxW = w.maxW;
+        role = w.role;
     }
     QMetaObject::invokeMethod(m_warmWorker, "warm", Qt::QueuedConnection,
                               Q_ARG(QString, path), Q_ARG(double, t),
-                              Q_ARG(int, maxW));
+                              Q_ARG(int, maxW), Q_ARG(int, role));
 }
 
 void FramePipeline::runPrefetchNow(const QString& path, double t, int maxW,

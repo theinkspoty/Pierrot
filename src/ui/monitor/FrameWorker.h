@@ -67,6 +67,13 @@ public:
             m_cancel.store(true, std::memory_order_relaxed);
     }
 
+    // Handoff do prefetch (ver SourcePool::takeWarm): qual papel do slot este
+    // worker pode adotar — WarmTop no worker do topo, WarmLayer no de camadas.
+    // Papel distinto: no corte de faixas empilhadas do MESMO arquivo os dois
+    // workers podem cortar juntos e disputariam o mesmo slot; sem o papel a
+    // camada roubaria o slot do topo e o topo pagava GOP.
+    void setWarmRole(int role) { m_warmRole = role; }
+
 public slots:
     void decodeOne(const QString& clipId, const QString& path, double t, int maxW, double dt,
                    const FrameFx& fx = FrameFx()) {
@@ -81,22 +88,39 @@ public slots:
             explicit Disarm(std::atomic<bool>& x) : f(x) {}
             ~Disarm() { f.store(false, std::memory_order_release); }
         } disarm(m_cancelArmed);
-        if (m_curPath != path) {
-            // Acesso compartilhado ao SourcePool: pega o decoder quente deste
-            // arquivo (o prefetch em background deixou o próximo clipe já
-            // aberto/aquecido na posição do corte). acquire() nunca devolve
-            // nullptr por "ocupado" — só se o open() falhar.
-            std::shared_ptr<FFmpegDecoder> d = m_pool->acquire(path);
-            if (!d) {
-                qWarning().noquote() << QStringLiteral("[dec] open falhou para %1").arg(path);
-                emit frameReady(clipId, path, t, maxW, QImage(), false);
-                return;
+        if (m_curPath != path || clipId != m_curClipId) {
+            // Virada de topo (troca de clipe, com ou sem troca de arquivo).
+            // Adota o decoder que o prefetch preparou no slot quente — já
+            // aberto e POSICIONADO no ponto de corte, sem pagar seek+GOP na
+            // thread da reprodução. Sem warm disponível (ou papel divergente),
+            // cai no acquire() (comportamento antigo) ou mantém o decoder
+            // atual (mesmo arquivo).
+            std::shared_ptr<FFmpegDecoder> warm =
+                (m_warmRole >= 0) ? m_pool->takeWarm(path, m_warmRole) : nullptr;
+            std::shared_ptr<FFmpegDecoder> d = warm;
+            if (!d && m_curPath != path) {
+                // Acesso compartilhado ao SourcePool: pega o decoder quente deste
+                // arquivo. acquire() nunca devolve nullptr por "ocupado" — só se
+                // o open() falhar.
+                d = m_pool->acquire(path);
+                if (!d) {
+                    qWarning().noquote() << QStringLiteral("[dec] open falhou para %1").arg(path);
+                    emit frameReady(clipId, path, t, maxW, QImage(), false);
+                    return;
+                }
             }
-            m_decoder = d;
+            if (d) {
+                // O decoder warm que estava em uso volta ao slot de reuso do
+                // próximo prefetch (evita re-open a cada corte no mesmo arquivo).
+                if (m_decoderIsWarm && m_decoder) m_pool->retireWarm(m_decoder);
+                m_decoder = d;
+                m_decoderIsWarm = static_cast<bool>(warm);
+                // O acquire pode ter sido FRIO (open 500-800ms; decoder ainda não
+                // posicionado): os m_ready do arquivo antigo não valem mais aqui.
+                m_readyValid = false;
+            }
             m_curPath = path;
-            // O acquire pode ter sido FRIO (open 500-800ms; decoder ainda não
-            // posicionado): os m_ready do arquivo antigo não valem mais aqui.
-            m_readyValid = false;
+            m_curClipId = clipId;
         }
 
         // Pipeline de 1 frame à frente: quando o próximo frame já foi
@@ -204,8 +228,11 @@ signals:
 
 private:
     SourcePool* m_pool;                          // não dono (vida do PreviewWidget)
-    std::shared_ptr<FFmpegDecoder> m_decoder;    // decoder do arquivo atual (compartilhado)
+    std::shared_ptr<FFmpegDecoder> m_decoder;    // decoder do arquivo atual
     QString m_curPath;                           // caminho do decoder atual
+    QString m_curClipId;                         // clipe atual (deteta virada de topo)
+    bool m_decoderIsWarm = false;                // veio do takeWarm (adotado no corte)
+    int m_warmRole = -1;                         // SourcePool::WarmRole; -1 = não adota
     OfxPluginManager* m_ofxMgr = nullptr;      // não dono
     Frei0rPluginManager* m_frei0rMgr = nullptr; // não dono
 

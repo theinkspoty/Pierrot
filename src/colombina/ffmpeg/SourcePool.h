@@ -54,6 +54,35 @@ public:
     // Compatibilidade: não há lease a devolver. Atualiza o LRU e retorna.
     void release(const QString& path);
 
+    // ── Slot de handoff do prefetch (L4) ─────────────────────────────────
+    // O prefetch (thread bg) e a reprodução (FrameWorker) NÃO podem dividir a
+    // mesma instância: frameAt() segura o m_mutex 0,5–1,4 s (seek+GOP num
+    // H.264 42 Mbps) e o outro thread trava (wrk até 1960 ms medido). O
+    // prefetch prepara um decoder À PARTE, posicionado no ponto de corte; no
+    // corte a reprodução adota (takeWarm) e o anterior é aposentado
+    // (retireWarm) para o próximo prefetch reusar sem re-open.
+    // borrowWarm: devolve o slot do caminho (reusa se o prefetch ainda não
+    // foi adotado, ou o aposentado se houver); cria+abre fora do lock se vazio.
+    // `role` = quem pode adotar (WarmTop/WarmLayer): o slot do topo e o da
+    // camada são distintos mesmo quando os dois cortes usam o MESMO caminho
+    // (faixas empilhadas do mesmo arquivo) — sem o papel, a camada roubaria
+    // o slot do topo no mesmo tick e o topo pagava GOP no corte.
+    enum WarmRole { WarmTop = 0, WarmLayer = 1 };
+    std::shared_ptr<FFmpegDecoder> borrowWarm(const QString& path, int role, double t);
+    // takeWarm: remove do slot e devolve (chamado no corte). O slot é por
+    // (path, papel): o worker do topo só leva slots WarmTop, o de camadas
+    // só WarmLayer — cada um com seu decoder preparado, sem roubo.
+    std::shared_ptr<FFmpegDecoder> takeWarm(const QString& path, int role);
+    // true se o SLOT deste papel já está preparado para ESTE alvo (path+t).
+    // Guard por alvo, não por caminho: em projeto de arquivo único todos os
+    // cortes têm o mesmo path — um hasWarm(path) simples skipava o warm de
+    // todos os cortes depois do primeiro (medido: warm só em t=14.1/16.3).
+    bool hasWarm(const QString& path, double t, int role) const;
+    // retireWarm: devolve um decoder adotado para o slot de reuso (evita
+    // re-open a cada corte em projeto de arquivo único). No-op se `dec` não
+    // veio do warm.
+    void retireWarm(const std::shared_ptr<FFmpegDecoder>& dec);
+
     // Alias histórico de acquire() (visão compartilhada). Mantido para os
     // chamadores existentes.
     std::shared_ptr<FFmpegDecoder> acquireShared(const QString& path) {
@@ -71,6 +100,18 @@ private:
         std::shared_ptr<FFmpegDecoder> dec; // criado no .cpp
         qint64 lastUseMs = 0;               // último acquire/release (LRU)
     };
+
+    // Slot quente do handoff: (path,papel) → decoder preparado pelo prefetch
+    // (em voo ou aguardando adoção no corte). Um por par; substituído no
+    // borrow se o anterior nunca foi adotado.
+    struct WarmEntry {
+        std::shared_ptr<FFmpegDecoder> dec;
+        double t = 0.0;  // alvo posicionado (fonte); p/ hasWarm(path, t, role)
+    };
+    QHash<QString, WarmEntry> m_warm;
+    // Decoders adotados pela reprodução e devolvidos: o próximo prefetch do
+    // mesmo caminho reusa (posição velha, sem re-open) em vez de abrir outro.
+    QHash<QString, std::shared_ptr<FFmpegDecoder>> m_retired;
 
     // Despeja entradas ociosas (use_count==1: só o próprio mapa segura) até o
     // mapa ter `keep` entradas. Nunca despeja uma entrada em uso por alguém de
