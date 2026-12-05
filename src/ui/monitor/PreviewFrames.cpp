@@ -628,10 +628,18 @@ void PreviewWidget::requestLowerLayers(int decW) {
         {
             QMutexLocker l(&m_frameMutex);
             const auto it = m_layerCache.constFind(c->id);
+            // Fix A (paridade preview↔export): VÍDEO (duration>0) tem folga de
+            // 1 quadro — re-decodifica a cada frame novo, igual ao topo e ao
+            // export (que compõe a camada em cada frame do projeto). Antes a
+            // folga era 3 quadros para tudo: o fundo em vídeo andava a ~7.5fps
+            // (medido: re-decode a cada 133ms) enquanto sem clipe acima ia a
+            // 30fps. Imagem estática (duration=0) mantém 3 quadros: não há o
+            // que atualizar e o decode seria à toa.
+            const double tolFrames = (m->duration > 0.0) ? 1.0 : 3.0;
             if (it != m_layerCache.constEnd() && it->path == vpath
-                && std::fabs(it->t - srcT) < 3.0 / projFps(m_project)
+                && std::fabs(it->t - srcT) < tolFrames / projFps(m_project)
                 && it->maxW == decW && !it->img.isNull())
-                continue; // já em cache (3 frames: evita re-decode de background a cada frame)
+                continue; // já em cache (folga por tipo de mídia: 1 vídeo / 3 imagem)
             // Já em voo (bobina ou fila)? Passa adiante — senão a camada de
             // cima, que fica "expirada" até o decode terminar, monopolizava o
             // loop e as camadas 3+ nunca eram pedidas (frame velho/ausente).
