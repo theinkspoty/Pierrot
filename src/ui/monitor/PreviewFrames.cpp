@@ -84,6 +84,9 @@
 using namespace LainkaFx;
 
 void PreviewWidget::updateFrame() {
+    // Zona A: resolução do clipe/mídia + captura de estado (LAINKA/keyframes/
+    // crop). Early-returns somam no destrutor do Scope.
+    PreviewProfiler::Scope zA(&profFrame().sfANs);
     updateTimecodeLabel();
     if (!m_project) { m_frame = QImage(); m_transAlpha = -1.0; m_underFrame = QImage(); m_underRequested = false; m_underPending = false; m_clipMasks.clear(); update(); return; }
 
@@ -210,11 +213,15 @@ void PreviewWidget::updateFrame() {
     if (m_degradationLevel >= 1) degradedCap = qMax(160, baseW / 2);
     if (m_degradationLevel >= 2) degradedCap = qMax(160, baseW / 3);
     const int decW = qMax(160, qMin(baseW, degradedCap));
+    zA.finish();
 
     // Camadas inferiores (empilhamento multi-faixa): pede os quadros dos
     // clipes de vídeo que estão por baixo do topo, para compor transparência
     // e blend no preview (antes só o clipe do topo aparecia).
-    requestLowerLayers(decW);
+    {
+        PreviewProfiler::Scope s(&profFrame().seekLowerNs);
+        requestLowerLayers(decW);
+    }
 
     // Mídia gerada (gerador estilo Vegas): gera o quadro (cor, gradiente,
     // checkerboard ou ruído), sem passar pelo decoder (não há arquivo).
@@ -408,21 +415,30 @@ void PreviewWidget::updateFrame() {
         m_profTopClipId = clip->id;
     }
 
+    // Zona B: consumo do prefetch + diagnóstico de corte.
+    PreviewProfiler::Scope zB(&profFrame().sfBNs);
     // Se temos um quadro pré-carregado que bate com a posição de entrada do novo clipe, exibe imediatamente.
     bool usedPrefetch = false;
     if (m_transAlpha < 0.0) {
         QMutexLocker l(&m_frameMutex);
         const double frameDur = 1.0 / projFps(m_project);
+        // Tolerância de 1.5 frame (×speed p/ fontes aceleradas): o corte cai no
+        // primeiro boundary ≥ pos do clipe, que pode ficar até 1 frame depois de
+        // clip->pos quando a posição não é alinhada ao grid. 0.5 frame rejeitava
+        // o frame pronto nesses cortes (12/30 na sessão medida). A largura não
+        // condiciona mais: uma frame em resolução trocada é invisível e o
+        // requestFrame seguinte já re-pede no decW atual.
+        const double tol = frameDur * 1.5
+                           * std::max(1.0, std::fabs(clip ? clip->speed : 1.0));
         if (m_prefetch.valid && m_prefetch.path == vpath
-            && std::fabs(m_prefetch.t - srcT) <= frameDur * 0.5
-            && m_prefetch.maxW == decW) {
+            && std::fabs(m_prefetch.t - srcT) <= tol) {
             m_frameFull = m_prefetch.img;
             m_shownPath = vpath;
             m_shownT = srcT;
-            m_shownW = decW;
+            m_shownW = m_prefetch.maxW;      // largura REAL da imagem prefetch
             m_shownFx = false; // quadro cru do prefetch; crop é aplicado na UI
             m_lastSrcT = srcT;
-            m_lastDecodeW = decW;
+            m_lastDecodeW = m_prefetch.maxW;
             m_lastFile = vpath;
             m_prefetch.valid = false;
             m_prefetch.requested = false;
@@ -434,26 +450,49 @@ void PreviewWidget::updateFrame() {
     // Diagnóstico do engasgo no corte: o clipe do topo mudou e o frame0 pront o
     // do prefetch NÃO foi usado — o corte vai pagar decode (idealmente quente no
     // pool, mas frio se o prefetch foi descartado atrás). Só em PIERROT_PLAY_DEBUG.
-    if (playDbg() && !usedPrefetch && clip && clip->id != m_dbgLastTopId) {
-        m_dbgLastTopId = clip->id;
-        bool req = false, valid = false, invoked = false;
-        {
-            QMutexLocker l(&m_frameMutex);
-            req = m_prefetch.requested;
-            valid = m_prefetch.valid;
-            invoked = m_prefetch.invoked;
+    // m_dbgLastTopId é atualizado SEMPRE que o topo muda (inclusive no consumo
+    // bem-sucedido) — antes só atualizava no falha, e o tick seguinte re-logava
+    // um estado já re-mirado para o PRÓXIMO corte (falso alarme com pf errado).
+    if (clip && clip->id != m_dbgLastTopId) {
+        if (usedPrefetch) {
+            m_dbgLastTopId = clip->id; // consumo OK: silencia
+        } else if (playDbg()) {
+            m_dbgLastTopId = clip->id;
+            bool req = false, valid = false, invoked = false;
+            double pfT = -1.0, dt = 0.0;
+            QString pfPath;
+            {
+                QMutexLocker l(&m_frameMutex);
+                req = m_prefetch.requested;
+                valid = m_prefetch.valid;
+                invoked = m_prefetch.invoked;
+                pfT = m_prefetch.t;
+                pfPath = m_prefetch.path;
+                dt = m_prefetch.t - srcT; // sinal: positivo = prefetch à frente
+            }
+            qDebug().noquote()
+                << QStringLiteral("[play] CORTE sem prefetch pronto (requested=%1 valid=%2 invoked=%3)"
+                                  " t=%4 dt=%5s pathOk=%6 pf=%7 cur=%8")
+                       .arg(req).arg(valid).arg(invoked)
+                       .arg(m_playhead, 0, 'f', 3)
+                       .arg(dt, 0, 'f', 4)
+                       .arg(pfPath == vpath ? 1 : 0)
+                       .arg(pfPath.section(QLatin1Char('/'), -1))
+                       .arg(vpath.section(QLatin1Char('/'), -1));
+        } else {
+            m_dbgLastTopId = clip->id;
         }
-        qDebug().noquote()
-            << QStringLiteral("[play] CORTE sem prefetch pronto (requested=%1 valid=%2 invoked=%3) t=%4")
-                   .arg(req).arg(valid).arg(invoked)
-                   .arg(m_playhead, 0, 'f', 3);
     }
+    zB.finish();
 
+    // Zona C: sameShown + caminhos finais (requestFrame/applyCrop).
+    PreviewProfiler::Scope zC(&profFrame().sfCNs);
     // O quadro do tamanho/posição atuais já está pronto? Apenas reaplica o
     // pan/crop (por exemplo quando só o corte mudou) sem decodificar de novo.
     bool sameShown = false;
     bool shownFx = false;
     {
+        PreviewProfiler::Scope zCk(&profFrame().sfCkNs);
         QMutexLocker l(&m_frameMutex);
         sameShown = (!usedPrefetch && m_shownPath == vpath && std::fabs(m_shownT - srcT) < 1e-6
                      && m_shownW == decW);
@@ -466,7 +505,10 @@ void PreviewWidget::updateFrame() {
             // snapshot atual — o worker reaplica a cadeia.
             requestFrame(clip->id, vpath, srcT, decW, topFx);
         } else {
-            applyCrop();
+            {
+                PreviewProfiler::Scope zCr(&profFrame().sfCrNs);
+                applyCrop();
+            }
             update();
         }
         return;
@@ -480,13 +522,14 @@ void PreviewWidget::updateFrame() {
     }
     if (PreviewProfiler::active()) profFrame().prefetchHit = false;
     requestFrame(clip->id, vpath, srcT, decW, topFx);
-}
+} // zC fecha no destrutor
 
 // Pedido "assíncrono": a decodificação acontece na thread do FrameWorker.
 // Vários pedidos seguidos entram numa fila; apenas um roda por vez
 // (scrub não empilha — a fila só guarda pedidos ainda não enviados).
 void PreviewWidget::requestFrame(const QString& clipId, const QString& path, double t, int maxW,
                                  const FrameFx& fx) {
+    PreviewProfiler::Scope zRq(&profFrame().sfRqNs);
     QMutexLocker l(&m_frameMutex);
     // Fase 3: se um decode já está em andamento e este pedido do TOPO o supera
     // (cortou para outro clipe, ou scrub/seek de mais de 3 frames parado),
@@ -719,6 +762,8 @@ void PreviewWidget::kickFrameWorker() {
             m_layerBusy = true;
             m_layerInflight = r;
             m_hasLayerInflight = true;
+            if (PreviewProfiler::active())
+                m_perfLayerStartNs = PreviewProfiler::nowNs();
             QMetaObject::invokeMethod(m_layerWorker, "decodeOne", Qt::QueuedConnection,
                                       Q_ARG(QString, r.clipId), Q_ARG(QString, r.path),
                                       Q_ARG(double, r.t), Q_ARG(int, r.maxW),

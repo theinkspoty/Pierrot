@@ -105,7 +105,20 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
         profFrame().cacheMisses = FrameCache::misses();
         profFrame().decSeekNs = qint64(DecoderMetrics::instance().lastSeekNs());
         profFrame().decDiscard = DecoderMetrics::instance().lastDiscard();
-        profFrame().decWorkNs = DecoderMetrics::instance().lastWorkNs();
+        profFrame().decWorkNs = qint64(DecoderMetrics::instance().lastWorkNs());
+    }
+    // Latência do worker de CAMADAS (H3): antes era invisível (workerNs e o
+    // aviso LENTO eram gated em !fromLayer) — o vídeo de baixo "ficando mais
+    // lento" com topo animado não aparecia em métrica nenhuma. Agora mede e
+    // avisa igual ao topo.
+    if (PreviewProfiler::active() && fromLayer && m_perfLayerStartNs > 0) {
+        const qint64 layerLatNs = PreviewProfiler::nowNs() - m_perfLayerStartNs;
+        profFrame().layerNs = double(layerLatNs);
+        if (layerLatNs > 500000000LL)
+            qWarning().noquote() << QStringLiteral(
+                "[worker] decode LENTO (camada) %1 ms → %2 (t=%3, %4px)")
+                .arg(double(layerLatNs) / 1e6, 0, 'f', 0)
+                .arg(path).arg(t, 0, 'f', 3).arg(maxW);
     }
     // Latência "apertar play -> 1º quadro na tela" (só diagnostica; com o
     // warmPlayhead no playhead parado deve cair de centenas de ms para dezenas).
@@ -384,8 +397,11 @@ void PreviewWidget::onPrefetchReady(const QString& path, double t, int maxW, con
                                                                   m_underCropT,
                                                                   m_underCropB);
     }
+    // Dedup por alvo (path+t), sem exigir largura igual: a resposta vem na
+    // largura PEDIDA, que pode ter mudado (ladder) enquanto estava em voo —
+    // descartá-la deixava requested=true para sempre e o corte sem prefetch.
     if (m_prefetch.requested && m_prefetch.path == path
-        && std::fabs(m_prefetch.t - t) < 1e-4 && m_prefetch.maxW == maxW) {
+        && std::fabs(m_prefetch.t - t) < 1e-4) {
         m_prefetch.img = img;
         m_prefetch.valid = !img.isNull();
         m_prefetch.invoked = false; // pronto (ou falhou): permite novo ciclo
@@ -399,6 +415,7 @@ void PreviewWidget::onPrefetchReady(const QString& path, double t, int maxW, con
 void PreviewWidget::onBgPrefetchDone(const QString& path, double t, int maxW,
                                      const QImage& frame0, const QImage& frame1) {
     Q_UNUSED(frame1);
+    Q_UNUSED(maxW); // resposta aceita em qualquer largura (ladder pode mudar no voo)
     const qint64 latNs =
         (PreviewProfiler::active() && m_perfT.isValid() && m_perfPrefetchStartNs > 0)
             ? m_perfT.nsecsElapsed() - m_perfPrefetchStartNs : 0;
@@ -407,7 +424,11 @@ void PreviewWidget::onBgPrefetchDone(const QString& path, double t, int maxW,
         QMutexLocker l(&m_frameMutex);
         if (latNs > 0) m_perf.prefetchLatMs = latNs / 1000000;
         m_perfPrefetchStartNs = 0;
-        if (m_prefetch.requested && m_prefetch.path == path && m_prefetch.maxW == maxW) {
+        // Dedup por alvo (path+t), sem exigir largura: exigir maxW igual
+        // descartava a resposta quando a ladder mudou decW no meio do voo —
+        // requested ficava true, invoked false, e o corte chegava sem frame.
+        if (m_prefetch.requested && m_prefetch.path == path
+            && std::fabs(m_prefetch.t - t) < 1e-4) {
             m_prefetch.img = frame0;
             m_prefetch.valid = !frame0.isNull();
             m_prefetch.invoked = false;
@@ -456,7 +477,61 @@ void PreviewWidget::updatePrefetch() {
         m_prefetch.requested = false;
         return;
     }
-    const double remain = (clip->pos + clip->dur) - m_playhead;
+    // ── Próxima virada de TOPO (não só "fim do clipe atual") ─────────────
+    // O topo muda quando o clipe atual termina OU quando um clipe de faixa
+    // acima começa no meio dele (ex.: emote sobre o vídeo). Candidatos: todos
+    // os inícios de clipe à frente + o fim do atual; o primeiro em que
+    // clipAt() devolve outro id é a virada real. Sem isto o prefetch mirava
+    // errado e os cortes por sobreposição ficavam sem pedido (requested=0).
+    const double fps = std::max(1.0, projFps(m_project));
+    // Primeiro boundary k/fps ≥ x. NÃO usar ceil(x*fps - eps): quando x*fps
+    // cai1 ULP ACIMA do inteiro (ex: pos=37.93333333333334 → pos*fps=1138.0
+    // mas pos > 1138/30), o epsilon empurrava para1138 e o boundary real é
+    // 1139 — o corte acontecia1 frame depois e o alvo era re-mirado pro
+    // clipe seguinte (medido: corte t=37.967 com dt=4.6s). round + checagem
+    // de volta é robusto dos dois lados do erro de multiplicação.
+    auto firstGrid = [fps](double x) {
+        const double k = std::round(x * fps);
+        return (k / fps < x) ? (k + 1.0) / fps : k / fps;
+    };
+    double nextT = -1.0;
+    const Clip* nextClip = nullptr;
+    {
+        QVector<double> cand;
+        cand.reserve(32);
+        for (const Track& tr : m_project->videoTracks) {
+            for (const Clip& c : tr.clips)
+                cand.append(c.pos); // SEM margem sobre o playhead: a margem
+        }                          // excluía o próximo clipe no grid
+        cand.append(clip->pos + clip->dur); // fim do topo atual
+        std::sort(cand.begin(), cand.end());
+        for (double t : cand) {
+            const double tb = firstGrid(t); // boundary que o playhead visitará
+            if (tb < m_playhead) continue;
+            const Clip* at = clipAt(tb);
+            // A checagem de id é a guarda real: se tb é o início do topo
+            // atual, clipAt devolve o mesmo clipe e o candidato é ignorado.
+            if (at && at->id != clip->id) { nextT = tb; nextClip = at; break; }
+        }
+    }
+    if (!nextClip) return;
+
+    // Cadeia de clipes curtos: se o próximo é IMAGEM (corte barato) e dura
+    // <1s, o frame0 nasce tarde demais (só durante o clipe curto) para o
+    // corte DEPOIS dele — o pedido chegava em voo (medido: t=8.367,
+    // remain=0.333s, GOP do vídeo >300ms). Mira já no clipe seguinte, que
+    // tem o tempo inteiro do clipe curto + o seu para se preparar.
+    if (nextClip->dur < 1.0) {
+        const MediaItem* nm = m_project->findMedia(nextClip->mediaId);
+        if (nm && nm->duration <= 0.0) { // imagem/still: corte é ~instantâneo
+            if (const Clip* after = clipAfter(m_project, nextClip)) {
+                nextClip = after;
+                nextT = firstGrid(after->pos);
+            }
+        }
+    }
+
+    const double remain = nextT - m_playhead;
     // Janela dinâmica: precisa cobrir o open() FRIO do próximo arquivo
     // (~1.3-1.5s medido, até ~2s em disco lento/rede) com folga, senão o warm
     // chega depois do corte e o worker paga o open na thread do decode (foi o
@@ -466,23 +541,23 @@ void PreviewWidget::updatePrefetch() {
     const double window = qMin(12.0, qMax(3.0, clip->dur * 0.9));
     if (remain > window || remain <= 0.0) return;
 
-    // Procura o próximo clipe que será exibido no fim do clipe atual
-    const Clip* nextClip = nullptr;
-    double nextPos = 1e9;
-    for (int tr = (int)m_project->videoTracks.size() - 1; tr >= 0; --tr) {
-        for (const Clip& c : m_project->videoTracks[tr].clips) {
-            if (c.pos >= clip->pos + clip->dur - 1e-4 && c.pos < nextPos) {
-                nextPos = c.pos;
-                nextClip = &c;
-            }
-        }
-    }
-    if (!nextClip) return;
-
     const MediaItem* nextMedia = m_project->findMedia(nextClip->mediaId);
     if (!nextMedia || !nextMedia->hasVideo) return;
 
-    const double srcT = nextClip->in;
+    // ── srcT previsto: MESMO cálculo do consumo em updateFrame ───────────
+    // O corte acontece no primeiro boundary de quadro ≥ nextClip->pos; o
+    // consumo compara o prefetch contra clipSrcTime() nesse rel + a mesma
+    // quantização LAINKA. Pedir `nextClip->in` puro rejeitava o frame pronto
+    // (tolerância de 0.5 frame) toda vez que a posição não era alinhada ao
+    // grid ou o clipe tinha LAINKA com skip>1.
+    const double firstPh = firstGrid(nextClip->pos);
+    double srcT = clipSrcTime(*nextClip, std::max(0.0, firstPh - nextClip->pos));
+    if (nextClip->lainkaEnabled) {
+        const int effSkip = (nextClip->lainkaTargetFps > 0 && fps > 1.0)
+            ? std::max(1, (int)std::lround(fps / nextClip->lainkaTargetFps))
+            : nextClip->lainkaSkip;
+        if (effSkip > 1) srcT = lainkaQuantizeTime(srcT, effSkip, fps);
+    }
     // Prefetch no mesmo tamanho do quadro com qualidade (nunca abaixo da tela).
     const int widgetW = m_videoRect.width() > 0 ? m_videoRect.width() : 960;
     const int baseW = qMax(m_previewQuality, widgetW);
@@ -499,8 +574,13 @@ void PreviewWidget::updatePrefetch() {
     {
         QMutexLocker l(&m_frameMutex);
         if (m_perfT.isValid()) m_perfPrefetchStartNs = m_perfT.nsecsElapsed();
+        // Dedup por alvo (path+t). A largura NÃO invalida: a ladder de
+        // degradação muda decW no meio do voo e o antigo `maxW == decW`
+        // descartava frame pronto/em voo → re-pedido em loop → corte sem
+        // prefetch. O consumo aceita qualquer largura (uma frame em resolução
+        // trocada é invisível; o requestFrame seguinte já pede no decW atual).
         if (m_prefetch.requested && m_prefetch.path == vpath
-            && std::fabs(m_prefetch.t - srcT) < 1e-4 && m_prefetch.maxW == decW) {
+            && std::fabs(m_prefetch.t - srcT) < 1e-4) {
             needFrame0 = false; // já solicitado ou já pronto
         } else {
             m_prefetch.path = vpath;
@@ -515,13 +595,63 @@ void PreviewWidget::updatePrefetch() {
         }
     }
     if (needFrame0 && m_pipeline) {
+        if (playDbg())
+            qDebug().noquote()
+                << QStringLiteral("[pf] pedido nextT=%1 next=%2 t=%3 remain=%4")
+                       .arg(nextT, 0, 'f', 3)
+                       .arg(nextMedia->name)
+                       .arg(srcT, 0, 'f', 4)
+                       .arg(remain, 0, 'f', 3);
         m_pipeline->prefetchFrame(vpath, srcT, decW, 1.0 / projFps(m_project));
     }
 
+    // ── Camada inferior no boundary do corte ──────────────────────────
+    // O topo tem prefetch + handoff; a camada NÃO — pagava seek+GOP ~500ms
+    // depois de CADA corte (medido: lay p95=63ms, max=517ms; 0 frames de
+    // camada chegando no tick do corte). Prepara o slot quente do caminho
+    // da camada no mesmo boundary pelo canal de warm (thread própria, serial
+    // com o frame0), com papel WarmLayer: o worker de camadas adota no corte
+    // (takeWarm) e o topo não pode roubar esse slot (e vice-versa).
+    QVector<FramePipeline::WarmTarget> wants;
+    for (const Track& tr : m_project->videoTracks) {
+        if (!tr.visible) continue;
+        // Espelho de requestLowerLayers em nextT: melhor clipe por faixa
+        // (maior pos), excluindo o topo (nextClip) — o resto é camada.
+        const Clip* lc = nullptr;
+        for (const Clip& cl : tr.clips) {
+            if (cl.isText) continue;
+            if (nextT >= cl.pos && nextT < cl.pos + cl.dur)
+                if (!lc || cl.pos > lc->pos) lc = &cl;
+        }
+        if (!lc || lc->id == nextClip->id) continue;
+        const MediaItem* lm = m_project->findMedia(lc->mediaIdAt(nextT - lc->pos));
+        if (!lm || !lm->hasVideo || lm->isSolid || lm->isMesh) continue;
+        const QString lpath = resolvePreviewVideo(lm->filePath);
+        if (lpath.isEmpty() || lpath == vpath) continue; // topo já cobre este caminho
+        // srcT da camada no boundary: MESMO cálculo do requestLowerLayers
+        // (clipSrcTime sem quantização LAINKA — a cache da camada compara com
+        // tolerância de 3 frames; o warm só precisa posicionar p/ o GOP).
+        const double layerSrcT = clipSrcTime(*lc, nextT - lc->pos);
+        // Guard POR ALVO (path+t): em arquivo único todos os cortes têm o
+        // mesmo path — um hasWarm(path) skipava todos os cortes após o1º.
+        // O slot é preenchido na ENTRADA do warm (borrowWarm), então o guard
+        // cobre também o warm em voo — warmInFlight é dispensável aqui.
+        if (m_decPool->hasWarm(lpath, layerSrcT, SourcePool::WarmLayer)) continue;
+        bool dupL = false;
+        for (const auto& w : wants)
+            if (w.path == lpath) { dupL = true; break; }
+        if (dupL) continue;
+        if (playDbg())
+            qDebug().noquote()
+                << QStringLiteral("[warm-push] camada t=%1 nextT=%2 %3")
+                       .arg(layerSrcT, 0, 'f', 3)
+                       .arg(nextT, 0, 'f', 3)
+                       .arg(lpath.section(QLatin1Char('/'), -1));
+        wants.push_back({lpath, layerSrcT, decW, SourcePool::WarmLayer});
+    }
     // ── Warm-ahead (L4): 2º/3º clipe à frente, só abre+posiciona ─────
     // A UI resolve QUAIS clipes/paths (é política de modelo, L6); o
     // FramePipeline cuida da fila, da serialização e do estado in-flight.
-    QVector<FramePipeline::WarmTarget> wants;
     const Clip* ahead = nextClip;
     for (int i = 0; i < 2 && ahead; ++i) {
         ahead = clipAfter(m_project, ahead);
@@ -534,7 +664,14 @@ void PreviewWidget::updatePrefetch() {
         bool dup = false;
         for (const auto& w : wants)
             if (w.path == apath) { dup = true; break; }
-        if (!dup) wants.push_back({apath, ahead->in, decW});
+        if (!dup) {
+            if (playDbg())
+                qDebug().noquote()
+                    << QStringLiteral("[warm-push] ahead t=%1 %2")
+                           .arg(ahead->in, 0, 'f', 3)
+                           .arg(apath.section(QLatin1Char('/'), -1));
+            wants.push_back({apath, ahead->in, decW});
+        }
     }
     if (m_pipeline) m_pipeline->setWarmQueue(wants);
 }
