@@ -113,8 +113,13 @@ void PreviewWidget::onSeek(double t) {
 // PlaybackEngine; aqui só a parte visual/decodificação).
 void PreviewWidget::applySeekVisual(double t) {
     Q_UNUSED(t);
-    updateTimecodeLabel();
-    if (m_scrubBar) m_scrubBar->update();
+    // Sub-escopos do seek: em janela de camadas o seek pico (14-19ms medido)
+    // precisa ser atribuído — UI (label/scrub/idle-warm) vs updateFrame.
+    {
+        PreviewProfiler::Scope s(&profFrame().seekUiNs);
+        updateTimecodeLabel();
+        if (m_scrubBar) m_scrubBar->update();
+    }
 
     // Desengasgo periódico: a cada ~10s durante playback contínuo, libera os
     // buffers internos do decoder (DPB + caches de 2 frames) que degradam o
@@ -136,16 +141,22 @@ void PreviewWidget::applySeekVisual(double t) {
             // desligado o p95 de decode ficou plano (0,35-0,37 ms) nos 4
             // minutos, sem degradação. Por isso o intervalo virou configurável
             // (PIERROT_DESENGASGA_MS=0) em vez de fixo — desligar é o padrão
-            // melhor medido, mas se algum dia o engasgo reaparecer em outra
+            // mais medido, mas se algum dia o engasgo reaparecer em outra
             // fonte, basta ligar de volta por env var.
             m_desengasgaLastMs = nowMs;
             QMetaObject::invokeMethod(m_frameWorker, "desengasga", Qt::QueuedConnection);
         }
     }
-    updateFrame();
-    // Agulha parada: aquece o clipe sob ela para o próximo play sair quente.
-    scheduleIdleWarm();
-    update();
+    {
+        PreviewProfiler::Scope s(&profFrame().seekFrameNs);
+        updateFrame();
+    }
+    {
+        PreviewProfiler::Scope s(&profFrame().seekUiNs);
+        // Agulha parada: aquece o clipe sob ela para o próximo play sair quente.
+        scheduleIdleWarm();
+        update();
+    }
 }
 
 double PreviewWidget::audioClockSec() const {

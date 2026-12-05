@@ -29,9 +29,21 @@ public:
         double tickNs = 0.0;      // tick inteiro (relógio + applySeek + prefetch + mix)
         double clockNs = 0.0;     // só o cálculo do relógio/frame-alvo dentro do tick
         double seekNs = 0.0;      // applySeekVisual -> updateFrame
+        // Sub-escopos do seek (diagnóstico de janela de camadas):
+        double seekUiNs = 0.0;    // updateFrame p/ fora (label, scrub, idle-warm)
+        double seekFrameNs = 0.0; // updateFrame() inteiro
+        double seekLowerNs = 0.0; // requestLowerLayers dentro do updateFrame
+        double sfANs = 0.0;       // updateFrame: resolução do clipe + estado
+        double sfBNs = 0.0;       // updateFrame: consumo do prefetch + diag
+        double sfCNs = 0.0;       // updateFrame: sameShown + requestFrame final
+        double sfCkNs = 0.0;      // zona C: check sameShown (mutex)
+        double sfCrNs = 0.0;      // zona C: applyCrop
+        double sfRqNs = 0.0;      // requestFrame() inteiro (todas as chamadas)
         double prefetchNs = 0.0;  // onPrefetch
         double mixNs = 0.0;       // onMixAudio
         double workerNs = 0.0;    // kickFrameWorker -> onFrameReady (latência do decode)
+        double layerNs = 0.0;     // dispatch do worker de CAMADAS -> pronto (H3)
+                                 // (invisível antes: workerNs/LENTO eram !fromLayer)
         double prefetchLatNs = 0.0; // pedido -> onPrefetchReady
         double paintNs = 0.0;     // paintEvent inteiro
         double compositeNs = 0.0; // etapa de composição dentro do paint
@@ -80,6 +92,15 @@ public:
     public:
         explicit Scope(double* slot) : m_slot(slot), m_t0(nowNs()) {}
         ~Scope() { if (m_slot) *m_slot += nowNs() - m_t0; }
+        // Fecha o escopo antes do fim do bloco (para encadear zonas na mesma
+        // função sem criar blocos {} que quebrariam o escopo de variáveis
+        // locais). Após finish(), o destrutor não soma de novo.
+        void finish() {
+            if (m_slot) {
+                *m_slot += nowNs() - m_t0;
+                m_slot = nullptr;
+            }
+        }
         Scope(const Scope&) = delete;
         Scope& operator=(const Scope&) = delete;
     private:
