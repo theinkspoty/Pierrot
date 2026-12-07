@@ -72,9 +72,18 @@ struct ClipVisKey {
     quint32 tint = 0; // cor da faixa (rgba) para redesenhar o waveform
     float in = 0.0f;
     float dur = 0.0f;
+    // Fatia horizontal renderizada (fix do SIGABRT de zoom 2026-12-07):
+    // 0,0,0 = o clipe inteiro cabe na viewport (comportamento antigo, rolagem
+    // continua batendo no cache); senão srcL é a coordenada de tela do início
+    // do clipe e visL/visW a fatia visível. Sem estes campos, pan/zoom
+    // reutilizaria o pixmap da fatia anterior com tempos trocados.
+    int srcL = 0;
+    int visL = 0;
+    int visW = 0;
     bool operator==(const ClipVisKey& o) const {
         return id == o.id && w == o.w && h == o.h && epoch == o.epoch
-            && tint == o.tint && in == o.in && dur == o.dur;
+            && tint == o.tint && in == o.in && dur == o.dur
+            && srcL == o.srcL && visL == o.visL && visW == o.visW;
     }
 };
 
@@ -86,6 +95,9 @@ inline uint qHash(const ClipVisKey& k, uint seed = 0) {
     h = qHash(k.tint, h);
     h = qHash(k.in, h);
     h = qHash(k.dur, h);
+    h = qHash(k.srcL, h);
+    h = qHash(k.visL, h);
+    h = qHash(k.visW, h);
     return h;
 }
 

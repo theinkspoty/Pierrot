@@ -45,6 +45,19 @@ static bool hasVideoFx(const Clip& c) {
 void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
                               const Track& tr, int trackIndex, bool audio) {
     if (r.width() <= 0 || r.height() <= 0) return;
+    // ── Fatia visível (fix do SIGABRT de zoom, 2026-12-07) ─────────────────
+    // r = dur × pps é o clipe INTEIRO em pixels; num clipe longo com zoom ele
+    // chega a 144.928 px (registrador 0x23620 no crash) e pagávamos por isso a
+    // cada repaint: pixmap de 23 MB, onda com 145k colunas e um path de 290k
+    // vértices que abortava o QRasterPaintEngine::fill. Só a fatia que cabe
+    // na viewport vira pixmap/loop/path; formas e fórmula de tempo continuam
+    // no retângulo cheio (coordenada lógica via translate no painter da fatia).
+    const QRect clipX = p.clipBoundingRect().toAlignedRect();
+    const int vx0 = qMax(r.left(), clipX.left());
+    const int vx1 = qMin(r.right(), clipX.right());
+    if (vx1 < vx0) return; // inteiramente fora da viewport
+    const QRect win(vx0, r.top(), vx1 - vx0 + 1, r.height());
+    const bool sliced = (vx0 != r.left() || vx1 != r.right());
     const bool sel = isSelected(c.id);
     const bool sel2 = !sel && isSecondarySelected(c.id);
     const bool hover = (c.id == m_hoverClipId);
@@ -88,42 +101,50 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
     const MediaItem* mi = m_project ? m_project->findMedia(c.mediaId) : nullptr;
     const QString path = mi ? mi->filePath : QString();
     const ClipVisKey key{c.id, r.width(), r.height(), m_clipEpoch,
-                         tint.rgba(), (float)c.in, (float)c.dur};
+                         tint.rgba(), (float)c.in, (float)c.dur,
+                         sliced ? r.left() : 0, sliced ? win.left() : 0,
+                         sliced ? win.width() : 0};
     QPixmap content = m_clipPix.value(key);
-    if (content.isNull() || content.size() != r.size()) {
-        content = QPixmap(r.size());
+    if (content.isNull() || content.size() != win.size()) {
+        content = QPixmap(win.size());
         content.fill(Qt::transparent);
         QPainter cp(&content);
-        const QRect cr(0, 0, r.width(), r.height());
+        // Coordenada lógica = retângulo cheio do clipe: todo o desenho abaixo
+        // mantém o mapeamento de tempo/formas integral (t = f(x) usa o r cheio)
+        // e o dispositivo — que é a fatia — corta o que não aparece.
+        cp.translate(-win.left(), -win.top());
         if (audio)
-            drawAudioWaveform(cp, cr, c, path, tint);
+            drawAudioWaveform(cp, r, c, path, tint);
         else if (c.isText)
-            drawTextClipBody(cp, cr, c);
+            drawTextClipBody(cp, r, c);
         else if (mi && mi->isMesh) {
             // Clipe 3D (.obj): corpo sólido + rótulo (sem thumbs de vídeo).
-            cp.fillRect(cr, QColor(50, 70, 100));
+            cp.fillRect(r, QColor(50, 70, 100));
             cp.setPen(QColor(140, 180, 220));
             cp.setFont(QFont(cp.font().family(), 8, QFont::Bold));
-            cp.drawText(cr.adjusted(4, 4, -4, -4),
+            cp.drawText(r.adjusted(4, 4, -4, -4),
                         Qt::AlignLeft | Qt::AlignTop,
                         QStringLiteral("3D"));
         } else if (mi && mi->isSolid) {
             // Mídia gerada (gerador estilo Vegas): desenha o padrão real
             // (cor, gradiente, checkerboard ou ruído) no corpo do clipe.
-            const QImage gen = generatorFrame(*mi, cr.width(), cr.height());
-            cp.drawImage(cr, gen);
+            // Gerado só para a fatia visível — o tamanho cheio de um gerador
+            // em clipe longo era outro O(largura) por repaint. Cor sólida (o
+            // caso comum) é uniforme; gradiente/noise ancoram na fatia.
+            const QImage gen = generatorFrame(*mi, win.width(), win.height());
+            cp.drawImage(win, gen);
         } else
-            drawVideoThumbs(cp, cr, c, path);
+            drawVideoThumbs(cp, r, c, path);
         // Alça de opacidade: sempre no Envelope; fora dele, só quando a
         // opacidade difere de 100% (feedback de estado sem ruído).
         if (!audio && (m_tool == ToolEnvelope
                        || std::fabs(c.opacity - 1.0) > 1e-4))
-            drawOpacityHandle(cp, cr, c);
+            drawOpacityHandle(cp, r, c);
         // Banda de velocidade removida do clip body (atrapalhava o arraste).
         // Edição de velocidade fica no dock Velocidade / menu do clipe.
-        drawFadeCorners(cp, cr, c);
+        drawFadeCorners(cp, r, c);
         if (m_tool == ToolEnvelope && (m_showVolLines || !audio))
-            drawEnvelope(cp, cr, c, audio);
+            drawEnvelope(cp, r, c, audio);
         const qint64 bytes = (qint64)content.width() * content.height()
                              * (content.depth() / 8);
         if (m_clipBytes + bytes > 96LL * 1024 * 1024) {
@@ -133,7 +154,7 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
         m_clipBytes += bytes;
         m_clipPix.insert(key, content);
     }
-    p.drawPixmap(r.topLeft(), content);
+    p.drawPixmap(win.topLeft(), content);
 
     if (m_tool != ToolEnvelope)
         drawKeyframeDiamonds(p, r, c, audio);
@@ -276,6 +297,18 @@ void TimelineWidget::drawTextClipBody(QPainter& p, const QRect& r, const Clip& c
 void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& c,
                                        const QString& path, const QColor& tint) {
     if (path.isEmpty() || r.width() < 2) return;
+    // ── Fatia paga pelo dispositivo (fix do SIGABRT de zoom 2026-12-07) ─────
+    // r é o clipe INTEIRO em pixels (dur × pps chega a 145k px); loop de
+    // colunas, sort de picos e o path do fill ficam limitados ao que aparece
+    // — antes o path de 290k vértices abortava o QRasterPaintEngine::fill.
+    // x0/x1 (fórmula de tempo) continuam inteiros. Sem clip explícito no
+    // painter (é o da fatia), mede pela borda do dispositivo em coord. lógica.
+    const QRect devLog = p.worldTransform().inverted().mapRect(
+        QRect(0, 0, p.device()->width(), p.device()->height()));
+    const int wx0 = qMax(r.left(), devLog.left() - 2);
+    const int wx1 = qMin(r.right(), devLog.right() + 2);
+    if (wx1 < wx0) return;
+    const QRect wr(wx0, r.top(), wx1 - wx0 + 1, r.height());
     const qreal hue = tint.hslHueF() < 0.0 ? 0.58 : tint.hslHueF();
     const qreal sat = tint.hslSaturationF() > 0.0 ? tint.hslSaturationF() : 0.7;
     // Paleta Vegas (docs/ref/vegas23): corpo no tom ESCURO da cor da faixa
@@ -287,10 +320,10 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
     MediaCache& cache = MediaCache::instance();
     if (!cache.hasPeaks(path, c.audioStreamIndex)) {
         cache.requestPeaks(path, c.audioStreamIndex);
-        p.fillRect(r, bodyC);
+        p.fillRect(wr, bodyC);
         // onda provisória (placeholder enquanto carrega peaks)
         p.setPen(QPen(waveC, 1.0));
-        p.drawLine(r.left(), r.center().y(), r.right(), r.center().y());
+        p.drawLine(wx0, r.center().y(), wx1, r.center().y());
         return;
     }
 
@@ -304,7 +337,7 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
 
     // Corpo chapado na cor escura da faixa. Vegas não tem gradiente nem
     // linha central: o fundo é uniforme e a onda se destaca por si.
-    p.fillRect(r, bodyC);
+    p.fillRect(wr, bodyC);
 
     if (pk.min.isEmpty()) return;
 
@@ -325,10 +358,12 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
         }
     };
 
-    // Autogain por percentil p95
+    // Autogain por percentil p95 — só da fatia visível (com a antiga
+    // varredura inteiros do clipe o ganho era idêntico; agora acompanha o
+    // que se vê e paga O(fatia)).
     QVector<float> peaks;
-    peaks.reserve(x1 - x0 + 1);
-    for (int x = x0; x <= x1; ++x) {
+    peaks.reserve(wx1 - wx0 + 1);
+    for (int x = wx0; x <= wx1; ++x) {
         float mn = 0.0f, mx = 0.0f;
         colMinMax(x, mn, mx);
         peaks.append(std::max(std::fabs(mx), std::fabs(mn)));
@@ -352,15 +387,15 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
     // num único polígono fechado. A construção anterior só tracejava o topo
     // no linePath e fechava o fill só com o bottom — o preenchimento saía
     // como diagonais/barras em vez da forma da onda.
-    const int cols = x1 - x0 + 1;
+    const int cols = wx1 - wx0 + 1;
     QVector<int> tops(cols);
     QVector<int> bots(cols);
     bool anyWave = false;
-    for (int x = x0; x <= x1; ++x) {
+    for (int x = wx0; x <= wx1; ++x) {
         float mn = 0.0f, mx = 0.0f;
         colMinMax(x, mn, mx);
         const float absPeak = std::max(std::fabs(mx), std::fabs(mn));
-        const int i = x - x0;
+        const int i = x - wx0;
         if (absPeak <= 8e-5f) {
             tops[i] = bots[i] = midY;
             continue;
@@ -382,11 +417,11 @@ void TimelineWidget::drawAudioWaveform(QPainter& p, const QRect& r, const Clip& 
 
     if (anyWave) {
         QPainterPath fillPath;
-        fillPath.moveTo(x0, tops[0]);
-        for (int x = x0 + 1; x <= x1; ++x)
-            fillPath.lineTo(x, tops[x - x0]);
-        for (int x = x1; x >= x0; --x)
-            fillPath.lineTo(x, bots[x - x0]);
+        fillPath.moveTo(wx0, tops[0]);
+        for (int x = wx0 + 1; x <= wx1; ++x)
+            fillPath.lineTo(x, tops[x - wx0]);
+        for (int x = wx1; x >= wx0; --x)
+            fillPath.lineTo(x, bots[x - wx0]);
         fillPath.closeSubpath();
 
         // Fill chapado no tom claro; o antialiasing faz a transição para o
