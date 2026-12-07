@@ -342,3 +342,8 @@ não ganham throughput (medir — se `lay` piorar com 4, o número certo é 2).
    piorar, fica registrado (disciplina do `BENCHMARKS.md`).
 5. **Um fix por vez, com teste** — a mesma disciplina dos 10 fixes do
    Relatorio-Performance-Playback.
+6. **Medições nunca no `/tmp`** — JSONs de sessão (`PIERROT_PERF_JSON`),
+   A/B e diários de teste vão para **`~/Pierrot-medicoes/`** (fora do
+   repo — os JSONs têm MBs; o repo recebe só os NÚMEROS extraídos, no
+   CHANGELOG/relatórios). O `/tmp` é limpo pelo sistema: dois arquivos
+   já se perderam assim (2026-12).

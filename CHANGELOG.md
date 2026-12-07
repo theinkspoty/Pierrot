@@ -719,7 +719,7 @@ de desempenho/robustez. Naipe continua **alpha**.
 
 - `PIERROT_PERF_VERBOSE=1` — série por quadro (`lower`, `cmask`, `stall`);
 - harness `--scrub` — cenário determinístico de movimentação de timeline;
-- 5 sessões de JSON de evidência (`~/perf-*.json`) com A/B original↔proxy.
+- 5 sessões de JSON de evidência (`~/Pierrot-medicoes/`) com A/B original↔proxy.
 
 **Documentação** — `Playback-Plano` aposentado como referência histórica;
 `KERNEL.md` atualizado p/ v0.8 (23.638 LOC); ROADMAP corrigido (15 afirmações
