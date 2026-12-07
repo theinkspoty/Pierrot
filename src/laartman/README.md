@@ -54,14 +54,17 @@ src/laartman/
 | Nada de `laartman/core/…` fora deste diretório (exceto as exceções abaixo) | É camada congelada: se um consumidor precisa de algo dela, o certo é crescer a fachada. |
 | Estado mutável só existe em `core/` (L2), privado | Invariante 2 do relatório v0.4: nada de posse/estado de pipeline no header público. |
 
-## Consumidores (estado em 2026-10-21)
+## Consumidores (estado em 2026-12-07)
 
-**14 arquivos usam a fachada** `laartman/Decoder.h` (timeline, media pool,
+**28 arquivos usam a fachada** `laartman/Decoder.h` (timeline, media pool,
 proxy, bench, source monitor, trimmer, conform de áudio, exportadores,
 preview…). A fachada estendeu com `frameCacheIndex`, `usesHardware`,
 `audioPeaks` + `MediaInfo.audioChannels` — só metadados, sem posse.
 
-**9 exceções justificadas** ainda incluem `laartman/core/FFmpegDecoder.h`:
+**18 arquivos** ainda incluem `laartman/core/FFmpegDecoder.h` (era 9 em
+2026-10-21; o crescimento está todo em `Preview*`/monitor — gestão de
+memória pós-decode e métricas — e é o alvo da **Fase 1 da Laartman
+Express** no ROADMAP):
 
 | Arquivo | Razão |
 |---|---|
@@ -79,6 +82,6 @@ Pool de decoders (`SourcePool`), prefetch/lookahead (`FramePipeline`), cache
 de quadros (`FrameCache`), escolha de proxy/qualidade, métricas — tudo em
 `src/colombina/ffmpeg/` (L4–L5). O Laartman só decodifica um frame num tempo.
 
-Relatórios: `Arquivos/Relatorios/Relatorio-Reestruturacao-Laartman-v0.4.md`,
-`Relatorio-Estabilidade-Laartman-2026-10-20.md`,
-`Relatorio-Correcoes-2026-10-21.md`.
+Relatórios: `Arquivos/Relatorios/archive/Relatorio-Reestruturacao-Laartman-v0.4.md`,
+`Arquivos/Relatorios/archive/Relatorio-Estabilidade-Laartman-2026-10-20.md`,
+`Arquivos/Relatorios/archive/Relatorio-Correcoes-2026-10-21.md`.

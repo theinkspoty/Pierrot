@@ -1,7 +1,7 @@
 # Relatório — Arquitetura de Motion Graphics do Pierrot
 
 Data: 2026-10-22
-Deriva de: `Arquivos/Relatorios/Relatorio-Arquitetura-Motion-Graphics-Laartman-v4.1.md`
+Deriva de: `Arquivos/Relatorios/archive/Relatorio-Arquitetura-Motion-Graphics-Laartman-v4.1.md` (arquivado 2026-12-07)
 Status: **proposta** (nenhum código alterado por este documento)
 Escopo: adaptar a proposta de motor de Motion Graphics/VFX à arquitetura real do
 Pierrot, definir o modelo de dados, os pontos de injeção, as fases de

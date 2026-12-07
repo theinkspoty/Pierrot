@@ -38,7 +38,7 @@ Marcamos `[x]` (feito) / `[~]` (parcial) / `[ ]` (não feito).
   magnético com **N bobinas** `preview-layers-0..9` (`PIERROT_LAYER_COILS`
   1–10, padrão 2) para camadas inferiores em paralelo com o topo + pool
   global de decoders. Falta apenas consolidar (unificação já feita;
-  ver `Relatorio-Estudo-Decodificacao.md`).
+  ver `archive/Relatorio-Estudo-Decodificacao.md`).
 - [ ] **Smart render** — re-exportar trechos intactos com `stream copy`
   (importante para cortes simples).
 
@@ -399,7 +399,7 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
   paint com alpha < 1); ver comentário em `PreviewWidget.cpp:2330`.
 - [ ] **Fix 5 — double-buffer no `AudioMixer`** — lock ainda segura o chunk
   inteiro; a classe em si deixou de ser intestável: extraída para
-  `src/ui/audio/AudioMixer.*` (ver `Relatorio-Estudo-Decodificacao.md`, F4).
+  `src/ui/audio/AudioMixer.*` (ver `archive/Relatorio-Estudo-Decodificacao.md`, F4).
 - [x] **Fix 6 — cache de mix sources** — **CÓDIGO APLICADO** (2026-12-03):
   `buildMixSources` agora expõe os pares (clipe, faixa) via `MixTopoEntry` e
   as variantes `mixSourcesCached`/`warmSourcesCached` reconstruem só quando o
@@ -594,7 +594,7 @@ Detalhe: `Arquivos/Relatorios/Relatorio-Efeitos-Nativos.md`.
 
 ## Máquinas mais fracas (2026-10-03)
 
-Anotado para depois (fora do caminho crítico; não entra no fechamento da 0.7).
+Anotado para depois (fora do caminho crítico; não entra no escopo do 0.8).
 Contexto: tester em máquina fraca relatou crash e vídeo ausente no viewport —
 bug de latência, não de correção.
 
