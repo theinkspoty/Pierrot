@@ -927,6 +927,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             [this](int pending, bool running) {
         m_bgProxyBusy = running || pending > 0;
         m_proxyPending = pending;
+        m_proxyRunning = running;
         refreshBackgroundBusy();
     });
 

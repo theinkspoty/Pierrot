@@ -196,10 +196,40 @@ void MainWindow::refreshBackgroundBusy() {
     if (!m_busyBar) return;
     const bool busy = m_bgCacheBusy || m_bgProxyBusy;
     m_busyBar->setVisible(busy);
+
+    // Borda proxy→livre: a mensagem de geração antes só SUMIA — dava pra
+    // esbarrar no fim sem perceber e nem saber quando voltar a editar.
+    // A borda confirma o término (com o nº de falhas, se houver) — é este
+    // sinal que diz "pode mexer de novo".
+    const bool proxyAcabou = m_wasProxyBusy && !m_bgProxyBusy;
+    m_wasProxyBusy = m_bgProxyBusy;
+    if (proxyAcabou) {
+        const int falhas = ProxyManager::instance().failedCount();
+        statusBar()->showMessage(falhas > 0
+            ? tr("Geração de proxies concluída — %1 falha(s) (ver log; o "
+                 "clipe afetado segue no original).").arg(falhas)
+            : tr("Proxies prontos — pode editar sem esperar."),
+            falhas > 0 ? 8000 : 5000);
+        // (se thumbs ainda carregam, a msg deles volta na próxima borda)
+        return;
+    }
+
     if (m_bgProxyBusy) {
-        statusBar()->showMessage(m_proxyPending > 0
-            ? tr("Gerando proxy: %1 restante(s)…").arg(m_proxyPending)
-            : tr("Gerando proxy…"));
+        // Contagem honesta: `pending` NÃO inclui o job ativo (pump() já o
+        // tirou da fila) — antes mostrava "0 restante(s)…" enquanto o
+        // arquivo grande ainda gerava. O nome do arquivo mostra QUAL clipe
+        // está travando a leviandade (3 GB = minutos de espera).
+        const int restantes = m_proxyPending + (m_proxyRunning ? 1 : 0);
+        const QString nome = ProxyManager::instance()
+                                 .activeSource().section(QLatin1Char('/'), -1);
+        if (m_proxyRunning && !nome.isEmpty())
+            statusBar()->showMessage(restantes > 1
+                ? tr("Gerando proxy de %1 — %2 restante(s)…")
+                      .arg(nome).arg(restantes)
+                : tr("Gerando proxy de %1…").arg(nome));
+        else
+            statusBar()->showMessage(
+                tr("Gerando proxies: %1 restante(s)…").arg(restantes));
     } else if (m_bgCacheBusy) {
         statusBar()->showMessage(tr("Carregando áudio e miniaturas…"));
     } else {

@@ -306,6 +306,16 @@ bool ProxyManager::busy() const {
     return !m_pending.isEmpty() || m_running;
 }
 
+QString ProxyManager::activeSource() const {
+    QMutexLocker l(&m_mutex);
+    return m_activeSrc;
+}
+
+int ProxyManager::failedCount() const {
+    QMutexLocker l(&m_mutex);
+    return int(m_failed.size());
+}
+
 void ProxyManager::setThresholdWidth(int px) {
     px = qMax(0, px);
     QStringList toQueue;

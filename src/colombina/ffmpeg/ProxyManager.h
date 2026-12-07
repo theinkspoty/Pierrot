@@ -78,6 +78,12 @@ public:
     // A/B para só medir depois que os proxies ficaram prontos.
     bool busy() const;
 
+    // Diagnóstico p/ o indicador da statusBar: arquivo em geração AGORA
+    // (vazio se ocioso) e nº de falhas desta sessão — a mensagem de conclusão
+    // precisa distinguir "todos prontos" de "concluído com falhas".
+    QString activeSource() const;
+    int failedCount() const;
+
 signals:
     void proxyReady(const QString& srcPath);
     void proxyFailed(const QString& srcPath);

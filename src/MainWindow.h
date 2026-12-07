@@ -337,6 +337,8 @@ private:
     void refreshBackgroundBusy();
     bool m_bgCacheBusy = false;
     bool m_bgProxyBusy = false;
+    bool m_proxyRunning = false;  // job ativo: o "restante" da fila inclui ele
+    bool m_wasProxyBusy = false;  // borda proxy→livre: dispara a msg de fim
     int m_proxyPending = 0;
     OfxPluginManager* m_ofxManager = nullptr;
     Frei0rPluginManager* m_frei0rManager = nullptr;
