@@ -314,8 +314,11 @@ void TestAudioConformCache::requestIgnoresInvalidInput() {
 void TestAudioConformCache::requestRecordsUrgency() {
     auto& cache = AudioConformCache::instance();
     // Chunk local (fora do registo): testa só a metadata do pedido, sem
-    // acordar o worker para um ficheiro que não existe.
-    Ref r(new Chunk);
+    // acordar o worker para um ficheiro que não existe. O handle é o DONO
+    // da ref inicial (refs=1) — `Ref(new Chunk)` somaria o addRef do ctor a
+    // essa ref permanente e o dtor devolveria só uma → leak que o LSan acusa.
+    Ref r;
+    r.c = new Chunk;
     cache.request(r, 10.0, 2.0, 7.5);
     QCOMPARE(r->wanted.size(), 1);
     QCOMPARE(r->requestDueSec, 7.5);
@@ -324,7 +327,8 @@ void TestAudioConformCache::requestRecordsUrgency() {
 
 void TestAudioConformCache::requestKeepsSmallestDueWithinSameTick() {
     auto& cache = AudioConformCache::instance();
-    Ref r(new Chunk);
+    Ref r;      // chunk local: o handle é o dono da ref inicial (ver acima)
+    r.c = new Chunk;
     // Mesmo tick: ativo (playhead 7,5) + warm (início 10) do mesmo arquivo.
     // O worker deve enxergar a urgência do ATIVO, não a do último pedido.
     cache.request(r, 10.0, 2.0, 10.0);
