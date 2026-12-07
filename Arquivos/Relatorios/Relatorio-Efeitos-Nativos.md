@@ -17,7 +17,14 @@ de caminho nos dois lados (ou pré-render como LAINKA/OFX).
 | `src/colombina/fx/ColorGrade.h` | Lumetri: exposure, H/S/W/B, sat/vibrance, temp/tint, LGG, curves, vignette, LUT `.cube`, sharpen, blend | ✅ `applyToImage` | ✅ `ffmpegFilters` (`eq`, `colorbalance`, `curves`, `vignette`, `unsharp`, `lut3d`) |
 | `src/colombina/export/LainkaFx.h` | LAINKA (stop motion): skip, jitter, flicker, warp, onion skin, dust, scratch, motion blur, opacity | ✅ `lainkaApplyFx` | ✅ pré-render `LainkaRenderer` |
 
-### 1.2 Inline em `PreviewWidget::applyBasicEffectsOn` (não extraído)
+### 1.2 Efeitos básicos — hoje em `PreviewEffects.cpp` e no worker (2026-12)
+
+> **Nota (2026-12-07):** o título antigo era "Inline em
+> `PreviewWidget::applyBasicEffectsOn` (não extraído)". Extraído para
+> `ui/monitor/PreviewEffects.cpp` e **executado no worker** via snapshot
+> `FrameFx` (crop+efeitos básicos+máscaras fora da UI thread); os efeitos
+> pesados (LAINKA/MotiOn/OFX/frei0r) seguem pendentes no Fix 1. A tabela
+> abaixo continua válida como mapa de campos ↔ ffmpeg.
 
 | Efeito | Campos no `Clip` | Export ffmpeg |
 |---|---|---|
@@ -117,7 +124,8 @@ Paridade áudio Rust↔C++                   █░░░░░░░░░  10%
 
 ## Referências
 
-- `Arquivos/Relatorios/Relatorio-Bibliotecas-Efeitos-Video.md` — OFX/frei0r
-- `ROADMAP.md` — seção Cor + “Catálogo de efeitos open source”
+- `Arquivos/Relatorios/archive/Relatorio-Bibliotecas-Efeitos-Video.md` —
+  catálogo OFX/frei0r (arquivado 2026-12-07)
 - `src/colombina/fx/ColorGrade.h`, `src/colombina/export/LainkaFx.h`
 - `src/rust/pierrot_audiofx/` — DSP de áudio
+- Fila P0–P2 deste relatório — segue válida; progresso no ROADMAP

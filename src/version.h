@@ -18,5 +18,5 @@
 
 // Versões dos motores internos, exibidas no Sobre — mantenham atualizadas
 // quando mexer em src/colombina/ (kernel) ou src/laartman/ (codecs).
-#define PIERROT_COLOMBINA_VERSION "0.1" // kernel: modelo, cache, render, export
-#define PIERROT_LAARTMAN_VERSION "0.4"  // motor de codecs: só decode (transição v0.4 concluída)
+#define PIERROT_COLOMBINA_VERSION "0.2" // kernel: modelo, cache, render, export (v0.2: transições, proxy/GPU, warm no corte)
+#define PIERROT_LAARTMAN_VERSION "0.5"  // motor de codecs: só decode (v0.5: VAAPI em runtime + peaks por bucket)

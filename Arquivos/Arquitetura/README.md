@@ -12,16 +12,18 @@ recursos), ver [`../Relatorios/`](../Relatorios/).
 
 | Documento | Assunto | Atualizado |
 |---|---|---|
-| [`KERNEL.md`](KERNEL.md) | Núcleo `src/colombina` (models, ffmpeg, render, export, ofx) — LOC por módulo, caches, thread-safety, estado da GPU, comparação com o Vegas Pro | 2026-10-02 (v0.7 alpha) |
-| [`Playback-Plano.md`](Playback-Plano.md) | Estudo do motor de playback do schneidi v0.27.0 (referência AGPL, só design) e plano do motor próprio — fases A–E | 2026-12-03 |
+| [`KERNEL.md`](KERNEL.md) | Núcleo `src/colombina` (models, ffmpeg, render, export, ofx) — LOC por módulo, caches, thread-safety, estado da GPU, comparação com o Vegas Pro | 2026-12-07 (v0.8 · Colombina 0.2) |
+| [`Playback-Plano.md`](Playback-Plano.md) | Estudo do motor de playback do schneidi v0.27.0 (referência AGPL, só design) e plano do motor próprio — **plano aposentado**: executado em parte por método próprio, fases B–E não seguidas; Regras e métricas da Fase F seguem válidas | 2026-12-07 |
 | [`Mesa-3D-Plano.md`](Mesa-3D-Plano.md) | Plano Mesa 3D estilo AE Classic 2010–2018 (fases 0–4) | 2026-10-02 |
 | [`Texto-Fontes-Plano.md`](Texto-Fontes-Plano.md) | Plano texto/fontes estilo AE (Character + Text Animator) | 2026-10-02 |
 
 ## Relatórios (fora de Arquitetura)
 
-Ver também `../Relatorios/`:
-- `Relatorio-Bibliotecas-Efeitos-Video.md` — OFX/frei0r (hosts open source)
+Ver também `../Relatorios/` (e `../Relatorios/archive/` para os datados):
+- `Relatorio-Montagem-Pierrot.md` — como o app é montado por dentro (2026-11-28)
+- `Relatorio-Negativo-Laartman.md` — auditoria de pendências do Laartman (2026-11-28)
 - `Relatorio-Efeitos-Nativos.md` — inventário nativo vs Premiere + fila P0–P2
+- `Relatorio-Performance-Playback.md` — ledger dos 10 fixes de playback (status consolidado 2026-12-07)
 
 ## Convenção
 

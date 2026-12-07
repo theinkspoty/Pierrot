@@ -1,9 +1,16 @@
 # Relatório: Performance de Reprodução de Vídeo
 
-**Data:** 2026-09-28 (atualizado 2026-10-17)  
-**Status:** Análise completa; fixes 2/8/9/10 aplicados — ver "Causa raiz do freeze" na seção 7  
+**Data:** 2026-09-28 (atualizado 2026-10-17 · status consolidado 2026-12-07)  
+**Status:** fixes **2/3/4/6/7/8/9/10 + M2 FEITOS**; **1** parcial (crop+efeitos
+básicos no worker via `FrameFx`; falta LAINKA/MotiOn/OFX/frei0r) e **5**
+pendente — ver ROADMAP §"Performance de playback".  
 **Arquivos analisados:** PlaybackEngine.cpp/h, PreviewWidget.cpp/h, FFmpegDecoder.cpp, AudioMixer  
-**Referência externa:** `../Arquitetura/Playback-Plano.md` (estudo do schneidi v0.27.0 + plano de fases A–E)
+**Referência externa:** `../Arquitetura/Playback-Plano.md` (estudo do schneidi
+v0.27.0 — **plano aposentado em 2026-12-07** como referência histórica;
+fases B–E não foram seguidas, ver o próprio doc)  
+**Nota 2026-12-07:** os `arquivo:linha` deste relatório deslocaram com os
+refactors (extração do `AudioMixer`, `PlaybackEngine` → `src/playback/`,
+refatoração da UI) — vale o STATUS, não a coordenada.
 
 ---
 
@@ -91,17 +98,17 @@ paintEvent():
 |---|----------|-------|---------|
 | H1 | Compositing aloca QImage cheia a cada paint (8-33MB) | PreviewWidget.cpp:1890 | 2-5ms/frame |
 | H2 | `drawLayer()` deep copy via COW para alpha < 1.0 | PreviewWidget.cpp:1727 | 1-3ms/layer |
-| H3 | Camadas inferiores roubam slots do worker (1 thread) | PreviewWidget.cpp:3012 | Trava frame do topo |
-| H4 | `buildMixSources()` + `buildWarmSources()` itera todos clipes a cada tick | PreviewWidget.cpp:2412 | 0.5-2ms/tick |
+| H3 | Camadas inferiores competiam com o topo num worker só | PreviewWidget.cpp:3012 | Trava frame do topo — **RESOLVIDO**: sistema magnético com N bobinas (2026-12) |
+| H4 | `buildMixSources()` + `buildWarmSources()` itera todos clipes a cada tick | PreviewWidget.cpp:2412 | 0.5-2ms/tick — **RESOLVIDO** (Fix 6: cache por `revision`; medido 0,085 ms/tick) |
 | H5 | `AudioMixer::readData()` segura mutex por 10ms (480 samples) | PreviewWidget.cpp:797 | Bloqueia UI |
-| H6 | Efeitos de camadas inferiores aplicados na UI thread | PreviewWidget.cpp:3245 | Multiplica C2+C3 |
+| H6 | Efeitos de camadas inferiores aplicados na UI thread | PreviewWidget.cpp:3245 | Multiplica C2+C3 — **PARCIAL**: crop+efeitos básicos+máscaras vão p/ o worker via snapshot `FrameFx`; falta LAINKA/MotiOn/OFX/frei0r (Fix 1) |
 
 ### MÉDIO
 
 | # | Problema | Local | Impacto |
 |---|----------|-------|---------|
 | M1 | QTimer 8ms = 3-4 fires por frame a 30fps | PreviewWidget.cpp:1527 | 0.5-2ms overhead |
-| M2 | LRU cache index rebuild O(n) a cada decode | FFmpegDecoder.cpp:878 | ~6us/decode — **PENDENTE** (ainda há o loop de reconstrução do índice LRU) |
+| M2 | LRU cache index rebuild O(n) a cada decode | FFmpegDecoder.cpp:878 | ~6us/decode — **RESOLVIDO** (LRU intrusivo O(1) com splice; ver CHANGELOG 0.8 "M2") |
 | M3 | `releaseBuffers()` a cada 10s causa cold re-seek (50-200ms) | PreviewWidget.cpp:2235 | 1-2 frames stall — **RESOLVIDO** (flush desligado por padrão; ver `desengasgaIntervalMs()`) |
 | M4 | `drawClipText()` recria QPainterPath a cada paint | PreviewWidget.cpp:2072 | 0.5-2ms/text |
 | M5 | `scopesFrame()` copia+escala frame a cada chamada | PreviewWidget.cpp:1620 | 1-3ms |
@@ -163,7 +170,7 @@ Segura: `BgPrefetchWorker::decode()` termina antes de emitir `done()` → `done(
 | Prioridade | Fix | Esforço | Impacto |
 |------------|-----|---------|---------|
 | 1 | Mover `applyCrop()` + `applyBasicEffects()` para o worker thread | Alto | CRÍTICO — elimina C2, C3, H6 — **PARCIAL** (crop+efeitos básicos+máscaras no worker via snapshot `FrameFx`; falta LAINKA/MotiOn/OFX/frei0r) |
-| 2 | Limitar requests de camadas inferiores a 1 por tick | Baixo | ALTO — prioriza frame do topo — **FEITO** (`break` após 1 camada) |
+| 2 | Teto de requests de camadas inferiores por tick | Baixo | ALTO — prioriza frame do topo — **FEITO**: era 1 (`break` fixo); hoje teto = **N = nº de bobinas** (`PIERROT_LAYER_COILS` 1–10, padrão 2) |
 | 3 | Pré-alocar buffer de compositing (reutilizar entre frames) | Baixo | ALTO — elimina H1 — **FEITO** (`m_compositedCache` reaproveitado; verificado 2026-12-03) |
 | 4 | Usar `QPainter::setOpacity()` em vez de COW manual | Baixo | ALTO — elimina H2 — **FEITO** (`drawLayer()`, ver `PreviewWidget.cpp:2330`) |
 | 5 | Double-buffer no AudioMixer (staging + swap atômico) | Médio | ALTO — elimina H5 |

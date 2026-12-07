@@ -1,6 +1,14 @@
 # Playback — estudo de referência (schneidi v0.27.0) e plano do motor próprio
 
-**Data:** 2026-12-03 · **Status:** plano (nada implementado ainda)
+**Data:** 2026-12-03 · **Status:** encerrado como plano vivo (2026-12-07)
+
+> **Como terminou:** executado em parte por **método próprio** (medir → fix →
+> validar), não pela sequência de fases. A Fase F (sistema magnético) e os
+> fixes de paridade/cadência saíram daqui; as fases B–E (render cache,
+> transporte, memória) **não foram seguidas** — os problemas que elas
+> resolveriam foram atacados direto na medição (proxies, fatia de viewport,
+> warm por corte). Este documento fica como **referência histórica**: as
+> Regras da §5 continuam em vigor e a Fase F guarda as métricas de base.
 
 Estudo do motor de reprodução do [schneidi](https://github.com/OnkelTheorie/schneidi)
 (v0.27.0, 2026-12-01) como **referência de design**, e proposta do motor próprio

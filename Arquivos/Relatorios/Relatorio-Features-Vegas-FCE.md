@@ -2,6 +2,10 @@
 
 Levantamento de recursos dos dois NLEs para referência do roadmap do Pierrot.
 Compilado em 2026-09-22 a partir de documentação oficial, manuais e reviews.
+
+> **Auditoria datada (2026-09-22)** — os ✓/✗ refletem aquele dia. Coisas
+> que mudaram desde: **multicam implementada** (v0.8), proxy global ≥1920,
+> sistema magnético. Estado atual: `FEATURES.md` + `ROADMAP.md`.
 A seção 1 (Vegas) destaca os recursos *marca registrada*; a seção 2 (FCE) é um
 inventário funcional baseado na spec oficial (FCE 4) e no manual do FCE HD,
 **podado de legado**: captura por fita/FireWire, autorização de DVD/Blu-ray,

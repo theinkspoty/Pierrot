@@ -123,8 +123,10 @@ ProjectExporter → filter_complex (ffmpeg CLI) → arquivo final
 - **AudioConformCache**: PCM S16/48k estilo Olive, até 512 MB.
 - **MesaRenderer**: cache de composto (8 frames).
 - Workers:
-  - worker principal (topo);
-  - worker `preview-layers` (camadas inferiores).
+  - worker principal (topo, prioridade absoluta);
+  - **N bobinas** `preview-layers-0..9` para as camadas inferiores
+    (sistema magnético, 2026-12; `PIERROT_LAYER_COILS` 1–10, padrão 2 —
+    era um worker `preview-layers` único até dezembro).
 
 ---
 

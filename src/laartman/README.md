@@ -1,5 +1,23 @@
 # Laartman — motor de codecs do Pierrot
 
+**Versão atual: v0.5** (registrada 2026-12-07 · `PIERROT_LAARTMAN_VERSION` em
+`src/version.h`) · **anterior: v0.4** (2026-10-21 — congelamento das camadas
+L0–L3).
+
+### Comparativo v0.4 → v0.5
+
+| Área | v0.4 (antes) | v0.5 (agora) | Vantagem |
+|---|---|---|---|
+| **VAAPI (decode por GPU)** | o estado era lido **uma vez por processo** e cacheado — trocar "Decodificação por hardware" nas Configurações só valia **depois de reiniciar** o app | `setHardwareDecodeEnabled()/isHardwareDecodeEnabled()` ligam/desligam **em runtime**: decoders já abertos mantêm o que negociaram no `open()`, novos opens obedecem; reativar **limpa o auto-cura** (`s_hwBroken`) | corrige GPU/driver problemático **sem reiniciar**; permite testar GPU↔CPU ao vivo; a auto-cura (que desligava a GPU após falha) deixa de ser uma porta de saída permanente |
+| **Peaks de áudio (waveform)** | o min/máx do **frame inteiro** caía num **único bucket** (`llround(t·bps)`) e os vizinhos ficavam zerados → onda "penteira" com **buracos entre frames** | `frameBuckets()` acumula **por bucket de cada amostra** (`floor(startF + i·inc)`); o switch de formato ficou **fora** do laço por amostra | waveform **contínua** no lugar da penteira; picos corretos → o **autogain** da onda (percentil p95) calcula sobre dado honesto; custo por amostra mantido/baixado |
+| **Congelamento L0–L3** | contrato v0.4 congelado | **mantido** — as mudanças ficaram *dentro* do congelamento, superfície `Decoder.h` intocada | **28 consumidores** da fachada continuam compilando sem quebra; teste CI (`facadeHeaderExposesNoOwnership`) verde |
+
+**O que NÃO mudou:** os contratos `probe/open/frame/seekAudio/readPcm`, a
+regra de camadas (só incluir a imediatamente superior) e a política de posse
+que vive acima (SourcePool/FramePipeline). v0.5 é uma **revisão pontual**,
+não uma arquitetura nova — a próxima virada grande é a Laartman Express
+(ver ROADMAP), que muda o *embasamento* (lib separada), não estas peças.
+
 Dividido em **camadas por estabilidade**: o que muda muito fica fácil (raiz);
 o que é congelado fica fundo. A regra é simples:
 

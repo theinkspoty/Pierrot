@@ -667,6 +667,65 @@ de desempenho/robustez. Naipe continua **alpha**.
   no `setProject`, que roda uma vez): `createProject()` define
   `m_project.name` depois dele e o monitor ficava "Sem projeto".
 
+### Fundação dos motores — branch `feature/vegas-tracks-visual` (2026-11-27 → 2026-12-07)
+
+> A branch nasceu pra "mudança de interface" e virou a **release de fundação**
+> do 0.8: dois motores versionados, performance medida e catálogo corrigido.
+
+**Motores (versões registradas no `Sobre`):**
+
+- **Laartman 0.4 → 0.5** — VAAPI **em runtime** (`setHardwareDecodeEnabled`:
+  liga/desliga sem restart; reativar limpa o auto-cura `s_hwBroken`) e
+  **peaks de áudio por bucket** (`frameBuckets`: o min/máx do frame inteiro
+  caía num bucket só → waveform "penteira" com buracos; agora contínua).
+  Comparativo completo em `src/laartman/README.md`.
+- **Colombina 0.1 → 0.2** — transições (`Transition.h`/`TransitionBlur.h`,
+  avaliador único card/preview/export), pipeline de proxy/GPU
+  (`HwEncode.h`/`ProxyArgs.h`), **warm handoff no corte** (`SourcePool` slot
+  quente por papel), exporter +230 linhas, **índices `QHash`** de mídia/mesa
+  (era O(n) por id). ⚠️ O commit `c1b8a0b` carrega a maior parte disso com
+  mensagem que descreve só parte do conteúdo — este parágrafo é o registro
+  completo.
+
+**Preview e playback:**
+
+- **Sistema magnético V1** — N bobinas de decode de camada
+  (`PIERROT_LAYER_COILS` 1–10, padrão 2; =1 = baseline H3), despacho para
+  bobinas livres, teto de decodes por tick = N. **Métricas por bobina** no
+  JSON (`coils.dispatches/deliveries/latencyMs` + `cmask` na série) — régua
+  do A/B. Validado em campo: camadas 5+ deixaram de ser starvadas.
+- **Fix A/B/C de camada** — folga por tipo de mídia (vídeo 1 quadro / imagem
+  3, paridade com o export); re-mira de pedido já enfileirado; **folga por
+  índice de quadro** (o teste temporal era borderline por ponto flutuante no
+  quanta de 30 fps → camada a 15 fps; medido: gaps **67→33 ms**).
+- **Warm/prefetch de corte** — slot quente de handoff no corte, prefetch
+  mirando a virada real de topo, warmup 2 s antes do corte, memo do
+  `applyCrop` durante o play.
+- **Fix 6 medido** — cache de mix: `mixNs` médio **0,085 ms/tick** (era
+  esperado 0,5–2 ms).
+- **Proxy: limiar 2560 → 1920** — com 2560, bibliotecas só 1080p nunca
+  geravam proxy (`sourceUsed: original` medido em toda sessão); agora 1920.
+  Decode de camada caiu de p50 9 ms para **0,23 ms** com proxy ativo.
+  **Indicador na statusBar**: nome do arquivo, contagem honesta e aviso de
+  conclusão/falha.
+- **Fatia de viewport na timeline** — o retângulo de clipe longo (`dur×pps`,
+  até **144.928 px** medidos no registrador `0x23620`) era renderizado inteiro
+  por repaint (pixmap 23 MB + path de 290k vértices) → **SIGABRT no
+  `QRasterPaintEngine::fill` durante zoom** e zoom/edição lentos; agora só a
+  fatia visível vira pixmap/loop/path, com coordenada lógica cheia e chave de
+  cache estável (sem regressão de rolagem).
+
+**Medição e harness:**
+
+- `PIERROT_PERF_VERBOSE=1` — série por quadro (`lower`, `cmask`, `stall`);
+- harness `--scrub` — cenário determinístico de movimentação de timeline;
+- 5 sessões de JSON de evidência (`~/perf-*.json`) com A/B original↔proxy.
+
+**Documentação** — `Playback-Plano` aposentado como referência histórica;
+`KERNEL.md` atualizado p/ v0.8 (23.638 LOC); ROADMAP corrigido (15 afirmações
+obsoletas: limiar de proxy, teto de bobinas, indexação, CHANGELOG…);
+relatórios datados para `archive/`; versões Laartman/Colombina registradas.
+
 ## 0.7.1 (2026-10-17)
 
 Release de animação + correções de curvas. Naipe continua **alpha**.

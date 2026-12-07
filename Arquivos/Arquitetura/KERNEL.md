@@ -2,22 +2,26 @@
 
 Relatório do núcleo de render/decodificação/exportação do Pierrot, separado da
 UI, e comparação com o Sony Vegas Pro (a referência de fluxo do editor).
-Atualizado em 2026-09-22 (v0.6 alpha). Código em 2026-10-02: v0.7 alpha
-(Source, multicam, frei0r, Lumetri, UI Premiere — ver CHANGELOG.md).
+Atualizado em 2026-12-07 — **v0.8 alpha** (app) · **Colombina 0.2** ·
+**Laartman 0.5**. Histórico: v0.6 (2026-09-22), v0.7 (2026-10-02: Source,
+multicam, frei0r, Lumetri — ver CHANGELOG.md); v0.8 = a "release de
+fundação" (branch `feature/vegas-tracks-visual`: motores + performance).
 
 ## Números
 
-| Métrica | Valor |
+| Métrica | Valor (2026-12-07) |
 |---|---|
-| Kernel `src/colombina` | 17.789 LOC — 40 arquivos |
+| Kernel `src/colombina` | 23.638 LOC — 70 arquivos (era 17.789/40 em 2026-10-02) |
+| Motor `src/laartman` | 3.258 LOC (v0.5) |
 | DSP de áudio (`src/rust/pierrot_audiofx`) | 398 LOC |
-| UI (`src/` fora do kernel e do Rust) | ~34.700 LOC — 77 arquivos |
-| Kernel no total do projeto | ~1/3 |
+| UI (`src/` fora do kernel, Laartman e do Rust) | ~59.700 LOC — 155 arquivos |
+| Kernel no total do projeto | ~1/4 |
 
 O kernel = `models` + `ffmpeg` + `render` + `export` + `ofx` + `util/generators`.
-O motor de codecs vive na camada **Laartman** (`src/laartman/`, **v0.4** —
-transição concluída 2026-10-20: núcleo só decodifica; pool/prefetch/posse são
-política da Colombina/L4). `colombina/ffmpeg/` tem as camadas de cache
+O motor de codecs vive na camada **Laartman** (`src/laartman/`, **v0.5** —
+v0.4 congelou as camadas em 2026-10-20; v0.5 (2026-12-07) registrada com
+VAAPI em runtime + peaks por bucket — ver `src/laartman/README.md`).
+`colombina/ffmpeg/` tem as camadas de cache
 (`MediaCache`, `ProxyManager`, `AudioConformCache`) e a política
 (`SourcePool`, `FramePipeline`, `FrameCache`, `FFmpegEncoder`).
 
@@ -27,7 +31,7 @@ política da Colombina/L4). `colombina/ffmpeg/` tem as camadas de cache
 |---|---|---|---|
 | `models/` | `Project.h/.cpp` | ~1.500 | O coração: `Project`, `Track`, `Clip`, `MediaItem`, `Keyframe`, Mesas, recursos de texto, serialização `.Blanc` |
 | `ffmpeg/` | `MediaCache`, `ProxyManager`, `AudioConformCache` | ~1.600 | Picos/waveforms, thumbs, proxies, buffer de áudio tipo Olive |
-| `src/laartman/` (Laartman v0.4) | raiz: `Decoder` (fachada L3) · `core/`: `FFmpegDecoder` (Open/Audio/Probe + Priv.h), `ErrorConceal` · `io/`: `Demuxer`, `PacketReader` | ~2.300 | Motor de codecs em camadas por estabilidade (ver `src/laartman/README.md`): fachada pública na raiz (mexer muito), motor e demux congelados em `core/` e `io/`. Só decodificação; vídeo com contexto próprio + thread de I/O, áudio no demuxer, VAAPI, VFR, ocultação de erro. |
+| `src/laartman/` (Laartman v0.5) | raiz: `Decoder` (fachada L3) · `core/`: `FFmpegDecoder` (Open/Audio/Probe + Priv.h), `ErrorConceal` · `io/`: `Demuxer`, `PacketReader` | ~3.300 | Motor de codecs em camadas por estabilidade (ver `src/laartman/README.md`): fachada pública na raiz (mexer muito), motor e demux congelados em `core/` e `io/`. Só decodificação; vídeo com contexto próprio + thread de I/O, áudio no demuxer, VAAPI (toggle em runtime), VFR, ocultação de erro. |
 | `render/` | `MesaRenderer` | ~630 | Composição 2D (estilo AE): câmera, motion blur, warmTracks paralelo, cache de composto |
 | `export/` | `ProjectExporter`, pré-renders, `NleInterchange` | ~2.300 | Geração do `filter_complex`/CLI do ffmpeg, LAINKA, OFX, EDL CMX3600 |
 | `ofx/` | Host + Manager + Renderer | ~1.900 | Host OFX com 7 suites (`dlopen` de plugins de terceiros) |
@@ -57,7 +61,7 @@ GPU existe apenas em duas pontas, **não** na composição:
 
 | Ponta | Tecnologia | Padrão | Comentário |
 |---|---|---|---|
-| Decode de vídeo | VAAPI (Linux) | **Ligado** (`hwDecode`, tv. `PIERROT_GPU=0`) | Dispositivo VAAPI compartilhado no processo; auto-desligamento se o driver falhar repetidamente |
+| Decode de vídeo | VAAPI (Linux) | **Ligado** (`hwDecode`) | Dispositivo VAAPI compartilhado no processo; **toggle em runtime** desde Laartman 0.5 (sem restart); auto-desligamento se o driver falhar repetidamente |
 | Encode na exportação | `h264_nvenc` (prio NVIDIA) → `h264_vaapi` | **Desligado** (`exportHwEncode`) | Detecta o encoder no ffmpeg do sistema; `-cq`/`-qp` |
 | **Composição** (blend, câmera, motion blur, efeitos) | — | — | **100% CPU** (`QPainter`/`QImage`) — maior gap de perf vs. Vegas (OpenCL/CUDA) |
 
@@ -79,9 +83,9 @@ GPU existe apenas em duas pontas, **não** na composição:
 | GPU | composição + export OpenCL/CUDA | só VAAPI no decode; comp é CPU |
 | Render | SmartRender (stream copy em trechos intactos) | re-codifica tudo |
 | Áudio | motor próprio + VST + automação profunda | DSP Rust básico (EQ/reverb), sem VST, sem LUFS |
-| Fluxo | media bins, relink, conform, proxy por faixa, multicam, timeline aninhada | sem multicam/nested; relink em pauta |
+| Fluxo | media bins, relink, conform, proxy por faixa, multicam, timeline aninhada | multicam ✓ (v0.8); timeline aninhada e relink em pauta; proxy global ≥1920 |
 | Ecossistema | scripting .NET, device capture, titler avançado, Blu-ray | não previsto no curto prazo |
-| Maturidade | ~25+ anos de código | ~6 semanas (v0.7 alpha) |
+| Maturidade | ~25+ anos de código | v0.8 alpha — evolução ativa desde ago/2026 |
 
 ### Pontos a favor do Pierrot
 

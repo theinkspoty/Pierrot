@@ -33,6 +33,11 @@
 | `src/ui/core/Theme.h/.cpp` | `ThemeColors` (~96 tokens semânticos) + 4 temas embutidos |
 
 ### 1.2 Estilo atual
+> **Nota (2026-12-07):** retrato do estado **na data da escrita**. Desde
+> 2026-11-27 a timeline foi **reestilizada para o Vegas** (paleta Vegas,
+> sem barra de nome, corpo de clipe paridade Vegas — ver
+> `TimelinePaintClips.cpp`); os detalhes abaixo valem como linha de base,
+> não como estado atual.
 - Estética **Premiere-like**: fundo chapado por faixa, header 150px com controles empilhados, nome em linha separada, VU meter vertical à direita, alça de resize 5px, clipes com canto 2px, faixa de nome no topo do clipe.
 - Áudio: corpo sólido na cor do label (estilo Premiere), waveform branca/azulada sobre gradiente.
 - Vídeo: corpo `clipBg` do tema, thumbs em slices de 96px, badges de estado no canto superior direito.
@@ -48,7 +53,9 @@
 
 ## 2. Referência visual Vegas Pro 23 (a capturar)
 
-> **Bloqueio:** não há screenshots do Vegas no repositório. Antes de implementar, é preciso coletar a referência. Abaixo a lista exata do que medir.
+> **Referência no repo:** `docs/ref/vegas23/` tem 2 capturas desde o
+> `c1b8a0b` (`01_timeline_astronaut`, `02_timeline_audio_highlight`); as
+> demais da lista abaixo continuam a coletar. Medir contra a lista exata:
 
 ### 2.1 Screenshots necessários (salvar em `docs/ref/vegas23/`)
 1. `01_timeline_overview_dark.png` — visão geral, dark theme, ~5 tracks vídeo + 3 áudio, zoom médio.
@@ -187,6 +194,11 @@ Adicionar a `ThemeColors` (ou criar `TrackTheme` separado) campos Vegas-específ
 
 ## 5. Mapeamento de arquivos (antigo → novo)
 
+> **Nota (2026-12-07): NÃO ADOtado** — o trabalho de estilo seguiu
+> *in-place* nos arquivos atuais (`TimelinePaint*.cpp`); nenhum
+> `*Painter.cpp`/`TrackTokens.h` foi criado. A tabela fica como registro da
+> intenção original, não como pendência.
+
 | Antigo | Novo / ação |
 |---|---|
 | `TimelinePaint.cpp` (fundo de faixas) | `TrackRowPainter.cpp` |
@@ -258,4 +270,7 @@ Mudanças já aplicadas (sem mudança de layout/hit-test):
   - cache do waveform deixou de variar com seleção (bug latente: a chave `ClipVisKey` não tinha `sel`, então o fundo por seleção nunca atualizava);
   - **onda densa estilo Vegas** (2026-11-27): `FFmpegDecoder::audioPeaks` jogava o min/máx do frame inteiro (~23 ms) num bucket só e zerava os vizinhos — a onda saía como penteira de barras. Agora é `frameBuckets` (min/máx por amostra→bucket) e o polígono do fill fecha envelope de cima + debaixo (o fill antigo só tracejava o topo). Magic do cache de peaks bumpado `PKS1`→`PKS2` para regenerar caches antigos; teste `tst_decoder_api::audioPeaksCoverEveryBucket` cobre a regressão (velho: buraco 23 buckets/4% de energia; novo: 0/100%).
 
-Próximos passos: eventos de vídeo (thumbs contínuos, label bar vs referência, badges base direita), collapsed strip paridade 1:1 (layout Vegas), header compacto.
+Próximos passos ~~(2026-11-27)~~ **executados desde então**: onda densa
+(`frameBuckets`, 2026-11-27, ver CHANGELOG 0.8), thumbs contínuos e badges
+base direita no estilo Vegas. Em aberto: collapsed strip paridade 1:1 e
+header compacto contra a referência de `docs/ref/vegas23/`.

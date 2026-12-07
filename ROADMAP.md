@@ -26,16 +26,19 @@ Marcamos `[x]` (feito) / `[~]` (parcial) / `[ ]` (não feito).
 
 ## Fase 1 — Performance (o "não trava" de verdade)
 
-- [~] **Proxy files** — geração automática em background para fontes ≥2560 px
-  (`ProxyManager`, ver §4 "Proxy workflow"); **falta**: toggle por faixa
+- [~] **Proxy files** — geração automática em background para fontes **≥1920 px**
+  (limiar alterado de 2560→1920 em 2026-12-07: com 2560, bibliotecas só
+  1080p nunca geravam proxy; `ProxyManager`, ver §4 "Proxy workflow");
+  indicador na statusBar com aviso de conclusão; **falta**: toggle por faixa
   (`Track::proxyPreview`), perfil editável e proxy in-process.
 - [x] **Cache de render** — quadro composto cacheado por timestamp no
   `MesaRenderer` (LRU 8 quadros), invalidação via `Project::revision`.
 - [~] **Decode multi-thread** — `warmTracks()` decodifica as faixas em
-  paralelo (ver §4); **FEITO o decode paralelo do preview**: worker
-  dedicado (`preview-layers`) para camadas inferiores em paralelo com o
-  do topo (H3) + pool global de decoders. Falta apenas consolidar
-  (unificação já feita; ver `Relatorio-Estudo-Decodificacao.md`).
+  paralelo (ver §4); **FEITO o decode paralelo do preview**: sistema
+  magnético com **N bobinas** `preview-layers-0..9` (`PIERROT_LAYER_COILS`
+  1–10, padrão 2) para camadas inferiores em paralelo com o topo + pool
+  global de decoders. Falta apenas consolidar (unificação já feita;
+  ver `Relatorio-Estudo-Decodificacao.md`).
 - [ ] **Smart render** — re-exportar trechos intactos com `stream copy`
   (importante para cortes simples).
 
@@ -138,14 +141,16 @@ profissional/ecossistema em terceiro.
 ## 2. Robustez do projeto (`.Blanc` e mídia)
 
 - [x] **Escrita atômica no save** — `QSaveFile` (temp + fsync + rename) já.
-- [ ] **Versionamento de schema** — `format_version`; abrir versão mais nova
-  avisa em vez de desserializar errado.
+- [x] **Versionamento de schema** — `format_version`/`schemaVersion`
+  gravado no `.Blanc`; abrir versão mais nova avisa em vez de
+  desserializar errado (ver §Kernel P0).
 - [ ] **Migração `.ovp` → `.Blanc`** com backup do original antes de converter.
 - [ ] **Recuperação por backup** — se o `.Blanc` não parsear, oferecer o backup
   rotativo mais recente.
 - [ ] **Tela "mídia faltando" + relink**.
 - [ ] **Limite de RAM em 4K** — auditoria dos buffers do
-  `FrameWorker`/`MediaCache` (pendência do `OBSERVACOES.md`).
+  `FrameWorker`/`MediaCache` (pendência original: nota de auditoria antiga,
+  já arquivada).
 
 ## 3. Crashes e recuperação
 
@@ -161,8 +166,9 @@ profissional/ecossistema em terceiro.
 
 - [x] **Save assíncrono** — snapshot na UI thread, gravação + backup num worker
   `QtConcurrent`; save em voo enfileirado; `closeEvent` espera o worker.
-- [x] **Proxy workflow** — geração sob demanda no import (2K+ → H.264 leve),
-  preferência `useProxies` serializada; export sempre usa o original.
+- [x] **Proxy workflow** — geração sob demanda no import (≥1920 → H.264 leve),
+  preferência `useProxies` serializada; indicador de fila com aviso de
+  conclusão; export sempre usa o original.
 - [ ] **Toggle proxy/original por faixa** — `Track::proxyPreview` + toggle no
   header (adiado, escolha de escopo).
 - [x] **Decode multi-thread por faixa** — `warmTracks()` decodifica as faixas em
@@ -174,14 +180,17 @@ profissional/ecossistema em terceiro.
 
 ## 4.5. Backlog kernel (resumo — detalhe na seção "Kernel P0–P6")
 
-- [ ] **Versionamento de schema** (ver 2).
-- [ ] **Indexação O(1) por id** — `QHash` no lugar das varreduras lineares
+- [x] **Versionamento de schema** (ver 2) — `schemaVersion` no `.Blanc`.
+- [x] **Indexação O(1) por id** (2026-11-27, `c1b8a0b`) — `QHash`
+  `m_mediaIndex`/`m_mesaIndex` no lugar das varreduras lineares
   `findMedia`/`findMesa`/`findMesaForTrack`.
 - [ ] **Load `.Blanc` assíncrono e defensivo** — `fromJson` na UI thread;
   juntar com o fuzz do parser.
 - [ ] **GPU na composição** — `MesaRenderer` 100% CPU.
 - [ ] **Smart render** — `stream copy` no export.
-- [ ] **Sanitizers + `-Wall -Wextra` no CI** e cobertura >50%.
+- [x] **Sanitizers no CI** — job via `-DPIERROT_SANITIZE=ON` (asan+ubsan);
+  `-Wall -Wextra` no build do CI. **Falta**: sanitizers/warnings no build
+  default e cobertura >50% (15,0% em 2026-09-29).
 
 ## 5. Feature gaps do Kdenlive
 
@@ -190,7 +199,8 @@ entra antes do bloco 1–4.
 
 ## 6. Documentação, lançamento e comunidade
 
-- [ ] **CHANGELOG.md** + nota de versão em cada tag.
+- [x] **CHANGELOG.md** + nota de versão em cada tag — existe e é mantido
+  (seções 0.6 / 0.7 / 0.7.1 / 0.8).
 - [ ] **Template de issue** (bug report) — distro, Qt, ffmpeg, steps,
   `~/Pierrot-crash-*.txt`.
 - [ ] **CONTRIBUTING.md** — build, testes, `--bench` e a regra preview↔export.
@@ -349,7 +359,7 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
 > Relatório de estado = leitura; fila de trabalho = tarefa. Detalhes e
 > evidências `arquivo:linha` estão nos documentos.
 
-### Kernel — `Plano-Atualizacao-Kernel.md` (P0–P6)
+### Kernel — `Plano-Atualizacao-Kernel.md` (P0–P6; movido p/ `Arquivos/Relatorios/archive/` em 2026-12-07 — P0 e P1 executados)
 
 - [x] **P0 — Versionamento de schema `.Blanc`** — `toJson` grava
   `schemaVersion` (`Project::kSchemaVersion`, v0 = arquivo sem campo) e
@@ -357,8 +367,9 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
   marcador legado `mesaPosAbs` continua autoridade para v0) e aviso no log
   quando o arquivo é de um app mais novo. Convenção documentada em
   `Project.h`; testes em `tst_serialization` (stamp + legado sem campo).
-- [ ] **P1 — Indexação O(1) por id** — finders lineares; `findMesaForTrack` é
-  O(n·m); sem `QHash` no modelo.
+- [x] **P1 — Indexação O(1) por id** (2026-11-27, `c1b8a0b`) — `QHash`
+  `m_mediaIndex`/`m_mesaIndex` substituem as varreduras lineares;
+  `findMesaForTrack` deixou de ser O(n·m).
 - [~] **P2 — Load `.Blanc` assíncrono e defensivo** — save é async, load é
   síncrono; parse defensivo ok, falta limite de tamanho/recursão e fuzz.
 - [ ] **P3 — GPU na composição** — `MesaRenderer` 100% CPU (VAAPI/nvenc só no
@@ -377,7 +388,9 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
   snapshot `FrameFx` pronto e crop+efeitos básicos no worker (clipes sem
   LAINKA/MotiOn/OFX/frei0r); falta mover esses efeitos para o worker com
   paridade preview↔export.
-- [x] **Fix 2 — limitar `requestLowerLayers()` a 1/tick** — já limitado a 1 camada inferior nova por tick.
+- [x] **Fix 2 — teto de `requestLowerLayers()` por tick** — era 1 (com
+  `break` fixo); hoje o teto é **N = nº de bobinas** (`PIERROT_LAYER_COILS`
+  1–10, padrão 2, ver `PreviewFrames.cpp` `dbgLayerDecodes >= m_layerCoils`).
 - [x] **Fix 3 — pré-alocar o buffer de compositing** — **FEITO**: o
   `m_compositedCache` é reaproveitado entre frames (só realoca se o canvas
   mudar de tamanho/formato) — ver `PreviewRender.cpp:532`.
@@ -392,8 +405,9 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
   as variantes `mixSourcesCached`/`warmSourcesCached` reconstruem só quando o
   `Project::revision` muda (edição/undo/redo) ou o playhead cruza uma
   fronteira (corte, janela de warm 0,8 s, ângulo multicam); entre isso só
-  `vol`/`pan`/`mediaPos` são recalculados por tick. **Pendente: compilar e
-  medir** (campo `mixNs` do PreviewProfiler por sessão, `mix` por quadro; H4 deve cair de 0,5–2 ms/tick).
+  `vol`/`pan`/`mediaPos` são recalculados por tick. **Compilado e medido**
+  (2026-12-05): `mixNs` médio **0,085 ms/tick** (p95 0,17) numa sessão de
+  2.792 quadros — bem abaixo da expectativa de 0,5–2 ms.
 - [x] **Fix 7 — `desengasga` adaptativo** — **FEITO**: default **desligado**
   (0 = off; `PIERROT_DESENGASGA_MS=<ms>` religa). Medição em 1080p60: com
   flush a cada 30 s, 7 travamentos de 114–338 ms; desligado, zero picos e p95
@@ -403,6 +417,34 @@ em tom claro, volume da faixa atrás de **Shift+V** (como Premiere), seleção
 - [x] **M2 — rebuild O(n) do índice do LRU** (`FFmpegDecoder`) — **FEITO**:
   LRU intrusivo O(1) (`std::list` + índice de iteradores, move-to-front via
   splice) no lugar de QList + rebuild do índice a cada acesso.
+
+### Entregas 2026-12 (branch `feature/vegas-tracks-visual`) — não listadas acima
+
+- [x] **Sistema magnético V1 — N bobinas de decode de camada** — threads
+  `preview-layers-0..9`, `PIERROT_LAYER_COILS` 1–10 (padrão 2; =1 é a
+  baseline H3); despacho p/ bobinas livres, teto de decodes por tick = N,
+  métricas por bobina no JSON (`coils.dispatches/deliveries/latencyMs` +
+  `cmask` na série). Validado em campo 2026-12-05/07.
+- [x] **Fix A — folga da camada por tipo de mídia** — vídeo 1 quadro,
+  imagem 3 (paridade preview↔export; `ac7a425`).
+- [x] **Fix B — re-mira de pedido enfileirado** — o coalesce re-mira `t`/`fx`
+  do pedido **já na fila** em vez de pulá-lo (latência em scrub rápido).
+- [x] **Fix C — folga por ÍNDICE de quadro** — o teste temporal
+  (`fabs(t−srcT) < 1/fps`) era borderline por ponto flutuante no quanta de
+  30 fps (~70% dos F+1 passavam por frescos) → camada a 15 fps; por índice,
+  cadência cheia (medido: gaps de `lower` **67→33 ms**; `38c7ce5`).
+- [x] **Indicador de proxy na statusBar** — nome do arquivo em geração,
+  contagem honesta (inclui o job ativo) e aviso de conclusão/falha.
+- [x] **Fatia de viewport no desenho da timeline** — o retângulo de clipe
+  longo (`dur×pps`, até 145k px medidos) era renderizado inteiro por
+  repaint (pixmap de 23 MB + path de 290k vértices) → SIGABRT no
+  `QRasterPaintEngine::fill` durante zoom e repaints lentos; agora só a
+  fatia visível vira pixmap/loop/path, com coordenada lógica cheia
+  (2026-12-07).
+- [x] **VAAPI em runtime** (Laartman 0.5) — liga/desliga sem restart
+  (`15595f8`); peaks de áudio por bucket (waveform sem penteira).
+- [x] **Harness `--scrub`** — cenário determinístico p/ medir movimentação
+  de timeline (saltos de 7%, volta à cabeça, salto longo).
 
 ### Gaps Vegas/FCE — `Relatorio-Features-Vegas-FCE.md`, seção 4
 

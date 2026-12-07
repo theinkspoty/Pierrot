@@ -2,7 +2,7 @@
 
 **Autor:** engenheiro de software (papel assumido)  
 **Data:** 2026-11-27  
-**Escopo:** análise estrutural, arquitetural e de produto do repositório Pierrot (`feature/vegas-tracks-visual`, 276 commits, ~78 kLOC C++/Qt + 1,1 kLOC Rust).  
+**Escopo:** análise estrutural, arquitetural e de produto do repositório Pierrot (`feature/vegas-tracks-visual`, 276 commits na data da análise → 297 em 2026-12-07, ~78 kLOC C++/Qt na data → ~86 kLOC em 2026-12-07, + 1,1 kLOC Rust).  
 **Referências de produto:** Sony Vegas Pro 23 (workflow, aparência, velocidade) e Final Cut Express 2003 (simplicidade, edição direta).
 
 ---
@@ -50,7 +50,7 @@ Essas duas frases não podem coexistir. Vegas Pro 23 e Final Cut Express **não 
 
 ## 3. Riscos estruturais (críticos, em ordem de severidade)
 
-### 3.1 `Project.h` é um god-header de 1174 linhas
+### 3.1 `Project.h` é um god-header de 1244 linhas (era 1174 na data desta análise)
 
 Todo o modelo (`MediaItem`, `Clip`, `Track`, `TrackGroup`, `MesaComposition`, `Mask`, `Keyframe`, `kfValue`, `clipSrcTime`, etc.) vive num único header incluído por **toda** a UI e por **todos** os testes. Consequências:
 

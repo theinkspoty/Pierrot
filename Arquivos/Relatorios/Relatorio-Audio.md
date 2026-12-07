@@ -3,6 +3,11 @@
 Estado do caminho de áudio (decodificação → DSP → mix no preview / filtros no
 export). Baseado na leitura do código em 2026-09-22. Referências `arquivo:linha`.
 
+> **Auditoria datada (2026-09-22)** — os `arquivo:linha` deslocaram com os
+> refactors (extração do `AudioMixer` para `src/ui/audio/`, playback para
+> `src/playback/`); conteúdo de paridade ainda correto. Estado atual:
+> CHANGELOG 0.8 + ROADMAP §Performance de playback.
+
 ## Panorama
 
 O áudio do Pierrot tem **duas cadeias independentes que convergem em paridade**:
