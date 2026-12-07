@@ -672,6 +672,22 @@ de desempenho/robustez. Naipe continua **alpha**.
 > A branch nasceu pra "mudança de interface" e virou a **release de fundação**
 > do 0.8: dois motores versionados, performance medida e catálogo corrigido.
 
+### Export — escala animada: falha no render final (2026-12-07, issue externa)
+
+- **Sintoma**: `Exportação falhou (código 234)` com `Frame size or format
+  changed without filter graph reinitialization` no `unpremultiply` — nada
+  gravado no arquivo.
+- **Causa dupla**: (1) `scale` **animado** devolve quadros de tamanhos
+  diferentes no meio do graph (com rotação o `rotate` amarra, sem rotação
+  nada amarrava); (2) keyframe de escala **0** — o `w=0` do ffmpeg significa
+  "manter a largura do input" (não zero) → primeiro quadro no tamanho cheio,
+  seguintes escalados.
+- **Fix** (`ProjectExporter.cpp`): `pad` simétrico com bound do keyframe
+  (tamanho constante, geometria idêntica ao overlay do preview) + fator
+  mínimo `if(lt(x,0.001),0.001,x)` no caminho animado e substituição em
+  build time no estático. Repro do issue salvo em
+  `~/Pierrot-medicoes/issue-gumduck-render-20261207.log`.
+
 **Motores (versões registradas no `Sobre`):**
 
 - **Laartman 0.4 → 0.5** — VAAPI **em runtime** (`setHardwareDecodeEnabled`:

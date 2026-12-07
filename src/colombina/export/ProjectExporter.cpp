@@ -742,13 +742,62 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 }
                 const bool hasAnim = !v.c->kfScale.isEmpty()
                     || xStretch || yStretch || !transScaleExpr.isEmpty();
-                if (hasAnim)
-                    fc.last().append(QStringLiteral(",scale=w='iw*(%1)':h='ih*(%2)':eval=frame")
-                                         .arg(sxExpr, syExpr));
-                else
-                    fc.last().append(QStringLiteral(",scale=w=iw*%1:h=ih*%2")
-                                         .arg(num(v.c->scale * v.c->scaleX),
-                                              num(v.c->scale * v.c->scaleY)));
+                if (hasAnim) {
+                    // ── Fix do issue de export (gumduck, 2026-12-07) ──────────
+                    // (a) Fator mínimo: no ffmpeg `scale w=0/h=0` NÃO é "zero"
+                    //     — é "manter a dimensão do INPUT". Keyframe de escala
+                    //     0 (clipe nasce invisível, ex.: pop-in) virava um
+                    //     quadro NO TAMANHO CHEIO do input.
+                    // (b) Tamanho CONSTANTE do stream: com escala animada e sem
+                    //     rotação o `scale` devolve quadros de tamanhos
+                    //     diferentes → o `unpremultiply` seguinte aborta com
+                    //     "Frame size or format changed without filter graph
+                    //     reinitialization" e a exportação morre em 234 (nada
+                    //     gravado). Com rotação o `rotate` já amarra o canvas
+                    //     (ow/oh fixos, calculados já com o bound da escala);
+                    //     aqui o `pad` simétrico faz o mesmo papel.
+                    const auto clampEps = [](const QString& e) {
+                        // if(lt(x,0.001),0.001,x) — `lt`/`if` existem no eval
+                        // do ffmpeg; min/max não é garantido em toda versão.
+                        return QStringLiteral("if(lt((%1),%2),%2,(%1))")
+                            .replace(QStringLiteral("%1"), e)
+                            .replace(QStringLiteral("%2"), QStringLiteral("0.001"));
+                    };
+                    fc.last().append(QStringLiteral(",scale=w='iw*%1':h='ih*%2':eval=frame")
+                                         .arg(clampEps(sxExpr), clampEps(syExpr)));
+                    const bool clipRotates = v.c->rotation != 0.0
+                        || !v.c->kfRotation.isEmpty()
+                        || (hasTrans && transType == QStringLiteral("spin")
+                            && transIntensity != 0.0);
+                    if (!clipRotates) {
+                        // Bound do pad = máximo do keyframe × transição
+                        // (keyframes são lineares — mesma conta de rotDims).
+                        const double tMax =
+                            transScaleExpr.isEmpty() ? 1.0 : (1.0 + transScaleAmt);
+                        const double animMaxX = tMax
+                            * std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
+                                         * maxAbsKf(v.c->kfScaleX, v.c->scaleX));
+                        const double animMaxY = tMax
+                            * std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
+                                         * maxAbsKf(v.c->kfScaleY, v.c->scaleY));
+                        const auto evenUp = [](double d) { return ((int)std::ceil(d / 2.0)) * 2; };
+                        const int padW = evenUp(W * animMaxX);
+                        const int padH = evenUp(H * animMaxY);
+                        // Pad SIMÉTRICO: conteúdo centralizado → o overlay
+                        // continua centrando igual (geometria = preview).
+                        fc.last().append(QStringLiteral(
+                            ",pad=w=%1:h=%2:x='(%3-iw)/2':y='(%4-ih)/2':color=black@0")
+                            .arg(padW).arg(padH).arg(padW).arg(padH));
+                    }
+                } else {
+                    // Fator estático: 0 vira epsilon em BUILD time (mesma
+                    // semântica do w=0 do ffmpeg descrita acima).
+                    const double sxs = v.c->scale * v.c->scaleX;
+                    const double sys = v.c->scale * v.c->scaleY;
+                    fc.last().append(QStringLiteral(",scale=w='iw*%1':h='ih*%2'")
+                                         .arg(num(sxs > 1e-9 ? sxs : 0.001),
+                                              num(sys > 1e-9 ? sys : 0.001)));
+                }
             }
             const double transSpinAmt = (hasTrans && transType == QStringLiteral("spin"))
                                             ? 180.0 * transIntensity
