@@ -108,5 +108,10 @@ void TestExporter::transitionMotionDoesNotCrash() {
     }
 }
 
-QTEST_APPLESS_MAIN(TestExporter)
+// QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de
+// texto chama textrender::layout() → QFontMetricsF → QFontDatabase, que com
+// Qt 6.4+ chama qFatal("Must construct a QGuiApplication...") quando só há
+// QCoreApplication — o teste morria em execução e deixava o CI vermelho.
+// Headless: o CI exporta QT_QPA_PLATFORM=offscreen no passo do ctest.
+QTEST_MAIN(TestExporter)
 #include "tst_exporter.moc"
