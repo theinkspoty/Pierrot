@@ -376,7 +376,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // Sistema magnético (V1): N BOBINAS de camada em threads próprias — o
     // kickFrameWorker despacha para todas as bobinas livres no mesmo tick,
     // então até N camadas inferiores decodificam em paralelo com o topo.
-    // PIERROT_LAYER_COILS define N (1–4, padrão 2); N=1 reproduz o H3 puro,
+    // PIERROT_LAYER_COILS define N (1–10, padrão 2); N=1 reproduz o H3 puro,
     // servindo de baseline A/B no mesmo binário. Toda bobina adota o slot
     // quente WARM_LAYER (preparado pelo warm channel no boundary do corte):
     // no corte a primeira bobina que chegar leva o warm, as demais caem no
@@ -384,9 +384,16 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // (medido: lay p95=63ms, max=517ms, 0 frames no tick do corte).
     int coils = qgetenv("PIERROT_LAYER_COILS").toInt();
     if (coils <= 0) coils = 2;
-    m_layerCoils = std::min(std::max(coils, 1), 4);
+    // Teto 10: projeto real usa 5–8 camadas de vídeo e com N=4 as faixas após
+    // a 4ª eram starvadas (teto de decodes novos por tick em ordem fixa).
+    // Acima de 10 o ganho é nulo (pool de decoders = 10 por padrão, ver
+    // PIERROT_DECODER_POOL) e as threads extras só disputariam CPU com o topo.
+    constexpr int kCoilsMax = 10;
+    m_layerCoils = std::min(std::max(coils, 1), kCoilsMax);
+    // Régua do A/B no JSON de resumo: dispatches/entregas/latência por bobina.
+    PreviewProfiler::instance().setCoilCount(m_layerCoils);
     // Log só quando a env var foi mexida: confirma no terminal que o valor
-    // do teste pegou (ausente/inválida → padrão 2; fora de 1..4 → clamp).
+    // do teste pegou (ausente/inválida → padrão 2; fora de 1..10 → clamp).
     if (qEnvironmentVariableIsSet("PIERROT_LAYER_COILS"))
         qDebug().noquote() << QStringLiteral(
             "[magnético] PIERROT_LAYER_COILS → %1 bobina(s) de camada")
@@ -400,7 +407,14 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
         // de crash) — um temporário QString/QByteArray penduraria o ponteiro.
         static const char* const kCoilNames[] = {
             "preview-layers-0", "preview-layers-1",
-            "preview-layers-2", "preview-layers-3"};
+            "preview-layers-2", "preview-layers-3",
+            "preview-layers-4", "preview-layers-5",
+            "preview-layers-6", "preview-layers-7",
+            "preview-layers-8", "preview-layers-9"};
+        // Amarra o array ao clamp: N > nº de nomes = leitura fora do array
+        // (o ponteiro pendurado no TrackedThread viraria lixo estático).
+        static_assert(sizeof(kCoilNames) / sizeof(kCoilNames[0]) == kCoilsMax,
+                      "kCoilNames deve cobrir 1..kCoilsMax bobinas");
         QThread* th = new CrashReporter::TrackedThread(kCoilNames[i], this);
         FrameWorker* w = new FrameWorker(m_decPool);
         w->setEffectManagers(m_ofxManager, m_frei0rManager);

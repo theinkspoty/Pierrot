@@ -57,6 +57,11 @@ void PreviewProfiler::beginSession(const QString& label, bool proxyWanted, doubl
     m_stallMaxMs = 0.0;
     m_stallTotalMs = 0.0;
     m_stallEvents = 0;
+    // Sistema magnético: contadores por bobina zeram por sessão; m_coilCount
+    // (configuração) fica — não é estado de sessão.
+    m_coilDispatches.clear();
+    m_coilDeliveries.clear();
+    m_coilLatNs.clear();
 }
 
 void PreviewProfiler::add(const Frame& f) {
@@ -84,6 +89,33 @@ void PreviewProfiler::endSession() {
     // A sessão não é "fechada" por software: o fim é definido pelo chamador.
     // Mantido como ponto de extensão explícito para quando houver flush
     // intermediário (ex.: relatório a cada 30 s durante um teste longo).
+}
+
+// ── Sistema magnético: contadores por bobina ──────────────────────────────
+// Chamados da thread da UI (handleFrameReady / kickFrameWorker), mesmo
+// contrato do resto do profiler: push_back sob mutex, custo irrelevante.
+
+void PreviewProfiler::setCoilCount(int n) {
+    QMutexLocker l(&m_mutex);
+    m_coilCount = std::max(0, n);
+}
+
+void PreviewProfiler::addCoilDispatch(int coil) {
+    if (coil < 0) return;
+    QMutexLocker l(&m_mutex);
+    if (m_coilDispatches.size() <= coil) m_coilDispatches.resize(coil + 1);
+    ++m_coilDispatches[coil];
+}
+
+void PreviewProfiler::addCoilDelivery(int coil, double latencyNs) {
+    if (coil < 0) return;
+    QMutexLocker l(&m_mutex);
+    if (m_coilDeliveries.size() <= coil) m_coilDeliveries.resize(coil + 1);
+    ++m_coilDeliveries[coil];
+    if (latencyNs >= 0.0) {
+        if (m_coilLatNs.size() <= coil) m_coilLatNs.resize(coil + 1);
+        m_coilLatNs[coil].append(latencyNs);
+    }
 }
 
 // Extrai um campo de duração (ns) do registro. Chamado só na hora de gerar o
@@ -248,6 +280,48 @@ QString PreviewProfiler::toJson() const {
     root.insert(QStringLiteral("compositeCacheHits"), qint64(m_compHits));
     root.insert(QStringLiteral("compositeCacheMisses"), qint64(m_compMiss));
     root.insert(QStringLiteral("lowerLayerReqs"), lowerReq);
+    // ── Sistema magnético: entregas e latência POR BOBINA ──
+    // Sem isto o A/B 1..N só tem `lay` (1 valor por tique — duas bobinas
+    // entregando juntas se sobrescrevem) e a comparação subestima. Aqui
+    // cada bobina aparece com dispatches, entregas e a distribuição da
+    // latência própria; `dispatches - deliveries` = pedidos que a bobina
+    // recebeu e ainda não devolveu (fim de sessão) ou que falharam.
+    {
+        const auto vecStats = [](const QVector<double>& v) {
+            QJsonObject o;
+            if (v.isEmpty()) { o.insert(QStringLiteral("n"), 0); return o; }
+            QVector<double> s = v;
+            std::sort(s.begin(), s.end());
+            const auto q = [&](double p) {
+                return s[std::min<qsizetype>(s.size() - 1, qsizetype(p * s.size()))] / 1e6;
+            };
+            double mean = 0.0;
+            for (double d : s) mean += d;
+            o.insert(QStringLiteral("n"), s.size());
+            o.insert(QStringLiteral("meanMs"), mean / s.size() / 1e6);
+            o.insert(QStringLiteral("p50Ms"), q(0.50));
+            o.insert(QStringLiteral("p95Ms"), q(0.95));
+            o.insert(QStringLiteral("maxMs"), s.last() / 1e6);
+            return o;
+        };
+        QJsonObject coils;
+        coils.insert(QStringLiteral("configured"), m_coilCount);
+        QJsonArray dispatch, delivery, latency;
+        const int n = std::max({m_coilCount, int(m_coilDispatches.size()),
+                                int(m_coilDeliveries.size())});
+        for (int i = 0; i < n; ++i) {
+            dispatch.append(i < m_coilDispatches.size()
+                                ? double(m_coilDispatches[i]) : 0.0);
+            delivery.append(i < m_coilDeliveries.size()
+                                ? double(m_coilDeliveries[i]) : 0.0);
+            latency.append(vecStats(i < m_coilLatNs.size()
+                                        ? m_coilLatNs[i] : QVector<double>{}));
+        }
+        coils.insert(QStringLiteral("dispatches"), dispatch);
+        coils.insert(QStringLiteral("deliveries"), delivery);
+        coils.insert(QStringLiteral("latencyMs"), latency);
+        root.insert(QStringLiteral("coils"), coils);
+    }
     {
         QJsonObject ticks;
         ticks.insert(QStringLiteral("tickNs"), fieldStats("tickNs"));
@@ -308,6 +382,7 @@ QString PreviewProfiler::toJson() const {
             o.insert(QStringLiteral("q"), f.queue);
             o.insert(QStringLiteral("layers"), f.layers);
             o.insert(QStringLiteral("lower"), f.lowerReq);
+            o.insert(QStringLiteral("cmask"), int(f.coilMask));
             o.insert(QStringLiteral("px"), f.proxy);
             o.insert(QStringLiteral("pfhit"), f.prefetchHit);
             o.insert(QStringLiteral("chit"), f.compositeHit);

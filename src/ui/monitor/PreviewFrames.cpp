@@ -445,6 +445,10 @@ void PreviewWidget::updateFrame() {
             && std::fabs(m_prefetch.t - srcT) <= tol) {
             m_frameFull = m_prefetch.img;
             m_shownPath = vpath;
+            m_shownClipId = clip->id; // posse: sem o carimbo, o paint do corte
+                                      // viaja com o id VELHO → cutGrace desenha
+                                      // este quadro com transform neutro → o
+                                      // clipe novo pisca no centro no frame0.
             m_shownT = srcT;
             m_shownW = m_prefetch.maxW;      // largura REAL da imagem prefetch
             m_shownFx = false; // quadro cru do prefetch; crop é aplicado na UI
@@ -625,6 +629,7 @@ void PreviewWidget::requestLowerLayers(int decW) {
         const double srcT = clipSrcTime(*c, m_playhead - c->pos);
         const QString vpath = resolvePreviewVideo(m->filePath);
         bool pending = false;
+        bool queued = false;
         {
             QMutexLocker l(&m_frameMutex);
             const auto it = m_layerCache.constFind(c->id);
@@ -636,13 +641,31 @@ void PreviewWidget::requestLowerLayers(int decW) {
             // 30fps. Imagem estática (duration=0) mantém 3 quadros: não há o
             // que atualizar e o decode seria à toa.
             const double tolFrames = (m->duration > 0.0) ? 1.0 : 3.0;
+            // Fix C (medido 2026-12-05, perf-10b): a folga era testada no
+            // DOMÍNIO TEMPORAL — fabs(t - srcT) < 1/fps. Com o playhead em
+            // quanta de quadro o delta caía EXATAMENTE na fronteira, e o
+            // arredondamento de ponto flutuante dava "pouco menos que 1/fps"
+            // em ~70% dos quadros: a camada passava por fresca no F+1 e só
+            // re-decodificava no F+2 → cadência medida p50 = 67 ms (15 fps)
+            // em vez de 33 ms (30 fps); o clipe de baixo do projeto de teste
+            // rodava a 83% (25,0 de 30 fps no peso médio da sessão). Agora a
+            // folga é por ÍNDICE de quadro de origem (llround(t*fps)): fresco
+            // = mesmo quadro, imune a arredondamento. Semântica igual à do
+            // Fix A (vídeo: 1 quadro; imagem: 3), paridade com o export.
+            bool fresh = false;
             if (it != m_layerCache.constEnd() && it->path == vpath
-                && std::fabs(it->t - srcT) < tolFrames / projFps(m_project)
-                && it->maxW == decW && !it->img.isNull())
+                && it->maxW == decW && !it->img.isNull()) {
+                const double fps = projFps(m_project) > 0.0 ? projFps(m_project) : 30.0;
+                const qint64 age = qint64(std::llround(srcT * fps))
+                                 - qint64(std::llround(it->t * fps));
+                fresh = qAbs(age) < qint64(std::lround(tolFrames));
+            }
+            if (fresh)
                 continue; // já em cache (folga por tipo de mídia: 1 vídeo / 3 imagem)
-            // Já em voo (bobina ou fila)? Passa adiante — senão a camada de
-            // cima, que fica "expirada" até o decode terminar, monopolizava o
-            // loop e as camadas 3+ nunca eram pedidas (frame velho/ausente).
+            // Em DECODE (bobina ou worker principal)? Passa adiante — senão a
+            // camada de cima, que fica "expirada" até o decode terminar,
+            // monopolizava o loop e as camadas 3+ nunca eram pedidas (frame
+            // velho/ausente). Só o que está em voo não dá pra re-mirar.
             bool layerInflight = false;
             for (int i = 0; i < m_layerCoils; ++i)
                 if (m_hasLayerInflight[i] && m_layerInflight[i].clipId == c->id) {
@@ -653,10 +676,10 @@ void PreviewWidget::requestLowerLayers(int decW) {
                 pending = true; // em decode: não dá pra re-mirar, só esperar
             } else {
                 for (const FrameReq& r : m_reqQueue)
-                    if (r.clipId == c->id) { pending = true; break; }
+                    if (r.clipId == c->id) { queued = true; break; }
             }
         }
-        if (pending) continue; // em voo/fila: não conta nem segura as demais
+        if (pending) continue; // em voo: não conta nem segura as demais
         requestFrame(c->id, vpath, srcT, decW, [&] {
             // Camada inferior sem LAINKA: crop + efeitos básicos + MotiOn/OFX/
             // frei0r vão para a thread do worker (era o H6: per-pixel na UI a
@@ -673,6 +696,13 @@ void PreviewWidget::requestLowerLayers(int decW) {
             }
             return fx;
         }());
+        // Fix B (latência em movimento rápido): pedido JÁ ENFILEIRADO foi
+        // re-mirado pelo requestFrame (o coalesce atualiza t/fx do pedido na
+        // fila sem enfileirar outro) — não é decode novo: não conta no teto
+        // por tick nem dispara o break, e as demais camadas seguem pedidas.
+        // Antes o `pending` pulava a chamada e o decode entregava a posição
+        // do tick anterior (frame velho até o próximo ciclo de re-decode).
+        if (queued) continue;
         ++dbgLayerDecodes;
         // Teto de decodes NOVAS por tick = nº de bobinas (sistema magnético):
         // cada bobina absorve um pedido por tick, então N camadas novas
@@ -790,8 +820,10 @@ void PreviewWidget::kickFrameWorker() {
         m_layerBusy[coil] = true;
         m_layerInflight[coil] = r;
         m_hasLayerInflight[coil] = true;
-        if (PreviewProfiler::active())
+        if (PreviewProfiler::active()) {
             m_perfLayerStartNs[coil] = PreviewProfiler::nowNs();
+            PreviewProfiler::instance().addCoilDispatch(coil);
+        }
         QMetaObject::invokeMethod(m_layerWorkers[coil], "decodeOne", Qt::QueuedConnection,
                                   Q_ARG(QString, r.clipId), Q_ARG(QString, r.path),
                                   Q_ARG(double, r.t), Q_ARG(int, r.maxW),

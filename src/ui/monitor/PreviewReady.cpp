@@ -113,14 +113,25 @@ void PreviewWidget::handleFrameReady(const QString& clipId, const QString& path,
     // avisa igual ao topo. Com sistema magnético (N bobinas) a latência é POR
     // bobina: m_perfLayerStartNs[coil] é o dispatch da bobina que entregou.
     if (PreviewProfiler::active() && fromLayer && coil >= 0
-        && coil < m_perfLayerStartNs.size() && m_perfLayerStartNs[coil] > 0) {
-        const qint64 layerLatNs = PreviewProfiler::nowNs() - m_perfLayerStartNs[coil];
-        profFrame().layerNs = double(layerLatNs);
-        if (layerLatNs > 500000000LL)
-            qWarning().noquote() << QStringLiteral(
-                "[worker] decode LENTO (camada) %1 ms → %2 (t=%3, %4px)")
-                .arg(double(layerLatNs) / 1e6, 0, 'f', 0)
-                .arg(path).arg(t, 0, 'f', 3).arg(maxW);
+        && coil < m_perfLayerStartNs.size()) {
+        // Entrega contada MESMO sem amostra de latência (start zerado = dispatch
+        // não registrado): a bobina foi ocupada e liberada, e a régua do A/B
+        // (dispatches vs deliveries por bobina) precisa desse evento.
+        const double latNs = m_perfLayerStartNs[coil] > 0
+            ? double(PreviewProfiler::nowNs() - m_perfLayerStartNs[coil]) : -1.0;
+        PreviewProfiler::instance().addCoilDelivery(coil, latNs);
+        // Máscara de entregas do tique (série verbose `cmask`): com N bobinas
+        // entregando no mesmo tique, `lay` guarda só a última — a máscara
+        // mostra o paralelismo real (bits = bobinas que entregaram aqui).
+        profFrame().coilMask |= quint16(1u << coil);
+        if (latNs >= 0.0) {
+            profFrame().layerNs = latNs;
+            if (latNs > 500000000.0)
+                qWarning().noquote() << QStringLiteral(
+                    "[worker] decode LENTO (camada) %1 ms → %2 (t=%3, %4px)")
+                    .arg(latNs / 1e6, 0, 'f', 0)
+                    .arg(path).arg(t, 0, 'f', 3).arg(maxW);
+        }
     }
     // Latência "apertar play -> 1º quadro na tela" (só diagnostica; com o
     // warmPlayhead no playhead parado deve cair de centenas de ms para dezenas).

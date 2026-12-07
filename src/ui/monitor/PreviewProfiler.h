@@ -70,6 +70,9 @@ public:
         int queue = 0;            // pedidos pendentes no worker
         int layers = 0;           // camadas compostas no paint
         int lowerReq = 0;         // camadas inferiores enfileiradas neste tick
+        quint16 coilMask = 0;    // bits das bobinas de camada que ENTREGARAM
+                                  // neste tick (sistema magnético; série verbose
+                                  // `cmask` → paralelismo por tick)
         bool proxy = false;       // o quadro veio de um proxy?
         bool prefetchHit = false; // o prefetch atendeu o tick?
         bool compositeHit = false;    // cache de composição reutilizado?
@@ -121,6 +124,20 @@ public:
     // `field` é o nome do membro de Frame ("tickNs", "workerNs", ...).
     Stats stats(const QString& field) const;
 
+    // Sistema magnético: dispatch/entrega do worker de CAMADAS por bobina.
+    // O `layerNs` do Frame guarda só a última entrega do tique (duas bobinas
+    // entregando juntas se sobrescrevem) — aqui cada evento vira contagem
+    // exata, e a entrega carrega a própria latência da bobina que entregou.
+    // É a régua do A/B `PIERROT_LAYER_COILS=1..N` no JSON de resumo.
+    // `latencyNs < 0` = sem amostra (decode falhou ou dispatch não
+    // registrado); a entrega ainda é contada — a bobina foi ocupada e
+    // liberada de qualquer forma.
+    void addCoilDispatch(int coil);
+    void addCoilDelivery(int coil, double latencyNs);
+    // Configuração das bobinas: NÃO é estado de sessão — sobrevive ao
+    // beginSession (que zera só os contadores de dispatch/entrega).
+    void setCoilCount(int n);
+
     int frameCount() const;
     qint64 droppedTotal() const;
     bool wroteProxy() const;     // algum quadro veio de proxy?
@@ -151,4 +168,9 @@ private:
     int m_stallEvents = 0;      // ticks com bloqueio > 5 ms
     double m_spanStart = -1.0;
     double m_spanEnd = 0.0;
+    // ── Sistema magnético (por bobina) ──
+    int m_coilCount = 0;                  // configurado (1..10); não zera no begin
+    QVector<qint64> m_coilDispatches;     // por bobina
+    QVector<qint64> m_coilDeliveries;     // por bobina
+    QVector<QVector<double>> m_coilLatNs; // amostras de latência (ns) por bobina
 };

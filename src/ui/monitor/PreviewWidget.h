@@ -361,7 +361,7 @@ private:
     // próprias (antes o H3 dava um único worker para todas — com 3+ faixas
     // empilhadas elas serializavam nele). Cada bobina tem seu FrameWorker e o
     // kickFrameWorker preenche todas as livres no mesmo tick; o topo segue com
-    // prioridade absoluta na bobina principal. N = PIERROT_LAYER_COILS (1–4,
+    // prioridade absoluta na bobina principal. N = PIERROT_LAYER_COILS (1–10,
     // padrão 2); com N=1 o comportamento é o do H3 puro (baseline A/B).
     QVector<QThread*> m_layerThreads;
     QVector<FrameWorker*> m_layerWorkers;

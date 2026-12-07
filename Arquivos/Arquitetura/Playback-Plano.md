@@ -268,8 +268,12 @@ bobina = `QThread` própria + `FrameWorker` próprio), com o `kickFrameWorker`
 preenchendo **todas** as bobinas livres no mesmo tick. Topo mantém prioridade
 absoluta na bobina principal.
 
-- **Config**: `PIERROT_LAYER_COILS` (1–4, padrão **2**). `=1` reproduz o
+- **Config**: `PIERROT_LAYER_COILS` (1–10, padrão **2**). `=1` reproduz o
   comportamento H3 puro → **A/B no mesmo binário** (baseline vs. magnético).
+  Teto 10 desde 2026-12-05: projeto real usa 5–8 camadas de vídeo e com N=4
+  as faixas após a 4ª eram starvadas (teto por tick em ordem fixa). Acima de
+  10 o ganho é nulo (pool de decoders = 10 por padrão, `PIERROT_DECODER_POOL`)
+  e as threads extras só disputam CPU com o topo.
 - **Dispatch**: `kickFrameWorker` itera bobinas livres e despacha pedidos de
   camada (nunca do topo — regra do H3 mantida); teto de decodes novos por
   tick em `requestLowerLayers` passa de 2 para **N** (uma bobina absorve um).
@@ -281,17 +285,35 @@ absoluta na bobina principal.
   entregou.
 - **Métricas**: `lay` (latência por bobina) passa a refletir a bobina que
   entregou; série verbose permite comparar `lay`/`wrk`/`stall` entre
-  `PIERROT_LAYER_COILS=1..4`.
+  `PIERROT_LAYER_COILS=1..10`. **Régua por bobina no JSON de resumo**
+  (medição 2026-12-05): bloco `coils` com `configured`, `dispatches[]`,
+  `deliveries[]` e `latencyMs[]` (n/p50/p95/max por bobina) — sem isto o
+  A/B só tinha `lay`, que conta 1 valor por tique e subestima com N
+  bobinas entregando juntas. Série verbose ganhou `cmask` (bits das
+  bobinas que entregaram no tique → paralelismo real por tick).
+  `dispatches − deliveries` = pedidos ainda em voo no fim da sessão.
 
 **Limitação conhecida (V1)**: camadas do **mesmo arquivo** compartilham a
 instância do `SourcePool` (chave = path) e serializam no `m_mutex` do próprio
 `FFmpegDecoder` — o ganho de paralelismo aparece entre arquivos distintos.
 V2 (se medido necessário): instância de decoder por bobina.
 
+**Fix C — folga da camada por índice de quadro** (medido 2026-12-05,
+perf-10b): a folga do cache da camada era testada no domínio temporal
+(`fabs(t − srcT) < 1/fps`). Com o playhead em quanta de 30 fps o delta caía
+exatamente na fronteira e o arredondamento de ponto flutuante dava "pouco
+menos que 1/fps" em ~70% dos quadros → a camada passava por fresca em F+1 e
+só re-decodificava em F+2. Cadência medida: **p50 = 67 ms (15 fps)** com
+tiques a 18,7 ms; sessão inteira = **25,0 de 30 fps (83%)** no clipe de
+baixo. Fix: comparar **índices de quadro de origem** (`llround(t·fps)`,
+`|Δíndice| < tolFrames`) — imune a arredondamento, mesma semântica do
+Fix A (vídeo 1 quadro / imagem 3), paridade intacta. Pós-fix esperado:
+cadência 33 ms (30 fps), eficiência ≈ 100%.
+
 **Medição obrigatória** (regra 4): projeto sintético com 3–4 faixas de vídeo
 (arquivos distintos, gerados com `testsrc`), harness `--autoplay` com
 `PIERROT_PERF_VERBOSE=1`, comparar `lay`, `wrk`, `stall` e cadência de
-entrega da camada com `PIERROT_LAYER_COILS=1` (baseline) vs `2/3/4`.
+entrega da camada com `PIERROT_LAYER_COILS=1` (baseline) vs `2/4/10`.
 Paridade preview↔export não muda: só a **entrega** acelera, a composição é a
 mesma (lei do KERNEL.md).
 
