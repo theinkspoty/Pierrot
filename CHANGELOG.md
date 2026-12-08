@@ -712,6 +712,13 @@ de desempenho/robustez. Naipe continua **alpha**.
   **pra fora** (`numFloor3`/`numCeil3`) em todos os pontos de composição
   (5 sites de clipe + 2 de banda Mesa). T17: antes `[255,255,0,…]`, depois
   `[255,255,76,…]`. Teste: `videoCutWindowRoundsOutward`.
+- **S4 — animação "resetada"1 frame** ✅ (commit `2bf2e80`): regressão do
+  A5 exposta pela MESMA raiz do S1 (`num()` de 3 casas) — o `lt(t,T0)` do
+  ramo "antes do 1º key" com T0 arredondado **pra cima** fazia o primeiro
+  FRAME da animação cair na base → clip resetado1 frame (padrão n≡2 mod 3
+  em 30 fps). Fix: **piso no `lt`, teto no `lte`**. Teste de **classe**
+  `keyframeBoundaryRoundsOutwardClass` (key em n≡0,1,2 mod 3 — a rede que
+  vermelha se alguém voltar a arredondar pra dentro).
 - **S2 — animações "tremidas"** ⏳ diagnóstico fechado: `overlay` arredonda
   x/y pra baixo **ao par** (medido: 11,2→10; `x='10+t*10'` → degrau de 2 px
   a cada 6 frames, p/ baixo) + `scale` com piso + centragem do canvas ao

@@ -10,6 +10,8 @@
 
 #include <QtTest>
 
+#include <cmath>
+
 #include "colombina/export/ProjectExporter.h"
 #include "colombina/render/Transition.h"
 
@@ -26,6 +28,7 @@ private slots:
     void audioDuplicateGeometryDeduped();
     void audioEnvelopeBaseAndPanCenter();
     void videoCutWindowRoundsOutward();
+    void keyframeBoundaryRoundsOutwardClass();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -396,6 +399,59 @@ void TestExporter::videoCutWindowRoundsOutward() {
     // Fim com TETO: ceil3(0,06666…) = 0.067.
     QVERIFY2(all.contains(QStringLiteral("between(t,0.000,0.067)")),
              qPrintable(QStringLiteral("fim sem teto: %1").arg(all)));
+}
+
+// Cobertura de CLASSE do bug de fronteira de keyframe (regressão do A5b):
+// para o1º key em QUALQUER posição de frame (n≡0,1,2 mod 3 em 30 fps), o
+// ramo "antes do 1º key" (`lt`) precisa usar o PISO e o ramo V0 (`lte`) o
+// TETO — nunca o contrário (lt com teto = primeiro frame da animação
+// "resetado"). Este teste é a rede: se alguém mexer no kfExpr e voltar a
+// arredondar pra dentro, ele vermelha aqui.
+void TestExporter::keyframeBoundaryRoundsOutwardClass() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(true);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/audio.wav");
+    m.hasAudio = true;
+    m.audioStreams = 1;
+    m.duration = 8.0;
+    p.media.append(m);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.wav");
+    s.format = ExportSettings::WAV;
+    s.width = 1920; s.height = 1080; s.fps = 30;
+
+    for (int n = 1; n <= 5; ++n) { // cobre n≡0,1,2 mod 3 (0,100 / 0,033 / 0,066)
+        p.audioTracks[0].clips.clear();
+        Clip c;
+        c.id = QStringLiteral("a1");
+        c.mediaId = QStringLiteral("m1");
+        c.pos = 0.0; c.dur = 4.0; c.in = 0.0;
+        c.kfVolume = {{n / 30.0, 0.5}};
+        p.audioTracks[0].clips.append(c);
+
+        QString error;
+        const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+        QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+        const QString all = cmd.join(QLatin1Char(' '));
+
+        const double t = n / 30.0;
+        const QString fl = QString::number(std::floor(t * 1000.0) / 1000.0, 'f', 3);
+        const QString ce = QString::number(std::ceil(t * 1000.0 - 1e-9) / 1000.0, 'f', 3);
+        QVERIFY2(all.contains(QStringLiteral("if(lt(t,%1),").arg(fl)),
+                 qPrintable(QStringLiteral("n=%1: lt sem piso (esperado %2): %3")
+                                .arg(n).arg(fl, all)));
+        QVERIFY2(all.contains(QStringLiteral("if(lte(t,%1),").arg(ce)),
+                 qPrintable(QStringLiteral("n=%1: lte sem teto (esperado %2): %3")
+                                .arg(n).arg(ce, all)));
+        if (fl != ce)
+            QVERIFY2(!all.contains(QStringLiteral("if(lt(t,%1),").arg(ce)),
+                     qPrintable(QStringLiteral("n=%1: lt com teto (bug de regressão): %2")
+                                    .arg(n, all)));
+    }
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de
