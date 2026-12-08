@@ -135,22 +135,66 @@ ausentes da tabela original dele.
 
 Ordem por risco × esforço — **um fix por vez, com teste** (regra 5).
 
-- **A1 — `:eval=frame` no `volume`** (H1) — 1 palavra, maior ganho; teste:
-  expressão com kf deve variar no tempo (ffmpeg `-f null` + `astats` por janela).
-- **A2 — `normalize=0` nos `amix` de faixa e final** (H3) — paridade de
-  somatório; teste: N inputs 0.5 → saída −0.0 dB.
+### Fase A — paridade (em andamento)
+
+- **A1 ✅ — `:eval=frame` no `volume` com envelope** (H1): commit `27faf71`;
+  teste `audioEnvelopeEvaluatesPerFrame`; medição T13 (−21,1 dB constante
+  vs −24,1 dB animando = delta previsto).
+- **A2 ✅ — `normalize=0` em todos os `amix` de somatório** (H3): commit
+  `c4d831c`; teste `audioMixSumsWithoutNormalization`; medição T14 (2 inputs
+  −24,1 dB default vs −18,1 dB com `normalize=0` = ÷2 exato).
 - **A3 — ordem `loudnorm` × ganho** (H2) — decidir: mover `loudnorm` ANTES do
   ganho ou remover por clipe (só master)? Exige decisão de produto + medição
   de loudness antes/depois. **Não fazer sem aprovação.**
-- **A4 — dedupe no export** (H4) ou declarar divergência conhecida.
+- **A4 — dedupe de duplicatas no export** (H4): o preview descarta a 2ª
+  cópia por GEOMETRIA — mesmo arquivo+stream com janelas de saída que se
+  interceptam (`AudioMixer.h:162-182`, `geomDup`; sobrevivente = 1º na ordem
+  faixa-de-áudio → id do clipe); o export soma tudo
+  (`ProjectExporter.cpp:305-314`) → até +6 dB e eco no mesmo conteúdo.
+  Implementar a mesma deduplicação na coleta `aclips`, **antes** da emissão
+  dos inputs, para os índices `inIdx` continuarem consistentes.
 - **A5 — base do envelope antes do 1º key** (H6) + centro do pan com
   envelope — paridade de detalhe.
-- **B — Testes** (antes de A1, na prática): `tst_exporter` hoje tem **ZERO
-  asserções de áudio**; adicionar snapshot do grafo de áudio (`volume=`,
-  `amix`, `afade`) + um teste que roda o ffmpeg num projeto mínimo e compara
-  curva/loudness. Sem isto qualquer fix é opinião.
-- **C — Mixer (arquitetura)**: Fix 5 (double-buffer do `readData`) e o que o
-  estudo apontar (ordem FX×ganho, de-click, dedupe) — só depois da paridade.
+
+### Fase B — Testes
+
+`tst_exporter` hoje tem **ZERO asserções de áudio** (A1/A2 já começaram a
+mudar isso); falta snapshot do grafo de áudio (`volume=`, `amix`, `afade`) +
+um teste que roda o ffmpeg num projeto mínimo e compara curva/loudness.
+Sem isto qualquer fix é opinião.
+
+### Fase C — Mixer (arquitetura)
+
+Fix 5 (double-buffer do `readData`) e o que o estudo apontar (ordem FX×ganho,
+de-click) — só depois da paridade.
+
+### Fase D — Ferramentas profissionais de áudio (pedido do usuário, 2026-12-08)
+
+> Referência visual do usuário: EQ estilo "algo assim" — curva com
+> **analisador de espectro ao fundo**, nós numerados e rótulos de faixa
+> (SUB · GRAVES · MÉDIOS · PRESENÇA · AGUDOS).
+>
+> **Já existe** (não prometer de novo): `EqCurveView` (curva de resposta
+> somando os biquads, eixo log 20 Hz–20 kHz, nós arrastáveis — "estilo
+> Audition"), `ParametricEqPage` (bandas add/remove, Bell/low-shelf/
+> high-shelf, ±24 dB, padrão de 5), `ParametricEqDsp`, emissão no export
+> (`parametricEqFilters` — faixa e master) e dock no MainWindow com undo.
+
+- **D1 — analisador de espectro ao fundo** do `EqCurveView`: FFT do mix de
+  preview em tempo real (reaproveitar a FFT do `AudioFxDsp`), ring buffer,
+  repaint ~30 fps, pico/hold opcional;
+- **D2 — nós numerados (1..8)** na curva + **rótulos de faixa** no topo
+  (SUB · GRAVES · MÉDIO-GRAVE · MÉDIOS · MÉDIO-AGUDO · PRESENÇA · AGUDOS) e
+  default de 5 → 8 bandas;
+- **D3 — tipos de filtro que faltam**: `lowpass`/`highpass`/`notch` no
+  `EqBandType`, no `ParametricEqDsp` e no `parametricEqFilters` (a
+  referência mostra o corte suave de LPF no agudo) — DSP + export + UI
+  juntos, senão quebra a paridade;
+- **D4 — polish de estúdio**: A/B compare, bypass global, listen (solo) da
+  banda selecionada, presets (voz, podcast, música, limpeza de grave);
+- **D5 — EQ paramétrico por CLIPE**: hoje o clipe só tem 3 biquads fixos
+  (120/1000/6000 Hz); usar a mesma `ParametricBand` no clipe (modelo + DSP
+  + export + UI).
 
 **Lacunas de teste hoje** (constatadas): `tst_exporter`/`tst_export_pipeline`
 sem nenhuma asserção de áudio; nenhum teste roda o ffmpeg no grafo de áudio;

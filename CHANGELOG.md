@@ -726,6 +726,12 @@ de desempenho/robustez. Naipe continua **alpha**.
 - Pendências da fase A: **A3** ordem `loudnorm` × ganho (decisão de som,
   **pendente do usuário**), **A4** dedupe de duplicatas, **A5** detalhes
   de paridade, **B** teste de grafo de áudio rodando o ffmpeg real.
+- **Fase D (novo, 2026-12-08) — ferramentas profissionais de áudio**
+  (pedido do usuário): analisador de espectro ao fundo do EQ, nós numerados
+  + rótulos de faixa (SUB..AGUDOS), tipos LPF/HPF/notch (DSP+export+UI),
+  polish de estúdio (A/B, listen, presets) e EQ paramétrico por clipe.
+  Base já existe (`EqCurveView`/`ParametricEqPage`/`ParametricEqDsp`);
+  detalhamento no `Relatorio-Audio-Paridade.md` §5.
 
 **Motores (versões registradas no `Sobre`):**
 
