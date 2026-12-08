@@ -699,6 +699,31 @@ de desempenho/robustez. Naipe continua **alpha**.
      contexto do `overlay` (só `main_w/overlay_w`).
   Repro do issue salvo em `~/Pierrot-medicoes/issue-gumduck-render-20261207.log`.
 
+### Export — 3 sintomas de export × preview (2026-12-08)
+
+> Investigação com medições no ffmpeg 8.1.4 (reprodução + isolamento +
+> hipóteses rankeadas) — `Arquivos/Relatorios/Relatorio-Export-Sintomas.md`.
+
+- **S1 — piscada preta a cada corte** ✅ (commit `ad81fbc`): `num()` de 3
+  casas arredondava **pra cima** na fronteira do corte → o enable do clipe
+  de entrada abria depois do frame do corte e o de saída estava em EOF →
+  `eof_action=pass` sobre o fundo preto. **1 frame preto em ~1/3 dos
+  cortes** em 24/30/60 fps (25 fps nunca). Fix: janelas arredondadas
+  **pra fora** (`numFloor3`/`numCeil3`) em todos os pontos de composição
+  (5 sites de clipe + 2 de banda Mesa). T17: antes `[255,255,0,…]`, depois
+  `[255,255,76,…]`. Teste: `videoCutWindowRoundsOutward`.
+- **S2 — animações "tremidas"** ⏳ diagnóstico fechado: `overlay` arredonda
+  x/y pra baixo **ao par** (medido: 11,2→10; `x='10+t*10'` → degrau de 2 px
+  a cada 6 frames, p/ baixo) + `scale` com piso + centragem do canvas ao
+  par, contra o preview em **double** no QPainter. Amostragem temporal
+  **refutada** (ambos amostram em `n/fps`); rotação descartada (canvas
+  fixo). Fix por vir (experimentos T18).
+- **S3 — tick no áudio / granulado** ⏳ diagnóstico fechado: o preview tem
+  de-click (crossfade de 64 amostras, `AudioMixer.h:502-561`) e o export
+  **não**; `adelay` em ms (±24 amostras @48 kHz). Granulado = somatório
+  **sem teto** após o A2 num master **sem limiter** (o preview satura em
+  int16 via `qBound`). Fix por vir — a parte do teto é decisão de som.
+
 ### Áudio — paridade preview × export (branch `refactor/audio-sistema`, 2026-12-08)
 
 > Estudo prévio em `Arquivos/Relatorios/Relatorio-Audio-Paridade.md` (commit
