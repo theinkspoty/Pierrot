@@ -202,10 +202,12 @@ void TestExporter::audioMixSumsWithoutNormalization() {
     c2.pos = 1.0; c2.dur = 1.0; c2.in = 0.0;
     p.audioTracks[0].clips.append(c1);
     p.audioTracks[0].clips.append(c2);
-    // Faixa 2: 1 clipe → amix FINAL entre as 2 faixas.
+    // Faixa 2: 1 clipe → amix FINAL entre as 2 faixas. Janela FORA da
+    // geometria de a1/a2 — senão o dedupe do A4 (correto) o descarta e só
+    // sobra1 amix (foi exatamente o que o teste pegou na primeira rodada).
     Clip c3;
     c3.id = QStringLiteral("a3"); c3.mediaId = QStringLiteral("m1");
-    c3.pos = 0.0; c3.dur = 2.0; c3.in = 0.0;
+    c3.pos = 3.0; c3.dur = 1.0; c3.in = 0.0;
     p.audioTracks[1].clips.append(c3);
 
     ExportSettings s;
@@ -325,7 +327,7 @@ void TestExporter::audioEnvelopeBaseAndPanCenter() {
     c.id = QStringLiteral("a1");
     c.mediaId = QStringLiteral("m1");
     c.pos = 0.0; c.dur = 4.0; c.in = 0.0;
-    c.kfVolume = {{2.0 / 3.0, 0.0}}; // key no frame2: base 1.0 antes dele
+    c.kfVolume = {{2.0 / 30.0, 0.0}}; // key no frame2 (2/30): base antes dele
     p.audioTracks[0].clips.append(c);
     // Pan: base 0.0 (centro) até t=5 → o aeval tem de dar unity lá.
     p.audioTracks[0].kfPan = {{5.0, -1.0}};
@@ -375,11 +377,11 @@ void TestExporter::videoCutWindowRoundsOutward() {
     Clip a;
     a.id = QStringLiteral("v1");
     a.mediaId = QStringLiteral("m1");
-    a.pos = 0.0; a.dur = 2.0 / 3.0; a.in = 0.0; // dura2 frames @30fps
+    a.pos = 0.0; a.dur = 2.0 / 30.0; a.in = 0.0; // dura2 frames @30fps
     Clip b;
     b.id = QStringLiteral("v2");
     b.mediaId = QStringLiteral("m1");
-    b.pos = 2.0 / 3.0; b.dur = 1.0; b.in = 0.0;
+    b.pos = 2.0 / 30.0; b.dur = 1.0; b.in = 0.0; // corte exato no frame2
     p.videoTracks[0].clips.append(a);
     p.videoTracks[0].clips.append(b);
 
@@ -443,14 +445,14 @@ void TestExporter::keyframeBoundaryRoundsOutwardClass() {
         const QString ce = QString::number(std::ceil(t * 1000.0 - 1e-9) / 1000.0, 'f', 3);
         QVERIFY2(all.contains(QStringLiteral("if(lt(t,%1),").arg(fl)),
                  qPrintable(QStringLiteral("n=%1: lt sem piso (esperado %2): %3")
-                                .arg(n).arg(fl, all)));
+                                .arg(n).arg(fl).arg(all)));
         QVERIFY2(all.contains(QStringLiteral("if(lte(t,%1),").arg(ce)),
                  qPrintable(QStringLiteral("n=%1: lte sem teto (esperado %2): %3")
-                                .arg(n).arg(ce, all)));
+                                .arg(n).arg(ce).arg(all)));
         if (fl != ce)
             QVERIFY2(!all.contains(QStringLiteral("if(lt(t,%1),").arg(ce)),
                      qPrintable(QStringLiteral("n=%1: lt com teto (bug de regressão): %2")
-                                    .arg(n, all)));
+                                    .arg(n).arg(all)));
     }
 }
 
