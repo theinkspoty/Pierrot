@@ -25,6 +25,7 @@ private slots:
     void audioMixSumsWithoutNormalization();
     void audioDuplicateGeometryDeduped();
     void audioEnvelopeBaseAndPanCenter();
+    void videoCutWindowRoundsOutward();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -343,6 +344,53 @@ void TestExporter::audioEnvelopeBaseAndPanCenter() {
              qPrintable(QStringLiteral("sem aeval de pan: %1").arg(all)));
     QVERIFY2(all.contains(QStringLiteral("0.001),1,sqrt")),
              qPrintable(QStringLiteral("sem caso de centro do pan: %1").arg(all)));
+}
+
+// S1 (Relatorio-Export-Sintomas.md): `num()` de 3 casas arredondava pra
+// CIMA na fronteira do corte → o enable do clipe de entrada abria depois do
+// frame do corte e o de saída estava em EOF → 1 frame preto (eof_action=pass
+// sobre o fundo). Janelas arredondadas PRA FORA: piso no início, teto no fim.
+// Corte em 2/30 = 0,06666…: num() daria "between(t,0.067," (bugado);
+// numFloor3 dá "between(t,0.066," (cobre o frame 0,0667).
+void TestExporter::videoCutWindowRoundsOutward() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 4.0;
+    p.media.append(m);
+
+    Clip a;
+    a.id = QStringLiteral("v1");
+    a.mediaId = QStringLiteral("m1");
+    a.pos = 0.0; a.dur = 2.0 / 3.0; a.in = 0.0; // dura2 frames @30fps
+    Clip b;
+    b.id = QStringLiteral("v2");
+    b.mediaId = QStringLiteral("m1");
+    b.pos = 2.0 / 3.0; b.dur = 1.0; b.in = 0.0;
+    p.videoTracks[0].clips.append(a);
+    p.videoTracks[0].clips.append(b);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // Início com PISO: 0,06666… → 0.066 (num() daria 0.067 = frame preto).
+    QVERIFY2(all.contains(QStringLiteral("between(t,0.066,")),
+             qPrintable(QStringLiteral("janela sem piso (bug S1): %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("between(t,0.067,")),
+             qPrintable(QStringLiteral("início arredondado pra cima: %1").arg(all)));
+    // Fim com TETO: ceil3(0,06666…) = 0.067.
+    QVERIFY2(all.contains(QStringLiteral("between(t,0.000,0.067)")),
+             qPrintable(QStringLiteral("fim sem teto: %1").arg(all)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

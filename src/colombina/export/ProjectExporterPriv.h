@@ -285,6 +285,24 @@ QString num(double v) {
     return QString::number(v, 'f', 3);
 }
 
+// Janelas de `enable` arredondadas PRA FORA — piso no início, teto no fim.
+// `num()` (3 casas) arredondava pra CIMA na fronteira do corte e o frame do
+// corte ficava sem camada nenhuma: o clipe de entrada desativado
+// (0,0667 < 0,067 emitido) e o de saída em EOF → `eof_action=pass` sobre o
+// fundo preto = 1 frame preto em ~1/3 dos cortes em 24/30/60 fps (0 em
+// 25 fps) — Relatorio-Export-Sintomas.md, S1. Com piso/teto a janela emitida
+// sempre cobre o frame da fronteira; no overlap o clipe de cima (desenhado
+// depois na cadeia) vence, como no preview (seleção semi-aberta).
+QString numFloor3(double v) {
+    // ruído de ponto flutuante p/ baixo é seguro: abre até1 ms mais cedo.
+    return QString::number(std::floor(v * 1000.0) / 1000.0, 'f', 3);
+}
+QString numCeil3(double v) {
+    // epsilon: múltiplos exatos (0.033*1000 = 33.000000000000004) não podem
+    // estourar pro milissegundo seguinte.
+    return QString::number(std::ceil(v * 1000.0 - 1e-9) / 1000.0, 'f', 3);
+}
+
 // Detector (com cache por sessão) do filtro `despill` no ffmpeg do sistema —
 // existe desde o ffmpeg 4.3/2020. Sem ele, a supressão de spill fica fora do
 // render: a paridade com o preview cai, mas o export continua funcionando.

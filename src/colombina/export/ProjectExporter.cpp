@@ -583,7 +583,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 fc << chain + QStringLiteral("[%1]").arg(lbl);
                 if (v.blend == QStringLiteral("normal")) {
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, lbl).arg(num(bStart)).arg(num(bEnd)).arg(outLbl);
+                               .arg(vout, lbl).arg(numFloor3(bStart)).arg(numCeil3(bEnd)).arg(outLbl);
                 } else {
                     const QString rs = QStringLiteral("rs%1").arg(n);
                     const QString cs = QStringLiteral("cs%1").arg(n);
@@ -598,7 +598,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     fc << QStringLiteral("[%1]setpts=PTS-STARTPTS+%2/TB[%3]")
                                .arg(bs).arg(num(bStart)).arg(pl);
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, pl).arg(num(bStart)).arg(num(bEnd)).arg(outLbl);
+                               .arg(vout, pl).arg(numFloor3(bStart)).arg(numCeil3(bEnd)).arg(outLbl);
                 }
                 vout = QStringLiteral("[%1]").arg(outLbl);
                 continue;
@@ -1158,17 +1158,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 if (!slideX.isEmpty()) x += slideX;
                 if (!slideY.isEmpty()) y += slideY;
                 fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
-                           .arg(vout, lbl, x, y).arg(num(pos)).arg(num(end)).arg(outLbl);
+                           .arg(vout, lbl, x, y).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
             } else if (v.blend == QStringLiteral("normal")) {
                 if (isSlide) {
                     fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
                                .arg(vout, lbl,
                                     slideX.isEmpty() ? QStringLiteral("0") : slideX,
                                     slideY.isEmpty() ? QStringLiteral("0") : slideY)
-                               .arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 } else {
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, lbl).arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(vout, lbl).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 }
             } else {
                 const QString rs = QStringLiteral("rs%1").arg(n);
@@ -1188,10 +1188,10 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                .arg(vout, pl,
                                     slideX.isEmpty() ? QStringLiteral("0") : slideX,
                                     slideY.isEmpty() ? QStringLiteral("0") : slideY)
-                               .arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 } else {
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, pl).arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(vout, pl).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 }
             }
             vout = QStringLiteral("[%1]").arg(outLbl);
