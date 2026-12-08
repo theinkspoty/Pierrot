@@ -22,6 +22,7 @@ private slots:
     void textClipDoesNotCrash();
     void transitionMotionDoesNotCrash();
     void audioEnvelopeEvaluatesPerFrame();
+    void audioMixSumsWithoutNormalization();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -165,6 +166,69 @@ void TestExporter::audioEnvelopeEvaluatesPerFrame() {
                   .contains(QStringLiteral(":eval=frame")),
              qPrintable(QStringLiteral("ganho constante com eval: %1")
                             .arg(cmd.join(QLatin1Char(' ')))));
+}
+
+// A2 (H3 do Relatorio-Audio-Paridade.md): os somatórios `amix` do export
+// usavam o default normalize=1 (÷inputs), enquanto o preview soma PURO —
+// N diferente por faixa/projeto = balanceamento errado (medido no ffmpeg:
+// 2 inputs → -24.1 dB no default vs -18.1 dB com normalize=0 — delta 6.0
+// dB exato do ÷2). TODOS os amix do grafo (por faixa, final e dry/wet do reverb) precisam
+// de normalize=0.
+void TestExporter::audioMixSumsWithoutNormalization() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(true);
+    p.addTrack(true);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/audio.wav");
+    m.hasAudio = true;
+    m.audioStreams = 1;
+    m.duration = 8.0;
+    p.media.append(m);
+
+    // Faixa 1: 2 clipes → amix POR FAIXA (inputs=2).
+    Clip c1;
+    c1.id = QStringLiteral("a1"); c1.mediaId = QStringLiteral("m1");
+    c1.pos = 0.0; c1.dur = 1.0; c1.in = 0.0;
+    Clip c2;
+    c2.id = QStringLiteral("a2"); c2.mediaId = QStringLiteral("m1");
+    c2.pos = 1.0; c2.dur = 1.0; c2.in = 0.0;
+    p.audioTracks[0].clips.append(c1);
+    p.audioTracks[0].clips.append(c2);
+    // Faixa 2: 1 clipe → amix FINAL entre as 2 faixas.
+    Clip c3;
+    c3.id = QStringLiteral("a3"); c3.mediaId = QStringLiteral("m1");
+    c3.pos = 0.0; c3.dur = 2.0; c3.in = 0.0;
+    p.audioTracks[1].clips.append(c3);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.wav");
+    s.format = ExportSettings::WAV;
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+
+    const QString all = cmd.join(QLatin1Char(' '));
+    QVERIFY2(all.contains(QStringLiteral("amix=")),
+             qPrintable(QStringLiteral("sem amix: %1").arg(all)));
+    // Cada ocorrência de amix= deve declarar normalize=0 antes do '['.
+    int from = 0;
+    int mixes = 0;
+    for (;;) {
+        const int i = all.indexOf(QStringLiteral("amix="), from);
+        if (i < 0) break;
+        const int br = all.indexOf(QLatin1Char('['), i);
+        QVERIFY2(br > i, qPrintable(QStringLiteral("amix sem label: %1").arg(all)));
+        const QString seg = all.mid(i, br - i);
+        QVERIFY2(seg.contains(QStringLiteral("normalize=0")),
+                 qPrintable(QStringLiteral("amix sem normalize=0: %1").arg(seg)));
+        from = br;
+        ++mixes;
+    }
+    QVERIFY2(mixes >= 2,
+             qPrintable(QStringLiteral("esperava por-faixa + final: %1").arg(all)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

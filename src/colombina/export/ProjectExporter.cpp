@@ -1302,12 +1302,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             if (labels.size() == 1) {
                 bus = labels[0];
             } else {
+                // Somatório da faixa: soma PURO como no preview
+                // (AudioMixer:585-588) — normalize=0 (o default ÷N deixaria
+                // cada faixa com um divisor diferente = balanceamento errado,
+                // H3 do Relatorio-Audio-Paridade.md).
                 const QString tsrc = QStringLiteral("ta%1").arg(tIdx);
                 QString bIn;
                 for (const QString& l : labels) bIn += QStringLiteral("[%1]").arg(l);
                 fc << bIn
                     + QStringLiteral(
-                          "amix=inputs=%1:duration=longest:dropout_transition=0[%2]")
+                          "amix=inputs=%1:duration=longest:dropout_transition=0:"
+                          "normalize=0[%2]")
                           .arg(labels.size()).arg(tsrc);
                 bus = tsrc;
             }
@@ -1364,11 +1369,16 @@ QStringList ProjectExporter::buildCommand(const Project& project,
         } else {
             // Cada rótulo precisa dos colchetes ([t1][t2]...) senão o ffmpeg
             // interpreta o nome inteiro como um filtro inexistente.
+            // normalize=0: o default (÷inputs) dividiria o somatório final
+            // por N — o preview soma PURO (AudioMixer:626-632); com N
+            // diferente por projeto o nível sairia errado (H3 do
+            // Relatorio-Audio-Paridade.md).
             QString aIn;
             for (const QString& l : tlbl) aIn += QStringLiteral("[%1]").arg(l);
             fc << aIn
                 + QStringLiteral(
-                      "amix=inputs=%1:duration=longest:dropout_transition=0[aout]")
+                      "amix=inputs=%1:duration=longest:dropout_transition=0:"
+                      "normalize=0[aout]")
                       .arg(tlbl.size());
             aout = QStringLiteral("[aout]");
         }

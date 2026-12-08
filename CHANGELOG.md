@@ -713,9 +713,18 @@ de desempenho/robustez. Naipe continua **alpha**.
   constante (sem keyframes) segue sem `:eval=frame` — não há o que avaliar por
   quadro. Teste: `tst_exporter.cpp::audioEnvelopeEvaluatesPerFrame` (com
   envelope emite; sem envelope não emite).
-- Pendências da fase A: **A2** `normalize=0` nos `amix` (÷N quebra o
-  balanceamento entre faixas), **A3** ordem `loudnorm` × ganho (decisão de
-  som, **pendente do usuário**), **A4** dedupe de duplicatas, **A5** detalhes
+- **A2 — `normalize=0` em TODOS os `amix` de somatório** (H2... H3): o
+  default do ffmpeg divide o somatório por N — o preview soma **puro**
+  (`AudioMixer:585-588`/`:626-632`) — e N é diferente por faixa (voz 1,
+  música 3, efeitos 5) = cada faixa com um divisor diferente. Medido no
+  ffmpeg antes de mexer (T14): 2 inputs → **−24,1 dB** no default vs
+  **−18,1 dB** com `normalize=0` (delta exato do ÷2); 3 inputs somam como
+  soma pura. O dry/wet do reverb já tinha `normalize=0`; agora o somatório
+  **por faixa** e o **final** também. Teste:
+  `tst_exporter.cpp::audioMixSumsWithoutNormalization` (todo `amix=` do
+  grafo precisa declarar `normalize=0`).
+- Pendências da fase A: **A3** ordem `loudnorm` × ganho (decisão de som,
+  **pendente do usuário**), **A4** dedupe de duplicatas, **A5** detalhes
   de paridade, **B** teste de grafo de áudio rodando o ffmpeg real.
 
 **Motores (versões registradas no `Sobre`):**
