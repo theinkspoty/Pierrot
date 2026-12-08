@@ -699,6 +699,25 @@ de desempenho/robustez. Naipe continua **alpha**.
      contexto do `overlay` (só `main_w/overlay_w`).
   Repro do issue salvo em `~/Pierrot-medicoes/issue-gumduck-render-20261207.log`.
 
+### Áudio — paridade preview × export (branch `refactor/audio-sistema`, 2026-12-08)
+
+> Estudo prévio em `Arquivos/Relatorios/Relatorio-Audio-Paridade.md` (commit
+> `fc870e7`): 18 divergências entre os dois pipelines de áudio, hipóteses
+> H1–H6 rankeadas com medição no ffmpeg da máquina. A branch nasceu com o
+> estudo dentro — código só depois do relatório (regra 5).
+
+- **A1 — `volume` com envelope ganha `:eval=frame`** (H1 — causa nº1 do
+  "estava baixo na edição e saiu alto na exportação"): o filtro `volume` do
+  ffmpeg avalia a expressão **uma vez** (`eval` default `once`) e travava no
+  valor do **último keyframe**, enquanto o preview avalia por tick. Ganho
+  constante (sem keyframes) segue sem `:eval=frame` — não há o que avaliar por
+  quadro. Teste: `tst_exporter.cpp::audioEnvelopeEvaluatesPerFrame` (com
+  envelope emite; sem envelope não emite).
+- Pendências da fase A: **A2** `normalize=0` nos `amix` (÷N quebra o
+  balanceamento entre faixas), **A3** ordem `loudnorm` × ganho (decisão de
+  som, **pendente do usuário**), **A4** dedupe de duplicatas, **A5** detalhes
+  de paridade, **B** teste de grafo de áudio rodando o ffmpeg real.
+
 **Motores (versões registradas no `Sobre`):**
 
 - **Laartman 0.4 → 0.5** — VAAPI **em runtime** (`setHardwareDecodeEnabled`:

@@ -1217,7 +1217,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                         .arg(clipGain)
                         .arg(trackEnv ? kfExpr(ar.tr->kfVolume, ar.tr->volume, 0.0)
                                       : num(ar.trackVol));
-                fc.last().append(QStringLiteral(",volume='%1'").arg(gain));
+                // O filtro `volume` avalia a expressão UMA vez por padrão
+                // (eval=once) e trava no valor do ÚLTIMO keyframe; o preview
+                // avalia por tick. Com envelope, :eval=frame restaura a
+                // paridade preview×export (Relatorio-Audio-Paridade.md, H1)
+                // — sem ele, ducking que volta ao valor final exporta no
+                // nível do último keyframe ("estava baixo, saiu alto").
+                fc.last().append(QStringLiteral(",volume='%1'%2")
+                                     .arg(gain,
+                                          (clipEnv || trackEnv)
+                                              ? QStringLiteral(":eval=frame")
+                                              : QString()));
             }
             if (c->denoise)
                 fc.last().append(QStringLiteral(",afftdn=nr=%1")
