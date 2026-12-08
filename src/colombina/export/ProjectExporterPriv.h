@@ -429,10 +429,21 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
     // áudio: volume/pan; máscaras) e o preview usa kfValue(..., base, t) em
     // todos — o fix vale para todos. t < T0 → base; t == T0 → valor do 1º
     // key (início do segmento, igual ao preview).
+    // Fronteira do 1º key arredondada PRA FORA (mesma classe do S1): com
+    // `num()` de 3 casas o `lt` arredondava pra CIMA e o PRIMEIRO FRAME da
+    // animação caía no ramo "antes do 1º key" → clipe "resetado" por 1
+    // frame = animação começando1 frame atrasada (bug relatado pelo usuário;
+    // ~1/3 dos keyframes alinhados a frame em 30 fps, n≡2 mod 3). Piso no
+    // `lt` (a base nunca avança além do key) e teto no `lte` (V0 cobre o
+    // frame do key). Os demais `lte` são contínuos em valor — o segmento
+    // anterior termina exatamente no valor do key, então1 ms de deslocamento
+    // de fronteira ali é invisível.
+    const QString t0Floor = numFloor3(offset + ks[0].time);
+    const QString t0Ceil = numCeil3(offset + ks[0].time);
     QString e = QString("if(lt(t,%1),%2,if(lte(t,%3),%4")
-                    .arg(num(offset + ks[0].time))
+                    .arg(t0Floor)
                     .arg(num(base))
-                    .arg(num(offset + ks[0].time))
+                    .arg(t0Ceil)
                     .arg(num(ks[0].value));
     double pt = offset + ks[0].time;
     double pv = ks[0].value;

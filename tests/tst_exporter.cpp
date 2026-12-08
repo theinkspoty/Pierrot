@@ -296,12 +296,16 @@ void TestExporter::audioDuplicateGeometryDeduped() {
              qPrintable(QStringLiteral("clipe não relacionado sumiu: %1").arg(all)));
 }
 
-// A5 (H6, divergências #22 e #6 do relatório):
+// A5 (H6, divergências #22 e #6 do relatório) + correção de regressão:
 // (1) antes do 1º keyframe o preview devolve o valor BASE (kfValue:
 //     `t < first → base`) e o export segurava o valor do 1º key desde o
 //     início — kfExpr é compartilhado com vídeo/máscaras;
 // (2) pan com envelope no centro precisava dar ganho 1.0 como no preview
-//     (AudioMixer.h:570-576 |p| ≤ 1e-3 → unity), senão −3 dB.
+//     (AudioMixer.h:570-576 |p| ≤ 1e-3 → unity), senão −3 dB;
+// (3) a fronteira do 1º key é arredondada PRA FORA (piso no `lt`, teto no
+//     `lte`): com num() de 3 casas o lt arredondava pra cima e o primeiro
+//     FRAME da animação caía no ramo da base → "resetado" por 1 frame.
+//     Key em 2/30 = 0,06666…: piso = 0.066, teto = 0.067.
 void TestExporter::audioEnvelopeBaseAndPanCenter() {
     Project p;
     p.width = 1920; p.height = 1080; p.fps = 30.0;
@@ -318,7 +322,7 @@ void TestExporter::audioEnvelopeBaseAndPanCenter() {
     c.id = QStringLiteral("a1");
     c.mediaId = QStringLiteral("m1");
     c.pos = 0.0; c.dur = 4.0; c.in = 0.0;
-    c.kfVolume = {{1.0, 0.0}}; // base 1.0; antes de t=1 o preview toca 1.0
+    c.kfVolume = {{2.0 / 3.0, 0.0}}; // key no frame2: base 1.0 antes dele
     p.audioTracks[0].clips.append(c);
     // Pan: base 0.0 (centro) até t=5 → o aeval tem de dar unity lá.
     p.audioTracks[0].kfPan = {{5.0, -1.0}};
@@ -332,13 +336,14 @@ void TestExporter::audioEnvelopeBaseAndPanCenter() {
     QVERIFY2(!cmd.isEmpty(), qPrintable(error));
     const QString all = cmd.join(QLatin1Char(' '));
 
-    // (1) base antes do 1º key: if(lt(t,1.000),1.000,… — NÃO lte direto
-    // segurando o valor do key (0.000) desde o início.
-    QVERIFY2(all.contains(QStringLiteral("if(lt(t,1.000),1.000,")),
-             qPrintable(QStringLiteral("sem base antes do 1º key: %1").arg(all)));
-    QVERIFY2(!all.contains(QStringLiteral("volume='if(lte(t,1.000),0.000")),
-             qPrintable(QStringLiteral("antigo comportamento (segura o 1º key): %1")
-                            .arg(all)));
+    // (1) base antes do 1º key COM PISO: lt(t,0.066) — o frame 0,0667 não
+    // pode cair no ramo da base (seria "resetado" por 1 frame).
+    QVERIFY2(all.contains(QStringLiteral("if(lt(t,0.066),1.000,")),
+             qPrintable(QStringLiteral("fronteira sem piso: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("if(lte(t,0.067),")),
+             qPrintable(QStringLiteral("ramo V0 sem teto: %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("if(lt(t,0.067),")),
+             qPrintable(QStringLiteral("lt arredondado pra cima (bug): %1").arg(all)));
     // (2) pan com envelope: caso de centro (unity) presente no aeval.
     QVERIFY2(all.contains(QStringLiteral("aeval='val(0)*")),
              qPrintable(QStringLiteral("sem aeval de pan: %1").arg(all)));
