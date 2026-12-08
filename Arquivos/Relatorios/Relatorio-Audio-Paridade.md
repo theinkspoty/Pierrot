@@ -146,13 +146,14 @@ Ordem por risco × esforço — **um fix por vez, com teste** (regra 5).
 - **A3 — ordem `loudnorm` × ganho** (H2) — decidir: mover `loudnorm` ANTES do
   ganho ou remover por clipe (só master)? Exige decisão de produto + medição
   de loudness antes/depois. **Não fazer sem aprovação.**
-- **A4 — dedupe de duplicatas no export** (H4): o preview descarta a 2ª
-  cópia por GEOMETRIA — mesmo arquivo+stream com janelas de saída que se
-  interceptam (`AudioMixer.h:162-182`, `geomDup`; sobrevivente = 1º na ordem
-  faixa-de-áudio → id do clipe); o export soma tudo
-  (`ProjectExporter.cpp:305-314`) → até +6 dB e eco no mesmo conteúdo.
-  Implementar a mesma deduplicação na coleta `aclips`, **antes** da emissão
-  dos inputs, para os índices `inIdx` continuarem consistentes.
+- **A4 ✅ — dedupe de duplicatas no export** (H4) — commit `259b8b5`: o
+  preview descarta por GEOMETRIA — mesmo arquivo+stream com janelas de
+  saída que se interceptam (`AudioMixer.h:162-182`, `geomDup`; sobrevivente
+  = menor id); o export soma tudo → até +6 dB e eco. Implementado na coleta
+  `aclips` **antes** da emissão dos inputs (índices `inIdx` consistentes):
+  janela totalmente coberta → clipe descartado; parcial → gate por quadro
+  pós-`adelay` (`volume='if(between(t,…),1,0)':eval=frame`). T15: −6,0 dB
+  (1 peça) / −3,0 dB (2 peças) — deltas exatos.
 - **A5 — base do envelope antes do 1º key** (H6) + centro do pan com
   envelope — paridade de detalhe.
 

@@ -723,8 +723,16 @@ de desempenho/robustez. Naipe continua **alpha**.
   **por faixa** e o **final** também. Teste:
   `tst_exporter.cpp::audioMixSumsWithoutNormalization` (todo `amix=` do
   grafo precisa declarar `normalize=0`).
+- **A4 — dedupe de duplicatas no export** (H4) ✅ — commit `259b8b5`: o
+  preview descarta por GEOMETRIA (mesmo arquivo+stream com janelas que se
+  interceptam, vence o menor id — `AudioMixer.h:162-182`); o export somava
+  tudo → até +6 dB e eco. Agora a coleta `aclips` espelha a regra: cópia
+  totalmente coberta sai **sem input e sem cadeia**; parcialmente coberta
+  ganha **gate por quadro** (`volume='if(between(t,…),1,0)':eval=frame`
+  logo após o `adelay`). T15 no ffmpeg:1 peça −6,0 dB exato, 2 peças −3,0
+  dB exato. Teste: `audioDuplicateGeometryDeduped`.
 - Pendências da fase A: **A3** ordem `loudnorm` × ganho (decisão de som,
-  **pendente do usuário**), **A4** dedupe de duplicatas, **A5** detalhes
+  **pendente do usuário**), **A5** detalhes
   de paridade, **B** teste de grafo de áudio rodando o ffmpeg real.
 - **Fase D (novo, 2026-12-08) — ferramentas profissionais de áudio**
   (pedido do usuário): analisador de espectro ao fundo do EQ, nós numerados
