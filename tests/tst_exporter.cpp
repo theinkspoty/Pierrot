@@ -23,6 +23,7 @@ private slots:
     void transitionMotionDoesNotCrash();
     void audioEnvelopeEvaluatesPerFrame();
     void audioMixSumsWithoutNormalization();
+    void audioDuplicateGeometryDeduped();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -229,6 +230,68 @@ void TestExporter::audioMixSumsWithoutNormalization() {
     }
     QVERIFY2(mixes >= 2,
              qPrintable(QStringLiteral("esperava por-faixa + final: %1").arg(all)));
+}
+
+// A4 (H4): o preview descarta duplicatas de mídia sobreposta por GEOMETRIA
+// (AudioMixer.h:162-182 — mesmo arquivo+stream, janelas que se interceptam,
+// vence o menor id); o export somava tudo (+6 dB e eco). Regras:
+//  - cópia totalmente coberta → SEM input e SEM cadeia;
+//  - cópia parcialmente coberta → sobrevive só fora da janela da vencedora
+//    (gate between(t,…) na cadeia);
+//  - uso não sobreposto da mesma mídia → intocado.
+void TestExporter::audioDuplicateGeometryDeduped() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(true);
+    p.addTrack(true);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/audio.wav");
+    m.hasAudio = true;
+    m.audioStreams = 1;
+    m.duration = 10.0;
+    p.media.append(m);
+
+    const auto clip = [](const char* id, double pos, double dur, double vol) {
+        Clip c;
+        c.id = QString::fromLatin1(id);
+        c.mediaId = QStringLiteral("m1");
+        c.pos = pos; c.dur = dur; c.in = 0.0;
+        c.volume = vol;
+        return c;
+    };
+    // a1 [0,2] vence b1 [1,3] (menor id) → b1 janela parcial [2,3).
+    p.audioTracks[0].clips.append(clip("a1", 0.0, 2.0, 0.666));
+    p.audioTracks[1].clips.append(clip("b1", 1.0, 2.0, 0.555));
+    // c1 sem sobreposição → intocado.
+    p.audioTracks[1].clips.append(clip("c1", 4.0, 1.0, 0.444));
+    // d1 [6,8] vs e1 [6,8] (duplicata exata) → e1 descartada.
+    p.audioTracks[0].clips.append(clip("d1", 6.0, 2.0, 0.333));
+    p.audioTracks[1].clips.append(clip("e1", 6.0, 2.0, 0.222));
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.wav");
+    s.format = ExportSettings::WAV;
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // e1 descartada:4 inputs (a1, b1, c1, d1) e o volume 0.222 não aparece.
+    QCOMPARE(all.count(QStringLiteral("/fake/audio.wav")), 4);
+    QVERIFY2(!all.contains(QStringLiteral("0.222")),
+             qPrintable(QStringLiteral("duplicata exata sobreviveu: %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("0.333")) == false,
+             qPrintable(QStringLiteral("vencedora d1 sumiu: %1").arg(all)));
+    // b1 parcial: volume dela presente + gate da janela restante [2,3).
+    QVERIFY2(all.contains(QStringLiteral("0.555")),
+             qPrintable(QStringLiteral("b1 sumiu: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("between(t,2.000,3.000)")),
+             qPrintable(QStringLiteral("sem gate da janela parcial: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("0.666"))
+                 && all.contains(QStringLiteral("0.444")),
+             qPrintable(QStringLiteral("clipe não relacionado sumiu: %1").arg(all)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

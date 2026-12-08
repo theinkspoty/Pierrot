@@ -313,6 +313,66 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     std::sort(aclips.begin(), aclips.end(),
               [](const AudioClipRef& a, const AudioClipRef& b) { return a.c->pos < b.c->pos; });
 
+    // Dedupe por GEOMETRIA de mídia sobreposta — espelha a regra por tick do
+    // preview (AudioMixer.h:162-182 `geomDup`): entre cópias do MESMO
+    // arquivo+stream ativas no mesmo instante vence a de MENOR id e as
+    // demais não contribuem. Sem isto o export somava as cópias → até +6 dB
+    // e eco do mesmo conteúdo (H4 do Relatorio-Audio-Paridade.md).
+    //  - janela inteiramente coberta por cópias de maior prioridade → clipe
+    //    descartado (sem input, sem cadeia — os índices inIdx seguem certos);
+    //  - janela parcialmente coberta → gate de contribuição por quadro,
+    //    emitido na cadeia (clipGates, logo após o adelay).
+    QHash<QString, QVector<QPair<double, double>>> clipGates;
+    {
+        struct Geom { QString ps; double os, oe; };
+        // Prioridade = ordem do preview (key = id|stream; todas as faixas são
+        // de áudio aqui → menor id vence).
+        QVector<const Clip*> ord;
+        for (const AudioClipRef& a : aclips) ord.append(a.c);
+        std::sort(ord.begin(), ord.end(),
+                  [](const Clip* a, const Clip* b) { return a->id < b->id; });
+        QVector<Geom> kept; // janelas já resolvidas de cópias de maior prioridade
+        QSet<QString> drop;
+        for (const Clip* c : ord) {
+            const MediaItem* m = project.findMedia(c->mediaId);
+            if (!m) continue;
+            const QString ps = m->filePath + QLatin1Char('|')
+                             + QString::number(c->audioStreamIndex);
+            const double ws = c->pos, we = c->pos + c->dur;
+            // Peças da janela NÃO cobertas por cópias de maior prioridade.
+            QVector<QPair<double, double>> pieces{{ws, we}};
+            for (const Geom& g : kept) {
+                if (g.ps != ps || g.os >= we || g.oe <= ws) continue;
+                QVector<QPair<double, double>> next;
+                for (const auto& pc : pieces) {
+                    if (g.oe <= pc.first || g.os >= pc.second) {
+                        next.append(pc);
+                        continue;
+                    }
+                    if (g.os > pc.first) next.append({pc.first, g.os});
+                    if (g.oe < pc.second) next.append({g.oe, pc.second});
+                }
+                pieces = next;
+                if (pieces.isEmpty()) break;
+            }
+            if (pieces.isEmpty()) {
+                drop.insert(c->id); // janela inteira da cópia vencedora
+                continue;
+            }
+            kept.append({ps, ws, we});
+            const bool full = pieces.size() == 1
+                && pieces[0].first <= ws + 1e-9 && pieces[0].second >= we - 1e-9;
+            if (!full) clipGates.insert(c->id, pieces);
+        }
+        if (!drop.isEmpty()) {
+            aclips.erase(std::remove_if(aclips.begin(), aclips.end(),
+                                        [&](const AudioClipRef& a) {
+                                            return drop.contains(a.c->id);
+                                        }),
+                         aclips.end());
+        }
+    }
+
     // Crossfade de áudio: clipes de áudio que se sobrepõem na MESMA faixa
     // ganham fade-in (o da frente) e fade-out (o de trás) sobre a sobreposição,
     // acompanhando a transição de vídeo. audioFades[id] = {fadeIn, fadeOut}.
@@ -1195,6 +1255,22 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                          .arg(num(afIt->second)));
             }
             fc.last().append(QStringLiteral(",adelay=%1:all=1").arg(delayMs));
+            // A4 — gate de janela (dedupe por geometria, ver a coleta
+            // `aclips`): cópia parcialmente coberta por outra de menor id só
+            // contribui FORA da janela dela — a regra por tick do preview é
+            // "vence o menor id entre as ativas". `volume` com eval=frame
+            // abre/fecha a contribuição por quadro (`t` aqui já é o da
+            // timeline, pós-adelay); silêncio = não contribuir, como no
+            // preview, onde a fonte descartada nem existe.
+            const auto gateIt = clipGates.constFind(c->id);
+            if (gateIt != clipGates.cend()) {
+                QStringList alts;
+                for (const auto& w : gateIt.value())
+                    alts << QStringLiteral("between(t,%1,%2)")
+                                   .arg(num(w.first), num(w.second));
+                fc.last().append(QStringLiteral(",volume='if(%1,1,0)':eval=frame")
+                                     .arg(alts.join(QLatin1Char('+'))));
+            }
             // Lógica Vegas: volume efetivo = envelope do clipe (relativo, base 1.0)
             // × volume do clipe × envelope da faixa (tempo absoluto da timeline),
             // limitado a 200% como no preview. O preview aplica o mesmo produto
