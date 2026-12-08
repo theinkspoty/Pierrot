@@ -682,11 +682,22 @@ de desempenho/robustez. Naipe continua **alpha**.
   nada amarrava); (2) keyframe de escala **0** — o `w=0` do ffmpeg significa
   "manter a largura do input" (não zero) → primeiro quadro no tamanho cheio,
   seguintes escalados.
-- **Fix** (`ProjectExporter.cpp`): `pad` simétrico com bound do keyframe
-  (tamanho constante, geometria idêntica ao overlay do preview) + fator
-  mínimo `if(lt(x,0.001),0.001,x)` no caminho animado e substituição em
-  build time no estático. Repro do issue salvo em
-  `~/Pierrot-medicoes/issue-gumduck-render-20261207.log`.
+- **Fix** (`ProjectExporter.cpp`, solução fechada em 2026-12-08 com testes
+  reais no ffmpeg — espelho da cadeia gerada, T11/T12 ✅):
+  1. `scale w=0` vira fator mínimo `if(lt(x,0.001),0.001,x)` (`lt`/`if`
+     existem no eval; `min`/`max` não é garantido) e, no estático, 0 →
+     epsilon em build time;
+  2. o **`unpremultiply` anda para CIMA** (logo após o enquadramento —
+     entrada FIXA, aceito) e o `scale` animado vira o **último**
+     redimensionamento da cadeia;
+  3. logo depois a cadeia é **interrompida**: o conteúdo é composto
+     CENTRADO sobre um **canvas lavfi FIXO** (bound = máx do keyframe)
+     via `overlay` — único filtro que aceita tamanho variável.
+  Iterações descartadas com prova: `pad` depois do scale **rejeita**
+     entrada variável (T1 — era o fix anterior, morto aqui); `zoompan`
+     estica em z<1 e **zera o PTS** (T7/T9/T10); `iw/ih` não existe no
+     contexto do `overlay` (só `main_w/overlay_w`).
+  Repro do issue salvo em `~/Pierrot-medicoes/issue-gumduck-render-20261207.log`.
 
 **Motores (versões registradas no `Sobre`):**
 

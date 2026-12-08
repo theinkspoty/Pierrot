@@ -474,6 +474,13 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             vout = QStringLiteral("[bg0]");
         }
         int n = 0;
+        // Inputs já em args (índice = posição do "-i"); os canvases de
+        // escala animada são anexados DEPOIS (durante as cadeias),
+        // contíguos a partir de nInputs.
+        int nInputs = 0;
+        for (const QString& a : args)
+            if (a == QLatin1String("-i")) ++nInputs;
+        int nCanvases = 0;
         for (int i = 0; i < (int)vclips.size(); ++i) {
             const VideoClipRef& v = vclips[i];
             ++n;
@@ -740,38 +747,51 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     sxExpr = QStringLiteral("(%1)*(%2)").arg(sxExpr, transScaleExpr);
                     syExpr = QStringLiteral("(%1)*(%2)").arg(syExpr, transScaleExpr);
                 }
+                // (gate do unpremultiply tardio — ver baixo do bloco de escala)
+                bool chainVariesScale = false;
                 const bool hasAnim = !v.c->kfScale.isEmpty()
                     || xStretch || yStretch || !transScaleExpr.isEmpty();
+                chainVariesScale = false;
                 if (hasAnim) {
-                    // ── Fix do issue de export (gumduck, 2026-12-07) ──────────
-                    // (a) Fator mínimo: no ffmpeg `scale w=0/h=0` NÃO é "zero"
-                    //     — é "manter a dimensão do INPUT". Keyframe de escala
-                    //     0 (clipe nasce invisível, ex.: pop-in) virava um
-                    //     quadro NO TAMANHO CHEIO do input.
-                    // (b) Tamanho CONSTANTE do stream: com escala animada e sem
-                    //     rotação o `scale` devolve quadros de tamanhos
-                    //     diferentes → o `unpremultiply` seguinte aborta com
-                    //     "Frame size or format changed without filter graph
-                    //     reinitialization" e a exportação morre em 234 (nada
-                    //     gravado). Com rotação o `rotate` já amarra o canvas
-                    //     (ow/oh fixos, calculados já com o bound da escala);
-                    //     aqui o `pad` simétrico faz o mesmo papel.
+                    // ── Fix do issue de export (gumduck 2026-12-07; solução
+                    //    fechada com testes reais no ffmpeg em 2026-12-08) ────
+                    // (a) `scale w=0/h=0` NÃO é "zero" no ffmpeg — é "manter
+                    //     a dimensão do INPUT" (keyframe de escala 0 = clipe
+                    //     invisível virava um quadro NO TAMANHO CHEIO). Clamp
+                    //     if(lt(x,0.001),0.001,x): `lt`/`if` existem no eval;
+                    //     `min`/`max` não é garantido em toda versão.
+                    // (b) Escala ANIMADA devolve tamanhos DIFERENTES por quadro;
+                    //     testado no ffmpeg: `fade`/`eq`/`unpremultiply`/`pad`
+                    //     REJEITAM entrada variável ("Frame size or format
+                    //     changed..." → exportação morre em 234, nada gravado);
+                    //     só `overlay`/`format` aceitam (T2). `zoompan` seria o
+                    //     candidato natural, mas z<1 ESTICA o conteúdo e ele ZERA
+                    //     o PTS (T7/T9/T10 — descartado).
+                    // (c) Solução: o `unpremultiply` anda para CIMA (logo após o
+                    //     enquadramento, entrada FIXA ✓ — vira no-op útil pra
+                    //     texto, que não tem enquadramento) e o `scale` animado
+                    //     vira o ÚLTIMO redimensionamento; logo depois a cadeia é
+                    //     interrompida e o conteúdo é composto CENTRADO sobre um
+                    //     canvas lavfi FIXO (máx do keyframe) via `overlay` —
+                    //     único aceitador de tamanho variável. Centro transitivo
+                    //     = geometria idêntica ao preview; PTS intocado; `rotate`
+                    //     e os filtros seguem recebendo tamanho FIXO.
+                    const bool factorVaries = (v.c->kfScale.size() >= 2)
+                        || (v.c->kfScaleX.size() >= 2)
+                        || (v.c->kfScaleY.size() >= 2)
+                        || !transScaleExpr.isEmpty();
+                    chainVariesScale = factorVaries;
+                    if (factorVaries && premultiplied)
+                        fc.last().append(QStringLiteral(",unpremultiply=inplace=1,format=rgba"));
                     const auto clampEps = [](const QString& e) {
-                        // if(lt(x,0.001),0.001,x) — `lt`/`if` existem no eval
-                        // do ffmpeg; min/max não é garantido em toda versão.
                         return QStringLiteral("if(lt((%1),%2),%2,(%1))")
                             .replace(QStringLiteral("%1"), e)
                             .replace(QStringLiteral("%2"), QStringLiteral("0.001"));
                     };
                     fc.last().append(QStringLiteral(",scale=w='iw*%1':h='ih*%2':eval=frame")
                                          .arg(clampEps(sxExpr), clampEps(syExpr)));
-                    const bool clipRotates = v.c->rotation != 0.0
-                        || !v.c->kfRotation.isEmpty()
-                        || (hasTrans && transType == QStringLiteral("spin")
-                            && transIntensity != 0.0);
-                    if (!clipRotates) {
-                        // Bound do pad = máximo do keyframe × transição
-                        // (keyframes são lineares — mesma conta de rotDims).
+                    // Fator constante = saída fixa → a cadeia original já basta.
+                    if (factorVaries) {
                         const double tMax =
                             transScaleExpr.isEmpty() ? 1.0 : (1.0 + transScaleAmt);
                         const double animMaxX = tMax
@@ -781,13 +801,25 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                             * std::max(1.0, maxAbsKf(v.c->kfScale, v.c->scale)
                                          * maxAbsKf(v.c->kfScaleY, v.c->scaleY));
                         const auto evenUp = [](double d) { return ((int)std::ceil(d / 2.0)) * 2; };
-                        const int padW = evenUp(W * animMaxX);
-                        const int padH = evenUp(H * animMaxY);
-                        // Pad SIMÉTRICO: conteúdo centralizado → o overlay
-                        // continua centrando igual (geometria = preview).
+                        const int cvW = evenUp(W * animMaxX);
+                        const int cvH = evenUp(H * animMaxY);
+                        // Input extra: canvas transparente no tamanho do bound
+                        // (keyframes lineares não estouram o máximo — mesma
+                        // conta de rotDims). Índice contíguo: não desloca nenhum
+                        // input já referenciado por índice.
+                        const int cvIdx = nInputs + nCanvases;
+                        ++nCanvases;
+                        args << "-f" << "lavfi"
+                             << "-i" << QString("color=c=black@0.0:s=%1x%2:r=%3:d=%4,format=rgba")
+                                        .arg(cvW).arg(cvH).arg(FPS).arg(num(total));
+                        // Fecha a cadeia no `scale` ([pxN]) e compõe o conteúdo
+                        // CENTRADO (main_w/overlay_w — `iw` NÃO existe no
+                        // contexto do overlay, só pad); os `,` seguintes seguem
+                        // encadeados na SAÍDA do overlay; o label final da
+                        // cadeia fecha essa saída.
                         fc.last().append(QStringLiteral(
-                            ",pad=w=%1:h=%2:x='(%3-iw)/2':y='(%4-ih)/2':color=black@0")
-                            .arg(padW).arg(padH).arg(padW).arg(padH));
+                            "[px%1];[%2:v][px%3]overlay=x='(main_w-overlay_w)/2':y='(main_h-overlay_h)/2':eof_action=pass")
+                            .arg(inIdx).arg(cvIdx).arg(inIdx));
                     }
                 } else {
                     // Fator estático: 0 vira epsilon em BUILD time (mesma
@@ -863,7 +895,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // rgba empacotado de volta para os filtros seguintes negociarem
             // formato com alpha garantido (sem isso a camada podia virar uma
             // máscara opaca sobre o que está por baixo).
-            if (premultiplied)
+            if (premultiplied && !chainVariesScale)
                 fc.last().append(QLatin1Char(',') + QStringLiteral("unpremultiply=inplace=1,format=rgba"));
             // Texto: fade por ALPHA (não para preto), senão a camada transparente
             // viraria um quadrado preto durante o fade. Imagens (PNG/WebP) também
