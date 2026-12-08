@@ -1323,10 +1323,18 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             if (trackPanEnv) {
                 const QString pExpr =
                     QStringLiteral("clip(%1,-1,1)").arg(kfExpr(ar.tr->kfPan, ar.tr->pan, 0.0));
+                // Centro = ganho 1.0 como no preview (AudioMixer.h:570-576:
+                // |p| ≤ 1e-3 → unity). Sem este caso o sqrt(0.5) deixava o
+                // pan zerado em −3 dB no export (H6/#6).
+                const QString gL =
+                    QStringLiteral("if(lte(abs((%1)),0.001),1,sqrt((1-(%1))*0.5))")
+                        .arg(pExpr);
+                const QString gR =
+                    QStringLiteral("if(lte(abs((%1)),0.001),1,sqrt((1+(%1))*0.5))")
+                        .arg(pExpr);
                 fc.last().append(
-                    QStringLiteral(",aeval='val(0)*sqrt((1-(%1))*0.5)|val(1)*sqrt((1+(%1))*0.5)'")
-                        .arg(pExpr));
-            } else if (std::fabs(ar.trackPan) > 0.01) {
+                    QStringLiteral(",aeval='val(0)*%1|val(1)*%2'").arg(gL, gR));
+            } else if (std::fabs(ar.trackPan) > 1e-3) {
                 const double gL = std::sqrt(std::max(0.0, (1.0 - ar.trackPan) * 0.5));
                 const double gR = std::sqrt(std::max(0.0, (1.0 + ar.trackPan) * 0.5));
                 fc.last().append(QStringLiteral(",aeval='val(0)*%1|val(1)*%2'")

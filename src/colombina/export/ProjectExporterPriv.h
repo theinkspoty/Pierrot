@@ -404,8 +404,18 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
     std::sort(sorted.begin(), sorted.end(),
               [](const Keyframe& a, const Keyframe& b) { return a.time < b.time; });
     const QVector<Keyframe>& ks = sorted;
-    QString e = QString("if(lte(t,%1),%2")
-                    .arg(num(offset + ks[0].time)).arg(num(ks[0].value));
+    // Antes do 1º keyframe o preview devolve o valor BASE (kfValue:
+    // `t < keys.first().time → base`); o export segurava o valor do 1º key
+    // desde o início do clipe — divergência H6/#22 do Relatorio-Audio-
+    // Paridade.md. kfExpr é compartilhado (vídeo: escala/rotação/tx/ty;
+    // áudio: volume/pan; máscaras) e o preview usa kfValue(..., base, t) em
+    // todos — o fix vale para todos. t < T0 → base; t == T0 → valor do 1º
+    // key (início do segmento, igual ao preview).
+    QString e = QString("if(lt(t,%1),%2,if(lte(t,%3),%4")
+                    .arg(num(offset + ks[0].time))
+                    .arg(num(base))
+                    .arg(num(offset + ks[0].time))
+                    .arg(num(ks[0].value));
     double pt = offset + ks[0].time;
     double pv = ks[0].value;
     for (int i = 1; i < ks.size(); ++i) {
@@ -471,7 +481,7 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
         pv = v;
     }
     e += QString(",%1").arg(num(pv));
-    e += QString(ks.size(), QLatin1Char(')'));
+    e += QString(ks.size() + 1, QLatin1Char(')'));
     return e;
 }
 

@@ -24,6 +24,7 @@ private slots:
     void audioEnvelopeEvaluatesPerFrame();
     void audioMixSumsWithoutNormalization();
     void audioDuplicateGeometryDeduped();
+    void audioEnvelopeBaseAndPanCenter();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -292,6 +293,56 @@ void TestExporter::audioDuplicateGeometryDeduped() {
     QVERIFY2(all.contains(QStringLiteral("0.666"))
                  && all.contains(QStringLiteral("0.444")),
              qPrintable(QStringLiteral("clipe não relacionado sumiu: %1").arg(all)));
+}
+
+// A5 (H6, divergências #22 e #6 do relatório):
+// (1) antes do 1º keyframe o preview devolve o valor BASE (kfValue:
+//     `t < first → base`) e o export segurava o valor do 1º key desde o
+//     início — kfExpr é compartilhado com vídeo/máscaras;
+// (2) pan com envelope no centro precisava dar ganho 1.0 como no preview
+//     (AudioMixer.h:570-576 |p| ≤ 1e-3 → unity), senão −3 dB.
+void TestExporter::audioEnvelopeBaseAndPanCenter() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(true);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/audio.wav");
+    m.hasAudio = true;
+    m.audioStreams = 1;
+    m.duration = 8.0;
+    p.media.append(m);
+
+    Clip c;
+    c.id = QStringLiteral("a1");
+    c.mediaId = QStringLiteral("m1");
+    c.pos = 0.0; c.dur = 4.0; c.in = 0.0;
+    c.kfVolume = {{1.0, 0.0}}; // base 1.0; antes de t=1 o preview toca 1.0
+    p.audioTracks[0].clips.append(c);
+    // Pan: base 0.0 (centro) até t=5 → o aeval tem de dar unity lá.
+    p.audioTracks[0].kfPan = {{5.0, -1.0}};
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.wav");
+    s.format = ExportSettings::WAV;
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // (1) base antes do 1º key: if(lt(t,1.000),1.000,… — NÃO lte direto
+    // segurando o valor do key (0.000) desde o início.
+    QVERIFY2(all.contains(QStringLiteral("if(lt(t,1.000),1.000,")),
+             qPrintable(QStringLiteral("sem base antes do 1º key: %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("volume='if(lte(t,1.000),0.000")),
+             qPrintable(QStringLiteral("antigo comportamento (segura o 1º key): %1")
+                            .arg(all)));
+    // (2) pan com envelope: caso de centro (unity) presente no aeval.
+    QVERIFY2(all.contains(QStringLiteral("aeval='val(0)*")),
+             qPrintable(QStringLiteral("sem aeval de pan: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("0.001),1,sqrt")),
+             qPrintable(QStringLiteral("sem caso de centro do pan: %1").arg(all)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de
