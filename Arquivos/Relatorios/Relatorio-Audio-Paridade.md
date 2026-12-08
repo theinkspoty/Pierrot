@@ -154,8 +154,14 @@ Ordem por risco × esforço — **um fix por vez, com teste** (regra 5).
   janela totalmente coberta → clipe descartado; parcial → gate por quadro
   pós-`adelay` (`volume='if(between(t,…),1,0)':eval=frame`). T15: −6,0 dB
   (1 peça) / −3,0 dB (2 peças) — deltas exatos.
-- **A5 — base do envelope antes do 1º key** (H6) + centro do pan com
-  envelope — paridade de detalhe.
+- **A5 ✅ — base do envelope antes do 1º key** (H6, #22) + **centro do pan
+  com envelope** (#6) — commit `a3c4355`: `kfExpr` agora devolve a BASE
+  antes do 1º key (`if(lt(t,T0),BASE,if(lte(t,T0),V0,…))`, igual ao
+  `kfValue` do preview — vale pra vídeo/áudio/máscaras, é compartilhado);
+  pan com envelope com caso de centro = unity (era −3 dB; limiar 1e-3 do
+  preview também no ramo estático). T16: −27,0 dB vs esperado −27,1
+  (controle antigo = silêncio); centro −21,1 = baseline. Teste:
+  `audioEnvelopeBaseAndPanCenter`.
 
 ### Fase B — Testes
 

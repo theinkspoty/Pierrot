@@ -731,9 +731,18 @@ de desempenho/robustez. Naipe continua **alpha**.
   ganha **gate por quadro** (`volume='if(between(t,…),1,0)':eval=frame`
   logo após o `adelay`). T15 no ffmpeg:1 peça −6,0 dB exato, 2 peças −3,0
   dB exato. Teste: `audioDuplicateGeometryDeduped`.
+- **A5 — base do envelope antes do 1º key + centro do pan** (H6, #22/#6)
+  ✅ — commit `a3c4355`: `kfExpr` segurava o valor do 1º key desde o início
+  (o preview devolve a **base** — `kfValue: t < first → base`); como é
+  compartilhado, o fix vale pra vídeo (escala/rotação/tx/ty), áudio e
+  máscaras. Pan com envelope ganhou o caso de **centro = unity** (era
+  −3 dB; preview: `|p| ≤ 1e-3 → 1.0`) e o ramo estático passou ao limiar
+  1e-3. T16: −27,0 dB (esperado −27,1; controle com a expressão antiga =
+  silêncio) e centro −21,1 = baseline exato. Teste:
+  `audioEnvelopeBaseAndPanCenter`.
 - Pendências da fase A: **A3** ordem `loudnorm` × ganho (decisão de som,
-  **pendente do usuário**), **A5** detalhes
-  de paridade, **B** teste de grafo de áudio rodando o ffmpeg real.
+  **pendente do usuário**),
+  **B** teste de grafo de áudio rodando o ffmpeg real.
 - **Fase D (novo, 2026-12-08) — ferramentas profissionais de áudio**
   (pedido do usuário): analisador de espectro ao fundo do EQ, nós numerados
   + rótulos de faixa (SUB..AGUDOS), tipos LPF/HPF/notch (DSP+export+UI),
