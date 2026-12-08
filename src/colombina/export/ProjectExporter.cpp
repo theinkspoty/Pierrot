@@ -727,6 +727,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             const QString transScaleExpr = transScaleAmt > 0.0
                 ? QStringLiteral("(1+%1*(1-(%2)))").arg(num(transScaleAmt)).arg(transEased)
                 : QString();
+            // (gate do unpremultiply tardio — declarado AQUI porque é lido
+            // depois do bloco de escala/rotação, embaixo do fade)
+            bool chainVariesScale = false;
             if (v.c->scale != 1.0 || !v.c->kfScale.isEmpty() || xStretch || yStretch
                 || !transScaleExpr.isEmpty()) {
                 QString sxExpr =
@@ -747,11 +750,8 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     sxExpr = QStringLiteral("(%1)*(%2)").arg(sxExpr, transScaleExpr);
                     syExpr = QStringLiteral("(%1)*(%2)").arg(syExpr, transScaleExpr);
                 }
-                // (gate do unpremultiply tardio — ver baixo do bloco de escala)
-                bool chainVariesScale = false;
                 const bool hasAnim = !v.c->kfScale.isEmpty()
                     || xStretch || yStretch || !transScaleExpr.isEmpty();
-                chainVariesScale = false;
                 if (hasAnim) {
                     // ── Fix do issue de export (gumduck 2026-12-07; solução
                     //    fechada com testes reais no ffmpeg em 2026-12-08) ────
