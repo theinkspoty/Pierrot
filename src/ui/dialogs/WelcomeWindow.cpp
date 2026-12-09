@@ -486,7 +486,7 @@ void WelcomeWindow::buildUi() {
         "QGroupBox{background:%9; border:1px solid %17; border-radius:6px;"
         " margin-top:16px; padding:14px 12px 12px 12px;}"
         "QGroupBox::title{subcontrol-origin:margin; left:12px; top:1px;"
-        " padding:0 6px; color:%10; font-weight:600; font-size:12px;}"
+        " padding:0 6px; color:%10; font-weight:600; font-size:11px;}"
         "QPushButton#primaryButton{background:%11; color:%12; border:none;"
         " border-radius:4px; padding:9px 22px; font-weight:600;}"
         "QPushButton#primaryButton:hover{background:%13;}"

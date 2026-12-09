@@ -1,6 +1,7 @@
 // Pierrot — editor de vídeo
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/panels/ColorDock.h"
+#include "ui/core/Theme.h"
 #include "ui/panels/ColorWheel.h"
 #include "ui/timeline/TimelineWidget.h"
 #include "ui/monitor/PreviewWidget.h"
@@ -127,7 +128,7 @@ void ColorDock::buildUi() {
     }
 
     m_status = new QLabel(tr("Selecione um clipe na timeline."), this);
-    m_status->setStyleSheet(QStringLiteral("color:#9a9aa4;"));
+    m_status->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
     root->addWidget(m_status);
 
     initBuiltInLooks();
@@ -215,7 +216,7 @@ void ColorDock::buildLooksTab(QWidget* parent) {
     root->addLayout(top);
 
     auto* hint = new QLabel(tr("Clique para aplicar ao clipe selecionado."), parent);
-    hint->setStyleSheet(QStringLiteral("color:#9a9aa4;"));
+    hint->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
     root->addWidget(hint);
 
     m_looksScroll = new QScrollArea(parent);

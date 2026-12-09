@@ -87,7 +87,7 @@ void PantaloneWidget::paintKeyframeStrip(QWidget* view) {
 
     // Fundo, divisores e rótulos das pistas.
     QFont lf = view->font();
-    lf.setPointSize(8);
+    lf.setPointSize(ThemeFont::smPt);
     p.setFont(lf);
     for (int i = 0; i < 3; ++i) {
         const int top = i * laneH;

@@ -629,7 +629,7 @@ VelocityEditorWidget::VelocityEditorWidget(QWidget* parent) : QWidget(parent) {
     lay->addWidget(m_canvas, 1);
 
     m_info = new QLabel(this);
-    m_info->setStyleSheet(QStringLiteral("color:#888;"));
+    m_info->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
     m_info->setText(tr("Clique no gráfico para criar keyframes; arraste para mover; "
                        "duplo clique remove. Export usa a mesma curva (pré-render)."));
     lay->addWidget(m_info);

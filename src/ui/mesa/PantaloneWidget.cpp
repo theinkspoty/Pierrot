@@ -85,7 +85,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         b->setCursor(Qt::PointingHandCursor);
         b->setToolTip(tr("Redefinir esta propriedade"));
         b->setStyleSheet(QStringLiteral(
-            "QToolButton{color:%1; border:none; background:transparent; font-size:13px;}"
+            "QToolButton{color:%1; border:none; background:transparent; font-size:14px;}"
             "QToolButton:hover{color:%2;}")
             .arg(themeColors().iconMuted.name(),
                  themeColors().accent.name()));

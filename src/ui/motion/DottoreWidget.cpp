@@ -389,7 +389,7 @@ DottoreWidget::DottoreWidget(QWidget* parent) : QWidget(parent) {
     root->addWidget(m_autoBtn);
 
     m_info = new QLabel(tr("Arraste = mover · cantos = escala · alça do topo = girar"), this);
-    m_info->setStyleSheet(QStringLiteral("color:#888;"));
+    m_info->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
     m_info->setWordWrap(true);
     root->addWidget(m_info);
 

@@ -1315,7 +1315,7 @@ void TimelineWidget::beginTrackRename(int row, bool audio) {
         const QColor& bd = themeColors().accent;
         m_trackRename->setStyleSheet(QStringLiteral(
             "QLineEdit{background:%1;color:%2;border:1px solid %3;"
-            "padding:0;font-size:9pt;font-weight:bold;}")
+            "padding:0;font-size:11px;font-weight:bold;}")
             .arg(bg.name(), fg.name(), bd.name()));
     }
     m_trackRename->setText(trk->name);

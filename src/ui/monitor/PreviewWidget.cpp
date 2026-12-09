@@ -160,7 +160,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     m_timeLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     QFont tcFont = m_timeLabel->font();
     tcFont.setFamily(QStringLiteral("Consolas, Menlo, DejaVu Sans Mono, monospace"));
-    tcFont.setPointSize(11);
+    tcFont.setPointSize(ThemeFont::lgPt);
     tcFont.setBold(true);
     m_timeLabel->setFont(tcFont);
     refreshTimeLabelStyle();
@@ -169,7 +169,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // Rótulo da sequência no topo, como o "Program: <nome>" do Premiere.
     m_programLabel = new QLabel(tr("Program: "), this);
     QFont pf = m_programLabel->font();
-    pf.setPointSize(9);
+    pf.setPointSize(ThemeFont::mdPt);
     pf.setBold(true);
     m_programLabel->setFont(pf);
     m_programLabel->setStyleSheet(

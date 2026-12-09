@@ -4,6 +4,7 @@
 // Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
 
 #include "ui/audio/MixerWidget.h"
+#include "ui/core/Theme.h"
 #include "ui/monitor/PreviewWidget.h"
 #include "colombina/models/Project.h"
 
@@ -32,6 +33,7 @@ namespace MixerTheme {
     static const QColor bgDark{0x1a, 0x1a, 0x1a};    // fundo do painel
     static const QColor stripBg{0x24, 0x24, 0x24};    // fundo do strip (#24)
     static const QColor separator{0x32, 0x32, 0x32};  // linha à direita do strip
+    static const QColor btnBorder{0x4a, 0x4a, 0x4a};  // borda dos botões M/S/fx
     static const QColor textMain{0xd1, 0xd1, 0xd1};
     static const QColor textDim{0x82, 0x82, 0x82};
     static const QColor accent{0x2f, 0x6b, 0xdf};     // destaque do cap quando tocado
@@ -49,6 +51,7 @@ namespace MixerTheme {
     static const QColor soloOn{0xf0, 0xf0, 0x4f};      // S amarelo
     static const QColor knobRing{0xb0, 0xb0, 0xb0};
     static const QColor darkSeg{0x30, 0x30, 0x30};     // clip light apagada
+    static const QColor scrollHandle{0x55, 0x55, 0x55}; // alça da scrollbar do strip
 }
 
 // Lei de taper do fader (filmcraft): mais curso em torno da unidade.
@@ -81,7 +84,7 @@ static double posToDb(double p) {
 
 static QFont smallFont() {
     QFont f;
-    f.setPixelSize(8);
+    f.setPixelSize(ThemeFont::micro);
     return f;
 }
 
@@ -134,6 +137,21 @@ void VuMeter::paintEvent(QPaintEvent*) {
     const QRect r = rect();
     const int w = r.width();
 
+    // Cor do degradê em função da altura (verde → amarelo >-12 → vermelho >-3).
+    auto ramp = [](float f1) -> QColor {
+        const float dbHere = -60.0f + f1 * 60.0f;
+        if (dbHere > -3.0f) return MixerTheme::meterRed;
+        if (dbHere > -12.0f) return MixerTheme::meterYellow;
+        const float k = std::clamp(f1 / 0.8f, 0.0f, 1.0f);
+        return QColor::fromRgbF(
+            MixerTheme::meterGreenA.redF()
+                + (MixerTheme::meterGreenB.redF() - MixerTheme::meterGreenA.redF()) * k,
+            MixerTheme::meterGreenA.greenF()
+                + (MixerTheme::meterGreenB.greenF() - MixerTheme::meterGreenA.greenF()) * k,
+            MixerTheme::meterGreenA.blueF()
+                + (MixerTheme::meterGreenB.blueF() - MixerTheme::meterGreenA.blueF()) * k);
+    };
+
     // Clip light (4px no topo).
     QColor clipCol = (m_peakDb >= -0.1f) ? MixerTheme::danger : MixerTheme::darkSeg;
     p.fillRect(QRect(r.x(), r.y(), w, 4), clipCol);
@@ -141,6 +159,24 @@ void VuMeter::paintEvent(QPaintEvent*) {
     // Fundo da barra.
     const QRect bar(r.x(), r.y() + 6, w, r.height() - 6);
     p.fillRect(bar, MixerTheme::vuBg);
+
+    // Escala SEMPRE acesa (estilo Vegas/Premiere — pedido2026-12-09:
+    // "mixer ainda precisa melhorar a aparência"): o degradê completo em
+    // tom apagado arma o meter em repouso; o sinal ativo pinta por cima
+    // em brilho total. Sem isto o mixer parecia desligado em edição.
+    {
+        const int n = 30;
+        for (int i = 0; i < n; ++i) {
+            const float f0 = float(i) / n;
+            const float f1 = float(i + 1) / n;
+            const int y1 = bar.bottom() - int(f0 * bar.height());
+            const int y0 = bar.bottom() - int(f1 * bar.height());
+            if (y0 >= y1) continue;
+            QColor c = ramp(f1);
+            c.setAlpha(56);
+            p.fillRect(QRect(r.x(), y0, w, y1 - y0), c);
+        }
+    }
 
     // Barra contínua com gradiente (Premiere: verde → amarelo → vermelho).
     const float level = meterNormDb(m_db);
@@ -154,19 +190,7 @@ void VuMeter::paintEvent(QPaintEvent*) {
             const int y1 = bar.bottom() - int(f0 * bar.height());
             const int y0 = bar.bottom() - qMin(int(f1 * bar.height()), int(bh));
             if (y0 >= y1) continue;
-            const float dbHere = -60.0f + f1 * 60.0f;
-            QColor c;
-            if (dbHere > -3.0f) {
-                c = MixerTheme::meterRed;
-            } else if (dbHere > -12.0f) {
-                c = MixerTheme::meterYellow;
-            } else {
-                const float k = std::clamp(f1 / 0.8f, 0.0f, 1.0f);
-                c = QColor::fromRgbF(MixerTheme::meterGreenA.redF() + (MixerTheme::meterGreenB.redF() - MixerTheme::meterGreenA.redF()) * k,
-                                     MixerTheme::meterGreenA.greenF() + (MixerTheme::meterGreenB.greenF() - MixerTheme::meterGreenA.greenF()) * k,
-                                     MixerTheme::meterGreenA.blueF() + (MixerTheme::meterGreenB.blueF() - MixerTheme::meterGreenA.blueF()) * k);
-            }
-            p.fillRect(QRect(r.x(), y0, w, y1 - y0), c);
+            p.fillRect(QRect(r.x(), y0, w, y1 - y0), ramp(f1));
         }
     }
 
@@ -203,7 +227,9 @@ void MeterScale::paintEvent(QPaintEvent*) {
                        Qt::AlignRight | Qt::AlignVCenter, QString::number(d));
         }
     }
-    p.drawText(QRectF(0, 0, width(), 6), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("dB"));
+    // Sem header "dB" aqui: ele encostava na luz de clip escura do meter ao
+    // lado e formava um "- dB" ilegível. A unidade já aparece na escala do
+    // fader (à esquerda).
 }
 
 // ══════════════════════════════════════════════════════════════════════
@@ -448,10 +474,10 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
     setStyleSheet(QStringLiteral(
         "MixerStrip { background-color: %1; border-right: 1px solid %2; }"
         "QPushButton { background-color: transparent; color: %3;"
-        "  border: 1px solid #4a4a4a; border-radius: 2px; font-size: 9px;"
+        "  border: 1px solid %4; border-radius: 2px; font-size:9px;"
         "  font-weight: bold; padding: 0; }"
     ).arg(MixerTheme::stripBg.name(), MixerTheme::separator.name(),
-          MixerTheme::textMain.name()));
+          MixerTheme::textMain.name(), MixerTheme::btnBorder.name()));
     // Faixas: largura do filmcraft (~98px) para áudio/master que têm escala;
     // de vídeo, mais estreitas (sem escala de meter).
     setFixedWidth(isMaster || isAudio ? 100 : 74);
@@ -463,7 +489,7 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
     // Nome da faixa.
     auto* nameLabel = new QLabel(isMaster ? tr("Mix") : name);
     nameLabel->setAlignment(Qt::AlignCenter);
-    nameLabel->setStyleSheet(QStringLiteral("color: %1; font-size: 8px; font-weight: bold;")
+    nameLabel->setStyleSheet(QStringLiteral("color: %1; font-size:9px; font-weight: bold;")
                                 .arg(MixerTheme::textMain.name()));
     nameLabel->setMaximumHeight(14);
     nameLabel->setToolTip(name);
@@ -569,7 +595,7 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
     // Label de volume em dB.
     m_volLabel = new QLabel(QStringLiteral("0.0 dB"));
     m_volLabel->setAlignment(Qt::AlignCenter);
-    m_volLabel->setStyleSheet(QStringLiteral("color: %1; font-size: 8px;")
+    m_volLabel->setStyleSheet(QStringLiteral("color: %1; font-size:9px;")
                                   .arg(MixerTheme::textDim.name()));
     m_volLabel->setMaximumHeight(13);
     lay->addWidget(m_volLabel);
@@ -691,9 +717,9 @@ MixerWidget::MixerWidget(QWidget* parent) : QWidget(parent) {
     m_scrollArea->setStyleSheet(QStringLiteral(
         "QScrollArea { background-color: %1; border: none; }"
         "QScrollBar:horizontal { background: %1; height: 8px; }"
-        "QScrollBar::handle:horizontal { background: #555; border-radius: 3px; }"
+        "QScrollBar::handle:horizontal { background: %2; border-radius: 3px; }"
         "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }")
-        .arg(MixerTheme::bgDark.name()));
+        .arg(MixerTheme::bgDark.name(), MixerTheme::scrollHandle.name()));
 
     auto* container = new QWidget;
     container->setStyleSheet(QStringLiteral("background-color: %1;").arg(MixerTheme::bgDark.name()));

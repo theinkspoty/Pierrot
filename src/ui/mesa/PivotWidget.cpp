@@ -699,7 +699,7 @@ PivotWidget::PivotWidget(QWidget* parent) : QWidget(parent) {
     m_kfStrip = kfStrip;
 
     m_info = new QLabel(this);
-    m_info->setStyleSheet(QStringLiteral("color:#888;"));
+    m_info->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
     m_info->setText(tr("Selecione um clipe. Arraste=girar · Mover/H/V/Z=posição "
                          "· setas=nudge (Shift=10px) · Ctrl=escala/snap"));
     lay->addWidget(m_info);

@@ -299,7 +299,7 @@ void PreviewMonitor::drawTimecode(QPainter& p) {
     const QRect vp = viewportRect();
     QFont f = font();
     f.setFamily(QStringLiteral("Consolas, Menlo, DejaVu Sans Mono, monospace"));
-    f.setPointSize(11);
+    f.setPointSize(ThemeFont::lgPt);
     f.setBold(true);
     p.setFont(f);
     const QString txt = timecodeText();

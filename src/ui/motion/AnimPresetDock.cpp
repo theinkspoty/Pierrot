@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui/motion/AnimPresetDock.h"
+#include "ui/core/Theme.h"
 #include "ui/timeline/TimelineWidget.h"
 #include "colombina/models/Project.h"
 #include "colombina/render/Transition.h"
@@ -848,14 +849,14 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        p.setPen(QPen(m_hover ? QColor("#5a6478") : QColor("#343b48"), 1));
-        p.setBrush(m_hover ? QColor("#282e39") : QColor("#1e232c"));
+        p.setPen(QPen(themeColors().inputBorder, 1));
+        p.setBrush(m_hover ? themeColors().ctrlHover : themeColors().expressCardBg);
         p.drawRoundedRect(r, 5, 5);
 
         const QRectF th = r.adjusted(4, 4, -4, -19);
         p.save();
         p.setClipRect(th);
-        p.fillRect(th, QColor("#0e1116"));
+        p.fillRect(th, themeColors().monitorBg);
 
         const double k = qMin(th.width() / 1920.0, th.height() / 1080.0);
         const QPointF ctr = th.center();
@@ -906,7 +907,7 @@ protected:
         p.restore();
 
         // rótulo
-        p.setPen(QPen(m_hover ? QColor("#e8ecf4") : QColor("#9aa3b5"), 1));
+        p.setPen(QPen(m_hover ? themeColors().text : themeColors().expressDescText, 1));
         QFont f = font();
         f.setPointSizeF(7.5);
         p.setFont(f);
@@ -1017,15 +1018,15 @@ protected:
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        p.setPen(QPen(m_hover ? QColor("#5a6478") : QColor("#343b48"), 1));
-        p.setBrush(m_hover ? QColor("#282e39") : QColor("#1e232c"));
+        p.setPen(QPen(themeColors().inputBorder, 1));
+        p.setBrush(m_hover ? themeColors().ctrlHover : themeColors().expressCardBg);
         p.drawRoundedRect(r, 5, 5);
 
         // ── área do thumb ──
         const QRectF th = r.adjusted(4, 4, -4, -19);
         p.save();
         p.setClipRect(th);
-        p.fillRect(th, QColor("#0e1116"));
+        p.fillRect(th, themeColors().monitorBg);
 
         const double k = qMin(th.width() / 1920.0, th.height() / 1080.0);
         const QPointF ctr = th.center();
@@ -1078,7 +1079,7 @@ protected:
         // ── nome ──
         p.setPen(m_hover ? QColor("#ffffff") : QColor("#c5cdd9"));
         QFont f = font();
-        f.setPixelSize(10);
+        f.setPixelSize(ThemeFont::sm);
         f.setBold(true);
         p.setFont(f);
         const QRectF lr = r.adjusted(6, r.height() - 17, -6, -3);

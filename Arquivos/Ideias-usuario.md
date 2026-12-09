@@ -66,9 +66,30 @@
     de linha iguais, tipografia padronizada, estados hover/foco, ícones no
     mesmo estilo.
 17. **Badge `fx`/⋯ no canto de cada clipe** (abre efeitos/propriedades
-    dali — estilo Vegas, `Referencias-Vegas.md` §2.4).
+    dali — estilo Vegas, `Referencias-Vegas.md` §2.4). **✅ VISUAL
+    ENTREGUE** (descoberto2026-12-09): `TimelinePaintClips` já pinta
+    badges na **base direita** do clipe — `FX` laranja, `3D`, multicam
+    `MC a/b` e speed `1.61×`, com fundo escuro arredondado (paridade
+    Vegas). **Resta:** o **clique** (abrir efeitos/propriedades dali) —
+    é lógica, decidir se entra na aurora ou vira0.9 funcional.
 18. **Curva de automação arrastável NA faixa** (Bézier sobre o waveform,
     sem abrir dock — `Referencias-Vegas.md` §2.2).
 19. **Keyframes em lanes com cor POR PROPRIEDADE** (losango colorido =
-    property identity de relance — §2.1).
-20. **Waveform tingido com a cor da faixa** (§2.3).
+    property identity de relance — §2.1). **✅ ENTREGUE** (lasanha da
+    branch `vegas-tracks-visual`, descoberto em2026-12-09):
+    `drawKeyframeDiamonds` pinta13 propriedades com cores distintas
+    (opacidade branca, escala azul, rotação roxa, volume verde…) em
+   2 lanes alternadas; linha do envelope sincronizada com a cor da
+    propriedade (mesma cor do losango). **Resta:** rótulo do nome da
+    propriedade na lane (estilo Vegas "Brightness and Contrast").
+20. **Waveform tingido com a cor da faixa** (§2.3) — **✅ ENTREGUE**
+    (mesma branch): corpo no tom ESCURO da cor da faixa + onda no tom
+    CLARO do mesmo matiz (paleta Vegas, TimelinePaintClips).
+21. **Botões visíveis no Express: × e olhinho** (pedido2026-12-09):
+    "um X visível pra poder excluir o efeito e um olhinho visível pra
+    ativar/desativar". **Achado:** os dois botões JÁ existem no código
+    (`closeBtn` × remove e `eyeBtn` ◉/◉ alterna — ExpressWidget ~845–890)
+    mas estão `background:transparent; border:none` — **só aparecem com
+    hover**. O passe = deixá-los sempre visíveis (versão sutil: borda/
+    fundo discreto no repouso, hover mantido). Encaixa na aurora (só
+    QSS/paint).

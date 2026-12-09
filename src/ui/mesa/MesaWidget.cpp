@@ -44,7 +44,7 @@ MesaWidget::MesaWidget(QWidget* parent)
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setMinimumSize(200, 150);
-    setStyleSheet("background: #2D2D2D;");
+    setStyleSheet(QStringLiteral("background:%1;").arg(themeColors().monitorBg.name()));
     setAcceptDrops(true);
     // Atalho do motion blur IGUAL ao Vegas (Ctrl+Shift+B). Usa contexto de
     // janela: funciona mesmo quando o foco está noutro widget (timeline,

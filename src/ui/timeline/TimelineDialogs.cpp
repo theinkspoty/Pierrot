@@ -376,7 +376,7 @@ void TimelineWidget::showGradingDialog(Clip* c) {
         form->addLayout(lutRow);
         auto* info = new QLabel(w);
         info->setWordWrap(true);
-        info->setStyleSheet(QStringLiteral("color:#888;"));
+        info->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
         info->setText(work.cgLutPath.isEmpty()
                           ? tr("Sem LUT. Aceita .cube 3D (IRIDAS/Resolve).")
                           : tr("LUT: %1").arg(work.cgLutPath));

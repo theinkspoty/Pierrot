@@ -221,7 +221,7 @@ QDoubleSpinBox* ClipPropertiesWidget::addSpinRow(
     spin->setAlignment(Qt::AlignRight);
     spin->setStyleSheet(QStringLiteral(
         "QDoubleSpinBox { background:%1; color:%2; border:1px solid %3;"
-        " border-radius:3px; padding:1px 4px; font-size:11px; }"
+        " border-radius:2px; padding:1px 4px; font-size:11px; }"
         "QDoubleSpinBox:focus { border:1px solid %4; }")
         .arg(themeColors().inputBg.name(), themeColors().spinText.name(),
              themeColors().inputBorder.name(), themeColors().accent.name()));
@@ -321,9 +321,10 @@ QComboBox* ClipPropertiesWidget::addComboRow(
     box->addItems(items);
     box->setStyleSheet(QStringLiteral(
         "QComboBox { background:%1; color:%2; border:1px solid %3;"
-        " border-radius:3px; padding:1px 4px; font-size:11px; }")
+        " border-radius:2px; padding:1px 4px; font-size:11px; }"
+        "QComboBox:focus { border:1px solid %4; }")
         .arg(themeColors().inputBg.name(), themeColors().text.name(),
-             themeColors().inputBorder.name()));
+             themeColors().inputBorder.name(), themeColors().accent.name()));
     h->addWidget(box, 0);
     connect(box, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
             [this, values, write = std::move(write)](int idx) {
@@ -353,7 +354,7 @@ void ClipPropertiesWidget::addActionRow(
     btn->setCursor(Qt::PointingHandCursor);
     btn->setStyleSheet(QStringLiteral(
         "QPushButton { background:%1; color:%2; border:1px solid %3;"
-        " border-radius:3px; padding:2px 10px; font-size:11px; }"
+        " border-radius:2px; padding:2px 10px; font-size:11px; }"
         "QPushButton:hover { background:%4; }")
         .arg(themeColors().inputBg.name(), themeColors().text.name(),
              themeColors().inputBorder.name(), themeColors().btnHover.name()));
@@ -393,7 +394,7 @@ void ClipPropertiesWidget::rebuild() {
     // ── Cabeçalho (nome do alvo) ──────────────────────────────────────
     m_header = new QLabel(m_body);
     m_header->setStyleSheet(QStringLiteral(
-        "font-size:13px; font-weight:bold; color:%1; padding:8px 10px 6px 10px;")
+        "font-size:14px; font-weight:bold; color:%1; padding:8px 10px 6px 10px;")
         .arg(themeColors().text.name()));
     if (clip) m_header->setText(clip->name);
     else if (mTrack) m_header->setText(tr("Camada: %1").arg(mTrack->name));
@@ -405,7 +406,7 @@ void ClipPropertiesWidget::rebuild() {
         auto* hint = new QLabel(tr("Selecione um clipe na timeline\n"
                                    "ou uma camada no canvas da Mesa."), m_body);
         hint->setAlignment(Qt::AlignCenter);
-        hint->setStyleSheet(QStringLiteral("color:%1; font-size:12px;")
+        hint->setStyleSheet(QStringLiteral("color:%1; font-size:11px;")
                             .arg(themeColors().iconMuted.name()));
         lay->addWidget(hint);
         m_creating = false;

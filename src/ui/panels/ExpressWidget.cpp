@@ -49,7 +49,8 @@ ExpressWidget::ExpressWidget(QWidget* parent) : QWidget(parent)
         "QTabWidget::pane { background:%1; border:none; }"
         "QTabBar { background:%2; }"
         "QTabBar::tab { background:%3; color:%4; "
-        "  padding:6px 14px; border:none; border-bottom:2px solid transparent; }"
+        "  padding:5px 11px; margin-right:3px; font-size:11px; border:none;"
+        "  border-bottom:2px solid transparent; }"
         "QTabBar::tab:selected { color:%5; border-bottom:2px solid %6; }"
         "QTabBar::tab:hover { color:%7; background:%8; }"
         "QTabBar::close-button { image: none; subcontrol-position: right; "
@@ -66,7 +67,7 @@ ExpressWidget::ExpressWidget(QWidget* parent) : QWidget(parent)
 
     m_emptyLabel = new QLabel(tr("Arraste efeitos da lista para cá\nou selecione um clipe na timeline"), this);
     m_emptyLabel->setAlignment(Qt::AlignCenter);
-    m_emptyLabel->setStyleSheet(QStringLiteral("color:%1; font-size:12px; background:%2;")
+    m_emptyLabel->setStyleSheet(QStringLiteral("color:%1; font-size:11px; background:%2;")
         .arg(themeColors().expressDescText.name())
         .arg(themeColors().expressBg.name()));
     lay->addWidget(m_emptyLabel);
@@ -846,8 +847,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
     eyeBtn->setCursor(Qt::PointingHandCursor);
     eyeBtn->setToolTip(tr("Ativar/Desativar efeito"));
     eyeBtn->setStyleSheet(QStringLiteral(
-        "QPushButton { background:transparent; border:none; font-size:16px; }"
-        "QPushButton:hover { background:rgba(255,255,255,0.1); border-radius:4px; }"));
+        "QPushButton { background:transparent; border:none; font-size:18px; }"
+        "QPushButton:hover { background:rgba(255,255,255,0.1); }"));
     // Verifica estado atual do efeito no clipe.
     bool effectEnabled = true;
     if (m_currentClip) {
@@ -875,7 +876,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
 
     // Título.
     auto* title = new QLabel;
-    title->setText(QStringLiteral("<b style='color:#dcddde;'>%1</b>").arg(titleText));
+    title->setText(QStringLiteral("<b style='color:%2;'>%1</b>")
+                       .arg(titleText, themeColors().text.name()));
     title->setStyleSheet(QStringLiteral("background:transparent;"));
 
     // Botão X (excluir efeito).
@@ -885,7 +887,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
     closeBtn->setToolTip(tr("Remover efeito"));
     closeBtn->setStyleSheet(QStringLiteral(
         "QPushButton { background:transparent; border:none; color:%1; font-size:18px; }"
-        "QPushButton:hover { background:rgba(255,0,0,0.3); border-radius:4px; }")
+        "QPushButton:hover { background:rgba(255,0,0,0.3); }")
         .arg(themeColors().text.name()));
     connect(closeBtn, &QPushButton::clicked, this, [this, pluginId]() {
         if (!m_currentClip) return;
@@ -1032,11 +1034,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
             if (pd.increment > 0) spin->setSingleStep(pd.increment);
             spin->setValue(pd.defaultValue.isValid() ? pd.defaultValue.toDouble() : 0.0);
             spin->setStyleSheet(QStringLiteral(
-                "QDoubleSpinBox { background:%1; color:%2; border:1px solid %3; "
-                "border-radius:3px; padding:3px 6px; }")
-                .arg(themeColors().expressCardBg.name())
-                .arg(themeColors().text.name())
-                .arg(themeColors().inputBorder.name()));
+                "QDoubleSpinBox { background:%1; }")
+                .arg(themeColors().expressCardBg.name()));
             if (paramIndex >= 0 && m_currentClip) {
                 // Encontra o plugin correto no clipe (não assume índice 0)
                 for (const auto& fx : m_currentClip->ofxFx) {
@@ -1096,11 +1095,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
         else if (paramType == kOfxParamTypeChoice) {
             auto* combo = new QComboBox;
             combo->setStyleSheet(QStringLiteral(
-                "QComboBox { background:%1; color:%2; border:1px solid %3; "
-                "border-radius:3px; padding:3px 6px; }")
-                .arg(themeColors().expressCardBg.name())
-                .arg(themeColors().text.name())
-                .arg(themeColors().inputBorder.name()));
+                "QComboBox { background:%1; }")
+                .arg(themeColors().expressCardBg.name()));
             // Adiciona opções do metadata (ou fallback numérico)
             if (!pd.choiceOptions.isEmpty()) {
                 for (const QString& opt : pd.choiceOptions)
@@ -1142,7 +1138,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
             colorBtn->setFixedSize(60, 24);
             QColor defaultColor = pd.defaultValue.isValid() ? pd.defaultValue.value<QColor>() : Qt::green;
             colorBtn->setStyleSheet(QStringLiteral(
-                "QPushButton { background:%1; border:1px solid %2; border-radius:3px; }")
+                "QPushButton { background:%1; border:1px solid %2; border-radius:2px; }")
                 .arg(defaultColor.name())
                 .arg(themeColors().inputBorder.name()));
                 connect(colorBtn, &QPushButton::clicked, this,
@@ -1150,8 +1146,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
                     QColor c = QColorDialog::getColor(defaultColor, this, paramLabel);
                     if (c.isValid()) {
                         colorBtn->setStyleSheet(QStringLiteral(
-                            "QPushButton { background:%1; border:1px solid #4f545c; border-radius:3px; }")
-                            .arg(c.name()));
+                            "QPushButton { background:%1; border:1px solid %2; border-radius:2px; }")
+                            .arg(c.name(), themeColors().inputBorder.name()));
                         if (!m_currentClip) return;
                         for (auto& fx : m_currentClip->ofxFx) {
                             if (fx.pluginId == pluginId) {
@@ -1170,11 +1166,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
         else if (paramType == kOfxParamTypeString) {
             auto* edit = new QLineEdit;
                     edit->setStyleSheet(QStringLiteral(
-                        "QLineEdit { background:%1; color:%2; border:1px solid %3; "
-                        "border-radius:3px; padding:3px 6px; }")
-                        .arg(themeColors().expressCardBg.name())
-                        .arg(themeColors().text.name())
-                        .arg(themeColors().inputBorder.name()));
+                        "QLineEdit { background:%1; }")
+                        .arg(themeColors().expressCardBg.name()));
             if (paramIndex >= 0 && m_currentClip) {
                 for (const auto& fx : m_currentClip->ofxFx) {
                     if (fx.pluginId == pluginId && paramIndex < fx.params.size()) {
@@ -1218,11 +1211,8 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
                 spin->setValue(dim == 0 ? defX : defY);
                 spin->setPrefix(dim == 0 ? "X: " : "Y: ");
                 spin->setStyleSheet(QStringLiteral(
-                    "QDoubleSpinBox { background:%1; color:%2; border:1px solid %3; "
-                    "border-radius:3px; padding:3px 6px; }")
-                    .arg(themeColors().expressCardBg.name())
-                    .arg(themeColors().text.name())
-                    .arg(themeColors().inputBorder.name()));
+                    "QDoubleSpinBox { background:%1; }")
+                    .arg(themeColors().expressCardBg.name()));
                 // Lê valor atual do clipe
                 if (paramIndex >= 0 && m_currentClip) {
                     for (const auto& fx : m_currentClip->ofxFx) {
@@ -1517,8 +1507,8 @@ void ExpressWidget::createFrei0rTab(const QString& pluginName)
                                : info.paramDefaultColors.value(p, QColor(255, 255, 255));
             if (!col.isValid()) col = QColor(255, 255, 255);
             btn->setStyleSheet(
-                QStringLiteral("background:%1; min-height:22px; border:1px solid #555;")
-                    .arg(col.name()));
+                QStringLiteral("background:%1; min-height:22px; border:1px solid %2;")
+                    .arg(col.name(), themeColors().inputBorder.name()));
             const int cslot = ci;
             connect(btn, &QPushButton::clicked, this, [this, pluginName, cslot, btn]() {
                 if (!m_currentClip) return;
@@ -1532,8 +1522,8 @@ void ExpressWidget::createFrei0rTab(const QString& pluginName)
                         if (fx.colors.size() <= cslot) fx.colors.resize(cslot + 1);
                         fx.colors[cslot] = nc;
                         btn->setStyleSheet(QStringLiteral(
-                            "background:%1; min-height:22px; border:1px solid #555;")
-                                               .arg(nc.name()));
+                            "background:%1; min-height:22px; border:1px solid %2;")
+                                               .arg(nc.name(), themeColors().inputBorder.name()));
                         emit modified();
                         break;
                     }

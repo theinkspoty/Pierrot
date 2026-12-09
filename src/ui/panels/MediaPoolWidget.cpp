@@ -4,6 +4,7 @@
 // Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
 
 #include "ui/panels/MediaPoolWidget.h"
+#include "ui/core/Theme.h"
 #include "laartman/Decoder.h"
 #include "colombina/ffmpeg/MediaCache.h"
 #include "colombina/ffmpeg/ProxyManager.h"
@@ -134,7 +135,7 @@ QIcon makeGridThumb(const QImage& src, double dur, const QSize& sz) {
         QPainter p(&pm);
         p.setRenderHint(QPainter::Antialiasing);
         QFont f = p.font();
-        f.setPointSize(7);
+        f.setPointSize(ThemeFont::microPt);
         f.setBold(true);
         p.setFont(f);
         const int w = QFontMetrics(f).horizontalAdvance(txt) + 8;

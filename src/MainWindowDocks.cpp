@@ -51,6 +51,8 @@
 #include <QApplication>
 #include <QPointer>
 #include <QDockWidget>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QListWidget>
 #include <QMenuBar>
 #include <QToolBar>
@@ -132,6 +134,18 @@ void MainWindow::setTabPositionsUp() {
     for (Qt::DockWidgetArea area : {Qt::LeftDockWidgetArea, Qt::RightDockWidgetArea,
                                     Qt::TopDockWidgetArea, Qt::BottomDockWidgetArea})
         setTabPosition(area, QTabWidget::North);
+
+    // Abas legíveis (comparação Vegas × Pierrot,2026-12-09): SEM elide —
+    // os nomes truncados ("Pantalo…", "Propriedad…") ficavam ilegíveis no
+    // grupo direito com7 abas. Largura natural por aba (não igualitária) e
+    // botões de rolagem quando o grupo não cabe tudo. Só as abas de DOCK:
+    // abas de QTabWidget (Express, Efeitos) mantêm o comportamento.
+    for (QTabBar* bar : findChildren<QTabBar*>()) {
+        if (qobject_cast<QTabWidget*>(bar->parentWidget())) continue;
+        bar->setElideMode(Qt::ElideNone);
+        bar->setExpanding(false);
+        bar->setUsesScrollButtons(true);
+    }
 }
 
 void MainWindow::createDocks() {

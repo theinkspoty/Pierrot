@@ -99,7 +99,7 @@ void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
             ip.setPen(Qt::white);
             QFont f;
             f.setBold(true);
-            f.setPixelSize(8);
+            f.setPixelSize(ThemeFont::micro);
             ip.setFont(f);
             ip.drawText(QRect(0, 0, 12, 12), Qt::AlignCenter,
                         title.left(1).toUpper());
@@ -140,7 +140,7 @@ EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
     m_searchBox->setClearButtonEnabled(true);
     m_searchBox->setStyleSheet(QStringLiteral(
         "QLineEdit { background:%1; color:%2; border:1px solid rgba(255,255,255,0.09); "
-        "border-radius:6px; padding:6px 10px; font-size:12px; }"
+        "border-radius:6px; padding:6px 10px; font-size:11px; }"
         "QLineEdit:hover { border-color:rgba(255,255,255,0.18); }"
         "QLineEdit:focus { border:1px solid rgba(90,150,230,0.70); }")
         .arg(themeColors().effectsSearchBg.name())
@@ -179,7 +179,7 @@ EffectTree* EffectsWidget::makeTree() {
     // Itens com cantos arredondados, respiro e seleção com barra de acento
     // (padrão Premiere); hover sutil. O fundo/cores vêm do tema ativo.
     tree->setStyleSheet(QStringLiteral(
-        "QTreeWidget { background:%1; border:none; font-size:12px; }"
+        "QTreeWidget { background:%1; border:none; font-size:11px; }"
         "QTreeWidget::item { padding:5px 6px; border-radius:5px;"
         " margin:1px 0px; color:%2; }"
         "QTreeWidget::item:hover { background:rgba(255,255,255,0.07); }"
