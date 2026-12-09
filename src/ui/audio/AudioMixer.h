@@ -119,9 +119,13 @@ public:
             m_tailXX.clear();
         }
 
-        // Reconstrói as cadeias FX por faixa a cada atualização: evita
-        // entradas órfãs e garante que o estado acompanhe os parâmetros.
-        m_trackFx.clear();
+        // Reconstrói as cadeias FX por faixa: garante que o estado acompanhe
+        // os parâmetros (configure() reseta SÓ quando o hash muda). Antes
+        // havia um m_trackFx.clear() aqui — destruía o estado da reverb a
+        // CADA tick de frame e a cauda de faixa nunca acumulava (bug do
+        // Relatorio-Estalos/Reverb). Órfãos de faixa removida não são
+        // iterados (o loop do master anda só pelas chaves presentes) e um
+        // índice reutilizado é reconfigurado no próximo updateSources.
 
         // Fixa a contribuição de um Source no tempo de saída: gating por
         // [srcOutStart, srcOutEnd) e ponteiro de mídia ancorado no frame de
@@ -449,13 +453,20 @@ public:
                 const int winFrames = winBuf.size() / 2;
                 const int spanF = (int)qMin<qint64>(
                     (qint64)winFrames, (qint64)std::llround((i1 - i0) * step) + 2);
+                int avail = 0;
                 if (spanF > 0)
-                    (void)conform.readFrames(s->cache, s->readFrame, spanF,
-                                             winBuf.data());
+                    avail = conform.readFrames(s->cache, s->readFrame, spanF,
+                                               winBuf.data());
                 const int16_t* p = winBuf.constData();
-                const int wc = qMax(0, qMin(spanF, winFrames) - 1);
+                // Cobre SÓ o que o conform ENTREGOU (wc por avail, não por
+                // spanF pedido): slots não cobertos ficam em silêncio (buf já
+                // zerado). Antes wc usava spanF → lia zeros E o readFrame
+                // avançava inteiro → a mídia entre avail e o pedido era pulada
+                // PERMANENTEMENTE = engasgo/dropout em slow/fast motion (P1).
+                const int wc = qMax(0, qMin(avail, winFrames) - 1);
                 for (int i = i0; i < i1; ++i) {
                     const double rel = (i - i0) * step;
+                    if (rel >= avail) break; // sem mídia: silêncio no resto
                     const int f0 = qMin((qint64)wc, (qint64)rel);
                     const double frac = qBound(0.0, rel - f0, 1.0);
                     const int f1 = qMin(f0 + 1, wc);
@@ -466,7 +477,15 @@ public:
                     srcBuf[i * 2 + 1] = (int16_t)qBound(
                         -32768, std::lround(ar + (br - ar) * frac), 32767);
                 }
-                s->readFrame += (qint64)std::llround((i1 - i0) * step);
+                // Avança SÓ o consumido — mesmo contrato do caminho speed==1
+                // ("a fonte espera, não avanca sobre o vazio"): senão a mídia
+                // perdida nunca é retentada. Conteúdo fica ATRASADO (como no
+                // caminho 1×), nunca pulado.
+                const qint64 needMedia =
+                    (qint64)std::llround((i1 - i0) * step);
+                s->readFrame += (spanF > 0 && avail >= spanF)
+                    ? needMedia
+                    : qMin((qint64)qMax(avail, 0), needMedia);
             }
 
             // Conform autossustentado: a janela pedida segue o relógio de LEITURA
@@ -506,8 +525,12 @@ public:
             // arquivo) fica intacta — sem dip = sem "flicada".
             constexpr int kDeclick = 64; // ~1.3ms @48k
             const int prod = i1 - i0;
+            // t=0 (play): srcOutStart == 0 == m_outFrame — o `>0` antigo
+            // BLOQUEAVA o headSeam no primeiro frame → começo de play sem
+            // fade-in (P2, Relatorio-Estalos-Preview.md: "estalo ao dar
+            // play"; mais evidente em play rápido).
             const bool headSeam = i0 > 0
-                || (s->srcOutStart == m_outFrame && s->srcOutStart > 0);
+                || s->srcOutStart == m_outFrame;
             if (headSeam && prod > 0) {
                 const int n = qMin(kDeclick, prod);
                 bool doCrossfade = false;
@@ -538,11 +561,25 @@ public:
                     if (i0 > 0) {
                         // Fade out do trecho anterior já no barramento, junto
                         // com o fade in deste → crossfade anti-pop sem dip.
+                        // Duas correções (P1, Relatorio-Estalos-Preview.md):
+                        // (1) limitado às amostras EXISTENTES antes da
+                        //     costura: com n cheio, k ≥ i0 dava idx negativo
+                        //     = escrita ANTES do buffer (corrupção de heap);
+                        // (2) curva era INVERTIDA (+cos): mantinha a amostra
+                        //     colada na costura em ~97% e zerava a distante —
+                        //     o oposto do anti-pop (por isso o estalo aparecia
+                        //     mesmo com o de-click ligado). Com -cos (mesma
+                        //     direção do fade-in) ela zera NA costura e
+                        //     sobe ao se afastar.
+                        const int nf = qMin(n, i0);
                         int16_t* busf =
                             buses[busOf(s->isAudioTrack, s->trackIndex)].data();
-                        for (int k = 0; k < n; ++k) {
+                        for (int k = 0; k < nf; ++k) {
+                            // k=0 = amostra COLADA na costura → ganho0
+                            // exato (sem (k+1): senão sobraria ~2.5% de
+                            // degrau justamente no ponto crítico).
                             const float g = 0.5f
-                                * (1.0f + std::cos(float(M_PI * (k + 1)) / n));
+                                * (1.0f - std::cos(float(M_PI * k) / nf));
                             const int idx = (i0 - 1 - k) * 2;
                             busf[idx] = (int16_t)std::lround(busf[idx] * g);
                             busf[idx + 1] =

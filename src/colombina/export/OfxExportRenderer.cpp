@@ -5,6 +5,7 @@
 
 #include "OfxExportRenderer.h"
 #include "PreRenderSession.h"
+#include "TextFrame.h"
 #include "colombina/ofx/OfxRenderer.h"
 #include "colombina/ofx/OfxPluginManager.h"
 #include "colombina/ofx/OfxHost.h"
@@ -45,7 +46,11 @@ QString OfxExportRenderer::renderClip(const Project& project,
         }
         if (clip) break;
     }
-    if (!clip || !media || clip->ofxFx.isEmpty()) return {};
+    if (!clip || clip->ofxFx.isEmpty()) return {};
+    // Clipe de TEXTO (L6): sem mídia — a fonte é o PNG do texto (estático) e
+    // os plugins OFX rodam em cima, igual aos clips de vídeo (antes `media`
+    // null dava return silencioso e o efeito sumia do export).
+    if (!clip->isText && !media) return {};
 
     // Verifica se algum efeito OFX está habilitado.
     bool hasOfx = false;
@@ -54,9 +59,18 @@ QString OfxExportRenderer::renderClip(const Project& project,
     }
     if (!hasOfx) return {};
 
-    // Abre o decodificador.
+    // Abre o decodificador (vídeo) ou renderiza o texto.
+    const bool isText = clip->isText;
+    QImage textSrc;
     Decoder dec;
-    if (!dec.open(media->filePath)) {
+    if (isText) {
+        const TextStyle* st = project.textStyleFor(*clip);
+        if (!st || st->isEmpty()) {
+            if (error) *error = "Clipe de texto sem estilo para o OFX";
+            return {};
+        }
+        textSrc = renderTextImage(*st, project.width, project.height);
+    } else if (!dec.open(media->filePath)) {
         if (error) *error = QString("Não foi possível abrir mídia: %1").arg(media->filePath);
         return {};
     }
@@ -91,8 +105,8 @@ QString OfxExportRenderer::renderClip(const Project& project,
         // Tempo na fonte.
         const double srcT = clip->in + timelineT * speed;
 
-        // Decodifica o frame.
-        QImage frame = decodeFrame(dec, srcT);
+        // Decodifica o frame (texto = fonte estática; vídeo = decoder).
+        QImage frame = isText ? textSrc : decodeFrame(dec, srcT);
         if (frame.isNull()) {
             // TRANSPARENTE, não preto opaco (paridade com LainkaRenderer).
             frame = QImage(clipW, clipH, QImage::Format_RGBA8888);

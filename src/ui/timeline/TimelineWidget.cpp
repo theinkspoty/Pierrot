@@ -68,6 +68,13 @@
 #include <QRadioButton>
 #include <QInputDialog>
 #include <QMessageBox>
+#include <QProcess>
+#include <QProgressDialog>
+#include <QEventLoop>
+#include <QTemporaryDir>
+#include <QSet>
+#include "colombina/export/ProjectExporter.h"
+#include "colombina/export/PreRenderSession.h"
 #include <QPushButton>
 #include <QColorDialog>
 #include <QIcon>
@@ -295,6 +302,229 @@ void TimelineWidget::openTextEditorForClip(const QString& clipId) {
 }
 
 // ── Multicâmera ──────────────────────────────────────────────────────────
+
+// "Unificar seleção em clipe" (pedido do usuário — solução provisória do
+// "OFX não cai pra camada de baixo" + compound estilo Vegas): renderiza o
+// trecho (vídeo+áudio dos clipes selecionados) num arquivo e substitui
+// TODOS por UM clipe — os efeitos (OFX/frei0r/Lainka/EQ) passam a agir
+// sobre o conjunto composto, já opaco. É FLATTEN (não editável por
+// dentro), mesmo preço do "flatten" do multicam.
+void TimelineWidget::unifySelectedClips() {
+    if (!m_project || m_selected.size() < 2) return;
+
+    // 1) Coleta: vídeos (ordem relativa de faixa preservada — índice0 = topo
+    //    nas duas convenções) + áudios selecionados + áudio pareado
+    //    (groupId): sem ele o clipe unificado fica mudo.
+    struct Sel { Clip* c; int row; bool audio; };
+    QVector<Sel> sels;
+    QSet<QString> selIds, groupIds, mediaCopied;
+    double t0 = 1e18, t1 = -1e18;
+    bool hasOfx = false;
+    const auto take = [&](Clip& cl, int row, bool audio) {
+        sels.append({&cl, row, audio});
+        selIds.insert(cl.id);
+        t0 = std::min(t0, cl.pos);
+        t1 = std::max(t1, cl.pos + cl.dur);
+    };
+    for (const QString& id : m_selected) {
+        for (int i = 0; i < (int)m_project->videoTracks.size(); ++i)
+            for (Clip& cl : m_project->videoTracks[i].clips)
+                if (cl.id == id) {
+                    take(cl, i, false);
+                    if (!cl.groupId.isEmpty()) groupIds.insert(cl.groupId);
+                    hasOfx = hasOfx || !cl.ofxFx.isEmpty() || !cl.frei0rFx.isEmpty();
+                }
+        for (int i = 0; i < (int)m_project->audioTracks.size(); ++i)
+            for (Clip& cl : m_project->audioTracks[i].clips)
+                if (cl.id == id) take(cl, i, true);
+    }
+    for (int i = 0; i < (int)m_project->audioTracks.size(); ++i)
+        for (Clip& cl : m_project->audioTracks[i].clips) {
+            if (selIds.contains(cl.id) || cl.groupId.isEmpty()) continue;
+            if (groupIds.contains(cl.groupId)) take(cl, i, true);
+        }
+    if (sels.size() < 2 || !(t1 > t0)) return;
+
+    if (hasOfx) {
+        const auto r = QMessageBox::question(
+            this, tr("Unificar clipes"),
+            tr("A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no "
+               "render do clipe unificado (o bake não roda esses plugins).\n\n"
+               "Unificar mesmo assim e aplicar os efeitos DEPOIS, no clipe "
+               "único?"),
+            QMessageBox::Yes | QMessageBox::No);
+        if (r != QMessageBox::Yes) return;
+    }
+
+    // 2) Projeto temporário: uma faixa por faixa de origem com seleção.
+    Project tmp;
+    tmp.width = m_project->width;
+    tmp.height = m_project->height;
+    tmp.fps = m_project->fps;
+    tmp.audioRate = m_project->audioRate;
+    tmp.masterVolume = m_project->masterVolume;
+    tmp.textResources = m_project->textResources;
+    const auto copyGroup = [&](bool audio) {
+        QVector<int> rows;
+        for (const Sel& s : sels)
+            if (s.audio == audio && !rows.contains(s.row)) rows.append(s.row);
+        std::sort(rows.begin(), rows.end());
+        for (int row : rows) {
+            if (audio) tmp.addTrack(true);
+            else tmp.addTrack(false);
+            Track& dst = audio ? tmp.audioTracks.last() : tmp.videoTracks.last();
+            for (const Sel& s : sels) {
+                if (s.audio != audio || s.row != row) continue;
+                Clip nc = *s.c;
+                nc.pos -= t0;
+                dst.clips.append(nc);
+                if (const MediaItem* m = m_project->findMedia(s.c->mediaId)) {
+                    if (!mediaCopied.contains(m->id)) {
+                        mediaCopied.insert(m->id);
+                        tmp.media.append(*m);
+                    }
+                }
+            }
+        }
+    };
+    copyGroup(false);
+    copyGroup(true);
+    const bool anyVideo = [&] {
+        for (const Sel& s : sels) if (!s.audio) return true;
+        return false;
+    }();
+
+    // 3) Render (ffmpeg síncrono com cancelamento).
+    QTemporaryDir td;
+    if (!td.isValid()) {
+        QMessageBox::warning(this, tr("Unificar clipes"),
+                             tr("Não foi possível criar diretório temporário."));
+        return;
+    }
+    ExportSettings es;
+    es.width = tmp.width;
+    es.height = tmp.height;
+    es.fps = std::max(1, (int)std::lround(tmp.fps > 0.0 ? tmp.fps : 30.0));
+    es.format = anyVideo ? ExportSettings::MP4 : ExportSettings::WAV;
+    es.outputPath = td.filePath(anyVideo ? QStringLiteral("unified.mp4")
+                                         : QStringLiteral("unified.wav"));
+    QString err;
+    const QStringList args =
+        ProjectExporter::buildCommand(tmp, es, &err, nullptr, nullptr);
+    if (args.isEmpty()) {
+        QMessageBox::warning(this, tr("Unificar clipes"), err);
+        return;
+    }
+
+    QProgressDialog prog(tr("Renderizando clipe unificado…"),
+                         tr("Cancelar"), 0, 0, this);
+    prog.setWindowModality(Qt::WindowModal);
+    prog.show();
+    QProcess proc;
+    proc.setProcessChannelMode(QProcess::MergedChannels);
+    QEventLoop loop;
+    QObject::connect(&proc, &QProcess::finished, &loop, &QEventLoop::quit);
+    QObject::connect(&prog, &QProgressDialog::canceled, &loop, &QEventLoop::quit);
+    // Drena o pipe: sem isso o ffmpeg enche o buffer e TRAVA.
+    QObject::connect(&proc, &QProcess::readyReadStandardOutput, [&proc] {
+        proc.readAllStandardOutput();
+    });
+    proc.start(QStringLiteral("ffmpeg"), args);
+    if (!proc.waitForStarted(3000)) {
+        prog.close();
+        QMessageBox::warning(this, tr("Unificar clipes"),
+                             tr("Não foi possível iniciar o ffmpeg."));
+        return;
+    }
+    loop.exec();
+    prog.close();
+    if (prog.wasCanceled()) {
+        proc.kill();
+        proc.waitForFinished(3000);
+        return;
+    }
+    if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
+        const QString log = QString::fromLocal8Bit(proc.readAllStandardOutput());
+        QMessageBox::warning(this, tr("Unificar clipes"),
+                             tr("O ffmpeg falhou:\n%1").arg(log.right(600)));
+        return;
+    }
+
+    QString pubErr;
+    const QString out = prerender::publishToCache(
+        es.outputPath, QStringLiteral("unified"),
+        QStringLiteral("unified_%1.%2")
+            .arg(QDateTime::currentMSecsSinceEpoch())
+            .arg(anyVideo ? QStringLiteral("mp4") : QStringLiteral("wav")),
+        &pubErr, QStringLiteral("Unificar"));
+    if (out.isEmpty()) {
+        QMessageBox::warning(this, tr("Unificar clipes"), pubErr);
+        return;
+    }
+
+    // 4) Swap — um único undo cobre (snapshot).
+    emit undoLabel(tr("Unificar clipes"));
+    emit editStart();
+
+    MediaItem mi;
+    mi.id = newId();
+    mi.filePath = out;
+    mi.name = tr("Unificado");
+    mi.duration = t1 - t0;
+    if (anyVideo) {
+        mi.hasVideo = true;
+        mi.width = tmp.width;
+        mi.height = tmp.height;
+        mi.fps = tmp.fps;
+    }
+    bool anyAudio = false;
+    for (const Sel& s : sels) if (s.audio) { anyAudio = true; break; }
+    if (anyAudio) {
+        mi.hasAudio = true;
+        mi.audioStreams = 1;
+    }
+    m_project->media.append(mi);
+
+    const auto removeSel = [&](QVector<Track>& tracks) {
+        for (Track& tr : tracks) {
+            QVector<Clip> keep;
+            for (Clip& cl : tr.clips)
+                if (!selIds.contains(cl.id)) keep.append(cl);
+            tr.clips = keep;
+        }
+    };
+    removeSel(m_project->videoTracks);
+    removeSel(m_project->audioTracks);
+
+    Clip nc;
+    nc.id = newId();
+    nc.mediaId = mi.id;
+    nc.pos = t0;
+    nc.dur = t1 - t0;
+    nc.in = 0.0;
+    nc.name = tr("Unificado");
+    const auto insertSorted = [](Track& tr, const Clip& c) {
+        auto it = tr.clips.begin();
+        while (it != tr.clips.end() && it->pos <= c.pos) ++it;
+        tr.clips.insert(it, c);
+    };
+    int targetRow = -1;
+    for (const Sel& s : sels)
+        if (!s.audio && (targetRow < 0 || s.row < targetRow)) targetRow = s.row;
+    if (targetRow >= 0)
+        insertSorted(m_project->videoTracks[targetRow], nc);
+    else {
+        for (const Sel& s : sels)
+            if (s.audio) { insertSorted(m_project->audioTracks[s.row], nc); break; }
+    }
+
+    setSelection(nc.id);
+    ensurePlayheadVisible();
+    updateScrollRanges();
+    invalidateScene();
+    update();
+    emit modified();
+}
 
 void TimelineWidget::createMulticamFromSelection() {
     if (!m_project || m_selected.size() < 2) return;
@@ -1637,6 +1867,6 @@ void TimelineWidget::rateStretch(Clip* c, double newSpeed) {
     if (!c) return;
     
     // Mudar velocidade e ajustar duração
-    c->speed = std::max(0.1, newSpeed);
+    c->speed = qBound(0.1, newSpeed, 8.0); // P4: alinha com atempoChain/preview (0.1..8)
     c->dur = m_rateOrigDur * (m_rateOrigSpeed / c->speed);
 }

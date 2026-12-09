@@ -106,6 +106,10 @@ struct OfxEffectInstance {
     QMap<QString, OfxParamHandle> paramHandleCache;
 
     void* privateData = nullptr;     // dados privados do plugin
+    // ── P2 do host v2: bracket Begin/EndSequenceRender ──
+    bool seqOpen = false;        // há sequência corrente aberta?
+    double seqStart = 0.0;       // kOfxPropTime dado no Begin (início)
+    double seqLastTime = -1e18;  // último tempo renderado (deteta salto/volta)
 };
 
 // ── OFX Host ─────────────────────────────────────────────────────────────

@@ -236,18 +236,9 @@ static QString renderVelocitySequence(const Clip& c, const QString& filePath,
 // transform (pan/zoom/rotação) é aplicado adiante pelo filter_complex na
 // camada de imagem, exatamente como nas imagens estáticas. Isso substitui o
 // drawtext, eliminando caixa preta/alfa incorreto e ficando consistente com o
-// preview.
-QImage renderTextImage(const TextStyle& st, int W, int H) {
-    QImage img(W, H, QImage::Format_ARGB32);
-    img.fill(Qt::transparent);
-    const textrender::Layout L = textrender::layout(st, W, H);
-    const QRectF box = textrender::absoluteBox(st, L, W, H);
-
-    QPainter p(&img);
-    p.setRenderHint(QPainter::Antialiasing);
-    textrender::paint(p, st, L, box, H);
-    return img;
-}
+// preview. Implementação movida para TextFrame.h (L6): compartilhada com os
+// pré-renders LAINKA/OFX, que agora também aceitam clipes de texto.
+#include "TextFrame.h"
 
 struct AudioClipRef {
     const Clip* c;
@@ -283,6 +274,24 @@ QString codecFor(ExportSettings::Format f, bool video) {
 
 QString num(double v) {
     return QString::number(v, 'f', 3);
+}
+
+// Janelas de `enable` arredondadas PRA FORA — piso no início, teto no fim.
+// `num()` (3 casas) arredondava pra CIMA na fronteira do corte e o frame do
+// corte ficava sem camada nenhuma: o clipe de entrada desativado
+// (0,0667 < 0,067 emitido) e o de saída em EOF → `eof_action=pass` sobre o
+// fundo preto = 1 frame preto em ~1/3 dos cortes em 24/30/60 fps (0 em
+// 25 fps) — Relatorio-Export-Sintomas.md, S1. Com piso/teto a janela emitida
+// sempre cobre o frame da fronteira; no overlap o clipe de cima (desenhado
+// depois na cadeia) vence, como no preview (seleção semi-aberta).
+QString numFloor3(double v) {
+    // ruído de ponto flutuante p/ baixo é seguro: abre até1 ms mais cedo.
+    return QString::number(std::floor(v * 1000.0) / 1000.0, 'f', 3);
+}
+QString numCeil3(double v) {
+    // epsilon: múltiplos exatos (0.033*1000 = 33.000000000000004) não podem
+    // estourar pro milissegundo seguinte.
+    return QString::number(std::ceil(v * 1000.0 - 1e-9) / 1000.0, 'f', 3);
 }
 
 // Detector (com cache por sessão) do filtro `despill` no ffmpeg do sistema —
@@ -404,8 +413,29 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
     std::sort(sorted.begin(), sorted.end(),
               [](const Keyframe& a, const Keyframe& b) { return a.time < b.time; });
     const QVector<Keyframe>& ks = sorted;
-    QString e = QString("if(lte(t,%1),%2")
-                    .arg(num(offset + ks[0].time)).arg(num(ks[0].value));
+    // Antes do 1º keyframe o preview devolve o valor BASE (kfValue:
+    // `t < keys.first().time → base`); o export segurava o valor do 1º key
+    // desde o início do clipe — divergência H6/#22 do Relatorio-Audio-
+    // Paridade.md. kfExpr é compartilhado (vídeo: escala/rotação/tx/ty;
+    // áudio: volume/pan; máscaras) e o preview usa kfValue(..., base, t) em
+    // todos — o fix vale para todos. t < T0 → base; t == T0 → valor do 1º
+    // key (início do segmento, igual ao preview).
+    // Fronteira do 1º key arredondada PRA FORA (mesma classe do S1): com
+    // `num()` de 3 casas o `lt` arredondava pra CIMA e o PRIMEIRO FRAME da
+    // animação caía no ramo "antes do 1º key" → clipe "resetado" por 1
+    // frame = animação começando1 frame atrasada (bug relatado pelo usuário;
+    // ~1/3 dos keyframes alinhados a frame em 30 fps, n≡2 mod 3). Piso no
+    // `lt` (a base nunca avança além do key) e teto no `lte` (V0 cobre o
+    // frame do key). Os demais `lte` são contínuos em valor — o segmento
+    // anterior termina exatamente no valor do key, então1 ms de deslocamento
+    // de fronteira ali é invisível.
+    const QString t0Floor = numFloor3(offset + ks[0].time);
+    const QString t0Ceil = numCeil3(offset + ks[0].time);
+    QString e = QString("if(lt(t,%1),%2,if(lte(t,%3),%4")
+                    .arg(t0Floor)
+                    .arg(num(base))
+                    .arg(t0Ceil)
+                    .arg(num(ks[0].value));
     double pt = offset + ks[0].time;
     double pv = ks[0].value;
     for (int i = 1; i < ks.size(); ++i) {
@@ -471,7 +501,7 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
         pv = v;
     }
     e += QString(",%1").arg(num(pv));
-    e += QString(ks.size(), QLatin1Char(')'));
+    e += QString(ks.size() + 1, QLatin1Char(')'));
     return e;
 }
 

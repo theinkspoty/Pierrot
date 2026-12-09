@@ -614,7 +614,7 @@ void TimelineCommands::slideEdit(TimelineWidget* tl, Clip* c, double origPos,
 
 void TimelineCommands::rateStretch(TimelineWidget* tl, Clip* c, double origDur, double origSpeed, double newSpeed) {
     if (!c) return;
-    c->speed = std::max(0.1, newSpeed);
+    c->speed = qBound(0.1, newSpeed, 8.0); // P4: alinha com atempoChain/preview (0.1..8)
     c->dur = origDur * (origSpeed / c->speed);
 }
 

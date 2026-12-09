@@ -134,6 +134,15 @@ public slots:
         // diferem, entregando frame repetido ou atrasado.
         const double step = (dt > 0.0) ? dt
                             : ((m_decoder && m_decoder->fps() > 0.0) ? 1.0 / m_decoder->fps() : 1.0 / 30.0);
+        // V1 (Relatorio-Speed-Engasgo): passo em DOMÍNIO DE FONTE. O dt vem
+        // em cadência do PROJETO (1/fps), mas com speed≠1 o próximo srcT
+        // avança speed/fps — com o passo cru o frame pronto era REJEITADO
+        // todo tick em aceleração (dobra de decode serializado + frame
+        // segurado = engasgo no speed up). fx.clip é snapshot do clipe
+        // (FrameFx), sempre preenchido; default = speed 1 (sem efeito).
+        double srcStep = step;
+        if (fx.clip.speed > 0.0 && std::fabs(fx.clip.speed - 1.0) > 1e-6)
+            srcStep = step * std::fabs(clipSpeedAt(fx.clip, fx.rel));
         QImage img;
         static QElapsedTimer dbgClock;
         const bool dbgOn = playDbg();
@@ -141,7 +150,7 @@ public slots:
         const qint64 dbgT0 = dbgOn ? dbgClock.nsecsElapsed() : 0;
         bool dbgWasReady = false;
         if (m_readyValid && m_readyPath == path && m_readyMaxW == maxW
-            && std::fabs(m_readyT - t) <= step * 0.5) {
+            && std::fabs(m_readyT - t) <= srcStep * 0.5) {
             img = m_readyImg;
             m_readyValid = false;
             dbgWasReady = true;
@@ -170,8 +179,8 @@ public slots:
         // Decodifica o próximo frame na folga para o próximo pedido (apenas se
         // o decoder ainda estiver no mesmo arquivo).
         if (!img.isNull() && m_decoder && m_decoder->isOpen() && m_decoder->source() == path) {
-            m_readyImg = decodeCached(m_decoder.get(), t + step, maxW, &m_cancel);
-            m_readyT = t + step;
+            m_readyImg = decodeCached(m_decoder.get(), t + srcStep, maxW, &m_cancel);
+            m_readyT = t + srcStep;
             m_readyPath = path;
             m_readyMaxW = maxW;
             m_readyValid = !m_readyImg.isNull();

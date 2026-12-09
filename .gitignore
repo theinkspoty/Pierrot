@@ -18,3 +18,9 @@ tests/media/*
 # Python bytecode das ferramentas de i18n
 __pycache__/
 *.pyc
+
+# Referências de estudo (prints/vídeos — nunca versionar)
+/ref/
+/refs/
+/referencias/
+/docs/ref/

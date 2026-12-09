@@ -699,6 +699,89 @@ de desempenho/robustez. Naipe continua **alpha**.
      contexto do `overlay` (só `main_w/overlay_w`).
   Repro do issue salvo em `~/Pierrot-medicoes/issue-gumduck-render-20261207.log`.
 
+### Export — 3 sintomas de export × preview (2026-12-08)
+
+> Investigação com medições no ffmpeg 8.1.4 (reprodução + isolamento +
+> hipóteses rankeadas) — `Arquivos/Relatorios/Relatorio-Export-Sintomas.md`.
+
+- **S1 — piscada preta a cada corte** ✅ (commit `ad81fbc`): `num()` de 3
+  casas arredondava **pra cima** na fronteira do corte → o enable do clipe
+  de entrada abria depois do frame do corte e o de saída estava em EOF →
+  `eof_action=pass` sobre o fundo preto. **1 frame preto em ~1/3 dos
+  cortes** em 24/30/60 fps (25 fps nunca). Fix: janelas arredondadas
+  **pra fora** (`numFloor3`/`numCeil3`) em todos os pontos de composição
+  (5 sites de clipe + 2 de banda Mesa). T17: antes `[255,255,0,…]`, depois
+  `[255,255,76,…]`. Teste: `videoCutWindowRoundsOutward`.
+- **S4 — animação "resetada"1 frame** ✅ (commit `2bf2e80`): regressão do
+  A5 exposta pela MESMA raiz do S1 (`num()` de 3 casas) — o `lt(t,T0)` do
+  ramo "antes do 1º key" com T0 arredondado **pra cima** fazia o primeiro
+  FRAME da animação cair na base → clip resetado1 frame (padrão n≡2 mod 3
+  em 30 fps). Fix: **piso no `lt`, teto no `lte`**. Teste de **classe**
+  `keyframeBoundaryRoundsOutwardClass` (key em n≡0,1,2 mod 3 — a rede que
+  vermelha se alguém voltar a arredondar pra dentro).
+- **S2 — animações "tremidas"** ⏳ diagnóstico fechado: `overlay` arredonda
+  x/y pra baixo **ao par** (medido: 11,2→10; `x='10+t*10'` → degrau de 2 px
+  a cada 6 frames, p/ baixo) + `scale` com piso + centragem do canvas ao
+  par, contra o preview em **double** no QPainter. Amostragem temporal
+  **refutada** (ambos amostram em `n/fps`); rotação descartada (canvas
+  fixo). Fix por vir (experimentos T18).
+- **S3 — tick no áudio / granulado** ⏳ diagnóstico fechado: o preview tem
+  de-click (crossfade de 64 amostras, `AudioMixer.h:502-561`) e o export
+  **não**; `adelay` em ms (±24 amostras @48 kHz). Granulado = somatório
+  **sem teto** após o A2 num master **sem limiter** (o preview satura em
+  int16 via `qBound`). Fix por vir — a parte do teto é decisão de som.
+
+### Áudio — paridade preview × export (branch `refactor/audio-sistema`, 2026-12-08)
+
+> Estudo prévio em `Arquivos/Relatorios/Relatorio-Audio-Paridade.md` (commit
+> `fc870e7`): 18 divergências entre os dois pipelines de áudio, hipóteses
+> H1–H6 rankeadas com medição no ffmpeg da máquina. A branch nasceu com o
+> estudo dentro — código só depois do relatório (regra 5).
+
+- **A1 — `volume` com envelope ganha `:eval=frame`** (H1 — causa nº1 do
+  "estava baixo na edição e saiu alto na exportação"): o filtro `volume` do
+  ffmpeg avalia a expressão **uma vez** (`eval` default `once`) e travava no
+  valor do **último keyframe**, enquanto o preview avalia por tick. Ganho
+  constante (sem keyframes) segue sem `:eval=frame` — não há o que avaliar por
+  quadro. Teste: `tst_exporter.cpp::audioEnvelopeEvaluatesPerFrame` (com
+  envelope emite; sem envelope não emite).
+- **A2 — `normalize=0` em TODOS os `amix` de somatório** (H2... H3): o
+  default do ffmpeg divide o somatório por N — o preview soma **puro**
+  (`AudioMixer:585-588`/`:626-632`) — e N é diferente por faixa (voz 1,
+  música 3, efeitos 5) = cada faixa com um divisor diferente. Medido no
+  ffmpeg antes de mexer (T14): 2 inputs → **−24,1 dB** no default vs
+  **−18,1 dB** com `normalize=0` (delta exato do ÷2); 3 inputs somam como
+  soma pura. O dry/wet do reverb já tinha `normalize=0`; agora o somatório
+  **por faixa** e o **final** também. Teste:
+  `tst_exporter.cpp::audioMixSumsWithoutNormalization` (todo `amix=` do
+  grafo precisa declarar `normalize=0`).
+- **A4 — dedupe de duplicatas no export** (H4) ✅ — commit `259b8b5`: o
+  preview descarta por GEOMETRIA (mesmo arquivo+stream com janelas que se
+  interceptam, vence o menor id — `AudioMixer.h:162-182`); o export somava
+  tudo → até +6 dB e eco. Agora a coleta `aclips` espelha a regra: cópia
+  totalmente coberta sai **sem input e sem cadeia**; parcialmente coberta
+  ganha **gate por quadro** (`volume='if(between(t,…),1,0)':eval=frame`
+  logo após o `adelay`). T15 no ffmpeg:1 peça −6,0 dB exato, 2 peças −3,0
+  dB exato. Teste: `audioDuplicateGeometryDeduped`.
+- **A5 — base do envelope antes do 1º key + centro do pan** (H6, #22/#6)
+  ✅ — commit `a3c4355`: `kfExpr` segurava o valor do 1º key desde o início
+  (o preview devolve a **base** — `kfValue: t < first → base`); como é
+  compartilhado, o fix vale pra vídeo (escala/rotação/tx/ty), áudio e
+  máscaras. Pan com envelope ganhou o caso de **centro = unity** (era
+  −3 dB; preview: `|p| ≤ 1e-3 → 1.0`) e o ramo estático passou ao limiar
+  1e-3. T16: −27,0 dB (esperado −27,1; controle com a expressão antiga =
+  silêncio) e centro −21,1 = baseline exato. Teste:
+  `audioEnvelopeBaseAndPanCenter`.
+- Pendências da fase A: **A3** ordem `loudnorm` × ganho (decisão de som,
+  **pendente do usuário**),
+  **B** teste de grafo de áudio rodando o ffmpeg real.
+- **Fase D (novo, 2026-12-08) — ferramentas profissionais de áudio**
+  (pedido do usuário): analisador de espectro ao fundo do EQ, nós numerados
+  + rótulos de faixa (SUB..AGUDOS), tipos LPF/HPF/notch (DSP+export+UI),
+  polish de estúdio (A/B, listen, presets) e EQ paramétrico por clipe.
+  Base já existe (`EqCurveView`/`ParametricEqPage`/`ParametricEqDsp`);
+  detalhamento no `Relatorio-Audio-Paridade.md` §5.
+
 **Motores (versões registradas no `Sobre`):**
 
 - **Laartman 0.4 → 0.5** — VAAPI **em runtime** (`setHardwareDecodeEnabled`:

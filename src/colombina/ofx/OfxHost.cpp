@@ -605,6 +605,13 @@ OfxStatus OfxHostImpl::ieClipGetImage(OfxImageClipHandle h, OfxTime t, const Ofx
     ps->setInt(kOfxImagePropRegionOfDefinition, 3, clip->image.height());
     ps->setString(kOfxImageEffectPropPixelDepth, 0, kOfxBitDepthByte);
     ps->setString(kOfxImageEffectPropComponents, 0, kOfxImageComponentRGBA);
+    // Declara os dados como NÃO premultiplicados (é o que alimentamos —
+    // convertToFormat(RGBA8888) é straight). Sem esta prop, plugins que
+    // consultam assumem "premultiplied/opaque" e podem re-escrever o alfa
+    // da saída (relato do usuário: "o OFX não cai pra camada de baixo" →
+    // o transparente vira preto na composição).
+    ps->setString(kOfxImageEffectPropPreMultiplication, 0,
+                  kOfxImageUnPreMultiplied);
     ps->setPointer("OfxImageClipPropImage", 0, &clip->image); // pointer para QImage
     ps->setDouble(kOfxImageEffectPropRenderScale, 0, 1.0);
     ps->setDouble(kOfxImageEffectPropRenderScale, 1, 1.0);
@@ -789,6 +796,26 @@ OfxStatus callEntry(OfxEffectInstance& inst, const char* action,
         return kOfxStatFailed;
     }
 }
+
+// O SDK mínimo do repo não define os nomes dos OutArgs destas ações (só as
+// actions) — literais do spec OFX 1.x.
+constexpr const char* kOutArgClipPreferences = "OfxImageEffectPropClipPreferences";
+constexpr const char* kOutArgIdentityInstance = "OfxPropIdentityInstance";
+
+// InArgs comum de Begin/EndSequenceRender: tempo + escala de render +
+// janela (mesmo formato do InArgs do Render). Recebe o storage pronto —
+// PropSetStorage é struct PRIVADA de OfxHostImpl; só os membros instanciam,
+// a função livre só preenche (OfxPropSet é público).
+void fillSeqArgs(OfxPropSet* a, double t, int w, int h) {
+    a->setDouble(kOfxPropTime, 0, t);
+    a->setDouble(kOfxImageEffectPropRenderScale, 0, 1.0);
+    a->setDouble(kOfxImageEffectPropRenderScale, 1, 1.0);
+    a->setInt(kOfxImageEffectPropFieldToRender, 0, 0);
+    a->setInt(kOfxImageEffectPropRenderWindow, 0, 0);
+    a->setInt(kOfxImageEffectPropRenderWindow, 1, 0);
+    a->setInt(kOfxImageEffectPropRenderWindow, 2, w);
+    a->setInt(kOfxImageEffectPropRenderWindow, 3, h);
+}
 }
 
 void OfxHostImpl::initPlugin(OfxEffectInstance& inst, void* libHandle,
@@ -808,8 +835,9 @@ bool OfxHostImpl::describe(OfxEffectInstance& inst) {
     pluginProps->setString(kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
     pluginProps->setString(kOfxImageEffectPropSupportedContexts, 2, kOfxImageEffectContextGenerator);
     pluginProps->setString(kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthByte);
-    pluginProps->setString(kOfxImageEffectPropSupportedPixelDepths, 1, kOfxBitDepthShort);
-    pluginProps->setString(kOfxImageEffectPropSupportedPixelDepths, 2, kOfxBitDepthFloat);
+    // P1 do host v2: anunciávamos Short/Float SEM suportar — o plugin
+    // escolhia um deles e recebia dados Byte (lixo/estouro). Só Byte é
+    // honesto; quando Short/Float forem implementados de verdade, voltam.
     pluginProps->setString(kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
     pluginProps->setString(kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
     pluginProps->setString(kOfxImageEffectPropSupportedComponents, 2, kOfxImageComponentAlpha);
@@ -901,12 +929,93 @@ bool OfxHostImpl::createInstance(OfxEffectInstance& inst) {
     OfxStatus s = callEntry(inst, kOfxActionCreateInstance,
                             effectHandle, propsHandle, nullptr);
 
-    return s == kOfxStatOK || s == kOfxStatReplyDefault;
+    if (!(s == kOfxStatOK || s == kOfxStatReplyDefault)) return false;
+
+    // ── P1 do host v2 (Relatorio-Ofx-Host-V2): GetClipPreferences ──
+    // O plugin usa esta ação pra dizer o que QUER (componentes/profundidade/
+    // premultiplication da saída). Nunca chamá-la deixava plugins com
+    // expectativas fora de RGBA-Byte sem se comportar (ex.: NtscRs declara
+    // Opacity/RGB) — alguns falham ou entregam saída errada sem ela.
+    // Ação OPCIONAL no spec: qualquer status (Unsupported/ReplyDefault/erro)
+    // é aceito; só registramos. O conjunto interno é do plugin durante a
+    // ação (spec: handle válido só durante a chamada) — liberamos depois.
+    {
+        auto* prefs = new PropSetStorage;
+        auto* clipOut = new PropSetStorage;
+        clipOut->setPointer(kOutArgClipPreferences, 0, prefs);
+        const OfxStatus ps = callEntry(
+            inst, kOfxImageEffectActionGetClipPreferences, effectHandle,
+            propsHandle, reinterpret_cast<OfxPropertySetHandle>(clipOut));
+        if (ps != kOfxStatOK && ps != kOfxStatReplyDefault
+            && ps != kOfxStatErrUnsupported)
+            qWarning() << "[OFX] GetClipPreferences" << inst.pluginId
+                       << "status" << ps;
+        delete clipOut;
+        delete prefs;
+    }
+    return true;
 }
 
 bool OfxHostImpl::render(OfxEffectInstance& inst, const QImage& input, QImage& output,
                       double time, int width, int height) {
     if (!inst.entry || input.isNull()) return false;
+
+    OfxImageEffectHandle effectHandle = reinterpret_cast<OfxImageEffectHandle>(&inst);
+
+    // ── P1 do host v2: IsIdentity ──
+    // O plugin pode dizer "neste tempo eu sou identidade (saída = entrada)":
+    // pulamos o render inteiro (preview mais leve; correto por spec). Ação
+    // opcional — Unsupported/ReplyDefault/erro = render normal.
+    {
+        auto* idIn = new PropSetStorage;
+        idIn->setDouble(kOfxPropTime, 0, time);
+        idIn->setDouble(kOfxImageEffectPropRenderScale, 0, 1.0);
+        idIn->setDouble(kOfxImageEffectPropRenderScale, 1, 1.0);
+        auto* idOut = new PropSetStorage;
+        const OfxStatus is = callEntry(
+            inst, kOfxImageEffectActionIsIdentity, effectHandle,
+            reinterpret_cast<OfxPropertySetHandle>(idIn),
+            reinterpret_cast<OfxPropertySetHandle>(idOut));
+        delete idIn;
+        delete idOut;
+        if (is == kOfxStatOK) {
+            output = input;
+            return true;
+        }
+    }
+
+    // ── P2 do host v2: Begin/EndSequenceRender ──
+    // Sequência = rajada CONTÍNUA de renders na mesma instância (play/scrub
+    // contínuo): abre no1º frame, fecha quando o tempo pula/volta (seek,
+    // loop, troca de export) e no destroy. Plugins temporais (motion blur,
+    // denoise temporal, optical flow) acumulam estado entre frames DENTRO do
+    // bracket — sem ele cada frame é uma "sequência" solta e o efeito
+    // temporal não existe (é o que separa um host v1 de um nível Vegas).
+    {
+        const bool jumped = inst.seqOpen
+            && (time <= inst.seqLastTime
+                || (time - inst.seqLastTime) > 0.5); // >0.5s = seek/pausa
+        if (jumped) {
+            PropSetStorage* a = new PropSetStorage;
+            fillSeqArgs(a, inst.seqStart, width, height);
+            callEntry(inst, kOfxImageEffectActionEndSequenceRender,
+                      effectHandle,
+                      reinterpret_cast<OfxPropertySetHandle>(a), nullptr);
+            delete a;
+            inst.seqOpen = false;
+        }
+        if (!inst.seqOpen) {
+            PropSetStorage* a = new PropSetStorage;
+            fillSeqArgs(a, time, width, height);
+            callEntry(inst, kOfxImageEffectActionBeginSequenceRender,
+                      effectHandle,
+                      reinterpret_cast<OfxPropertySetHandle>(a), nullptr);
+            delete a;
+            inst.seqOpen = true;
+            inst.seqStart = time;
+        }
+        inst.seqLastTime = time;
+    }
 
     // qInfo() << "[OFX] Render" << inst.pluginId
     //         << "- clips disponíveis:" << inst.clips.keys()
@@ -976,7 +1085,7 @@ bool OfxHostImpl::render(OfxEffectInstance& inst, const QImage& input, QImage& o
     OfxPropertySetHandle inHandle = reinterpret_cast<OfxPropertySetHandle>(inArgs);
     OfxPropertySetHandle outHandle = nullptr;
 
-    OfxImageEffectHandle effectHandle = reinterpret_cast<OfxImageEffectHandle>(&inst);
+    // (effectHandle já declarado no topo do render — P1/IsIdentity)
     OfxStatus s = callEntry(inst, kOfxImageEffectActionRender,
                             effectHandle, inHandle, outHandle);
     if (s == kOfxStatOK) {
@@ -996,6 +1105,18 @@ bool OfxHostImpl::render(OfxEffectInstance& inst, const QImage& input, QImage& o
 void OfxHostImpl::destroyInstance(OfxEffectInstance& inst) {
     if (inst.entry) {
         OfxImageEffectHandle effectHandle = reinterpret_cast<OfxImageEffectHandle>(&inst);
+        // P2: fecha o bracket Begin/EndSequenceRender antes do Destroy
+        // (spec: End precede DestroyInstance; sem isto o plugin fica com
+        // estado de sequência pendente).
+        if (inst.seqOpen) {
+            PropSetStorage* a = new PropSetStorage;
+            fillSeqArgs(a, inst.seqStart, 0, 0);
+            callEntry(inst, kOfxImageEffectActionEndSequenceRender,
+                      effectHandle,
+                      reinterpret_cast<OfxPropertySetHandle>(a), nullptr);
+            delete a;
+            inst.seqOpen = false;
+        }
         OfxPropertySetHandle propsHandle = reinterpret_cast<OfxPropertySetHandle>(&inst.props);
         callEntry(inst, kOfxActionDestroyInstance, effectHandle, propsHandle, nullptr);
     }

@@ -523,6 +523,8 @@ add_executable(tst_exporter
     src/colombina/ffmpeg/SourcePool.cpp
     src/colombina/render/MesaRenderer.cpp
     src/colombina/export/ProjectExporter.cpp
+    src/colombina/export/LainkaRenderer.cpp
+    src/colombina/export/PreRenderSession.cpp
     src/colombina/ffmpeg/ProxyManager.cpp
     src/colombina/frei0r/Frei0rPluginManager.cpp
     src/colombina/mesh/ObjLoader.cpp
@@ -861,6 +863,39 @@ target_link_libraries(tst_audio_conform PRIVATE
     ${CMAKE_DL_LIBS}
 )
 add_test(NAME tst_audio_conform COMMAND tst_audio_conform)
+
+# tst_audiomixer: costura/de-click do AudioMixer no caminho REAL de readData
+# (P1 do Relatorio-Estalos-Preview.md: idx negativo no fade-out = escrita
+# antes do buffer). PCM plantado à mão — mesma base de fontes do
+# tst_audio_conform (o worker só roda se algo pedir decode; os arquivos não
+# existem e os dados já estão no chunk).
+add_executable(tst_audiomixer
+    tests/tst_audiomixer.cpp
+    src/colombina/ffmpeg/AudioConformCache.cpp
+    src/laartman/Decoder.cpp
+    src/laartman/core/FFmpegDecoder.cpp
+    src/laartman/core/FFmpegDecoderOpen.cpp
+    src/laartman/core/FFmpegDecoderAudio.cpp
+    src/laartman/core/FFmpegDecoderProbe.cpp
+    src/laartman/io/Demuxer.cpp
+    src/laartman/io/PacketReader.cpp
+    src/colombina/ffmpeg/FrameCache.cpp
+)
+target_include_directories(tst_audiomixer PRIVATE src src/colombina/ofx/sdk)
+target_link_libraries(tst_audiomixer PRIVATE
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+    ${PIERROT_QT_GUI}
+    ${PIERROT_QT_CONCURRENT}
+    ${PIERROT_QT_MULTIMEDIA}
+    FFmpeg::avformat
+    FFmpeg::avcodec
+    FFmpeg::avutil
+    FFmpeg::swscale
+    FFmpeg::swresample
+    ${CMAKE_DL_LIBS}
+)
+add_test(NAME tst_audiomixer COMMAND tst_audiomixer)
 
 # tst_audio_conform_intervals: a álgebra pura de intervalos/janelas que o
 # AudioConformCache usa. Header-only, por isso não linka FFmpeg nem precisa

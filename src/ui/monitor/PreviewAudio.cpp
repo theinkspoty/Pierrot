@@ -5,6 +5,7 @@
 
 #include "ui/monitor/PreviewWidget.h"
 #include <cstdint>
+#include <QThread>
 
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/timeline/TlLog.h"
@@ -206,10 +207,20 @@ void PreviewWidget::startAudio(double t) {
 void PreviewWidget::stopAudio() {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     if (m_audioSink) {
-        // Não destrói: o sink é reutilizado no próximo play (C4). `start()`
-        // troca a fonte para o novo m_audioFeed. O `deleteLater` da antiga
-        // fonte é seguro porque o sink já foi parado e largou a referência.
+        // Fade de saída (~8 ms) antes do corte: o buffer do sink está cheio
+        // de dado não-zero e stop() o descarta no MEIO da onda = estalo
+        // (P3, Relatorio-Estalos-Preview.md — "estalo ao dar pausa"). A
+        // rampa é no VOLUME do sink → atinge tudo o que já está enfileirado
+        // (inclusive o que o backend ainda vai tocar); depois restaura para
+        // o próximo play. O sink NÃO é destruído: é reutilizado no próximo
+        // play (C4) — `start()` troca a fonte para o novo m_audioFeed.
+        const qreal v0 = m_audioSink->volume();
+        for (int i = 7; i >= 0; --i) {
+            m_audioSink->setVolume(v0 * i / 7.0);
+            QThread::msleep(1);
+        }
         m_audioSink->stop();
+        m_audioSink->setVolume(v0);
     }
 #else
     if (m_audioOut) {

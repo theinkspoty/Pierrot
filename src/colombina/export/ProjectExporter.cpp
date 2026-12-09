@@ -313,6 +313,66 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     std::sort(aclips.begin(), aclips.end(),
               [](const AudioClipRef& a, const AudioClipRef& b) { return a.c->pos < b.c->pos; });
 
+    // Dedupe por GEOMETRIA de mídia sobreposta — espelha a regra por tick do
+    // preview (AudioMixer.h:162-182 `geomDup`): entre cópias do MESMO
+    // arquivo+stream ativas no mesmo instante vence a de MENOR id e as
+    // demais não contribuem. Sem isto o export somava as cópias → até +6 dB
+    // e eco do mesmo conteúdo (H4 do Relatorio-Audio-Paridade.md).
+    //  - janela inteiramente coberta por cópias de maior prioridade → clipe
+    //    descartado (sem input, sem cadeia — os índices inIdx seguem certos);
+    //  - janela parcialmente coberta → gate de contribuição por quadro,
+    //    emitido na cadeia (clipGates, logo após o adelay).
+    QHash<QString, QVector<QPair<double, double>>> clipGates;
+    {
+        struct Geom { QString ps; double os, oe; };
+        // Prioridade = ordem do preview (key = id|stream; todas as faixas são
+        // de áudio aqui → menor id vence).
+        QVector<const Clip*> ord;
+        for (const AudioClipRef& a : aclips) ord.append(a.c);
+        std::sort(ord.begin(), ord.end(),
+                  [](const Clip* a, const Clip* b) { return a->id < b->id; });
+        QVector<Geom> kept; // janelas já resolvidas de cópias de maior prioridade
+        QSet<QString> drop;
+        for (const Clip* c : ord) {
+            const MediaItem* m = project.findMedia(c->mediaId);
+            if (!m) continue;
+            const QString ps = m->filePath + QLatin1Char('|')
+                             + QString::number(c->audioStreamIndex);
+            const double ws = c->pos, we = c->pos + c->dur;
+            // Peças da janela NÃO cobertas por cópias de maior prioridade.
+            QVector<QPair<double, double>> pieces{{ws, we}};
+            for (const Geom& g : kept) {
+                if (g.ps != ps || g.os >= we || g.oe <= ws) continue;
+                QVector<QPair<double, double>> next;
+                for (const auto& pc : pieces) {
+                    if (g.oe <= pc.first || g.os >= pc.second) {
+                        next.append(pc);
+                        continue;
+                    }
+                    if (g.os > pc.first) next.append({pc.first, g.os});
+                    if (g.oe < pc.second) next.append({g.oe, pc.second});
+                }
+                pieces = next;
+                if (pieces.isEmpty()) break;
+            }
+            if (pieces.isEmpty()) {
+                drop.insert(c->id); // janela inteira da cópia vencedora
+                continue;
+            }
+            kept.append({ps, ws, we});
+            const bool full = pieces.size() == 1
+                && pieces[0].first <= ws + 1e-9 && pieces[0].second >= we - 1e-9;
+            if (!full) clipGates.insert(c->id, pieces);
+        }
+        if (!drop.isEmpty()) {
+            aclips.erase(std::remove_if(aclips.begin(), aclips.end(),
+                                        [&](const AudioClipRef& a) {
+                                            return drop.contains(a.c->id);
+                                        }),
+                         aclips.end());
+        }
+    }
+
     // Crossfade de áudio: clipes de áudio que se sobrepõem na MESMA faixa
     // ganham fade-in (o da frente) e fade-out (o de trás) sobre a sobreposição,
     // acompanhando a transição de vídeo. audioFades[id] = {fadeIn, fadeOut}.
@@ -523,7 +583,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 fc << chain + QStringLiteral("[%1]").arg(lbl);
                 if (v.blend == QStringLiteral("normal")) {
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, lbl).arg(num(bStart)).arg(num(bEnd)).arg(outLbl);
+                               .arg(vout, lbl).arg(numFloor3(bStart)).arg(numCeil3(bEnd)).arg(outLbl);
                 } else {
                     const QString rs = QStringLiteral("rs%1").arg(n);
                     const QString cs = QStringLiteral("cs%1").arg(n);
@@ -538,7 +598,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     fc << QStringLiteral("[%1]setpts=PTS-STARTPTS+%2/TB[%3]")
                                .arg(bs).arg(num(bStart)).arg(pl);
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, pl).arg(num(bStart)).arg(num(bEnd)).arg(outLbl);
+                               .arg(vout, pl).arg(numFloor3(bStart)).arg(numCeil3(bEnd)).arg(outLbl);
                 }
                 vout = QStringLiteral("[%1]").arg(outLbl);
                 continue;
@@ -1093,22 +1153,28 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             }
             const bool isSlide = !slideX.isEmpty() || !slideY.isEmpty();
             if (hasT) {
-                QString x = QString("main_w/2-overlay_w/2+%1").arg(txExpr);
-                QString y = QString("main_h/2-overlay_h/2+%1").arg(tyExpr);
+                // S2/O1: nearest-even — o overlay arredonda x/y ao PAR medido
+                // (11,2→10 = degrau de2px enviesado p/ baixo); 2*floor((v+1)/2)
+                // escolhe o par MAIS PRÓXIMO → erro ≤1px, sem viés de atraso
+                // (medido em T18/E4 do Relatorio-Export-Sintomas).
+                QString x = QStringLiteral("2*floor((main_w/2-overlay_w/2+%1+1)/2)")
+                                .arg(txExpr);
+                QString y = QStringLiteral("2*floor((main_h/2-overlay_h/2+%1+1)/2)")
+                                .arg(tyExpr);
                 if (!slideX.isEmpty()) x += slideX;
                 if (!slideY.isEmpty()) y += slideY;
                 fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
-                           .arg(vout, lbl, x, y).arg(num(pos)).arg(num(end)).arg(outLbl);
+                           .arg(vout, lbl, x, y).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
             } else if (v.blend == QStringLiteral("normal")) {
                 if (isSlide) {
                     fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
                                .arg(vout, lbl,
                                     slideX.isEmpty() ? QStringLiteral("0") : slideX,
                                     slideY.isEmpty() ? QStringLiteral("0") : slideY)
-                               .arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 } else {
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, lbl).arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(vout, lbl).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 }
             } else {
                 const QString rs = QStringLiteral("rs%1").arg(n);
@@ -1128,10 +1194,10 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                .arg(vout, pl,
                                     slideX.isEmpty() ? QStringLiteral("0") : slideX,
                                     slideY.isEmpty() ? QStringLiteral("0") : slideY)
-                               .arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 } else {
                     fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
-                               .arg(vout, pl).arg(num(pos)).arg(num(end)).arg(outLbl);
+                               .arg(vout, pl).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 }
             }
             vout = QStringLiteral("[%1]").arg(outLbl);
@@ -1195,12 +1261,34 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                          .arg(num(afIt->second)));
             }
             fc.last().append(QStringLiteral(",adelay=%1:all=1").arg(delayMs));
+            // A4 — gate de janela (dedupe por geometria, ver a coleta
+            // `aclips`): cópia parcialmente coberta por outra de menor id só
+            // contribui FORA da janela dela — a regra por tick do preview é
+            // "vence o menor id entre as ativas". `volume` com eval=frame
+            // abre/fecha a contribuição por quadro (`t` aqui já é o da
+            // timeline, pós-adelay); silêncio = não contribuir, como no
+            // preview, onde a fonte descartada nem existe.
+            const auto gateIt = clipGates.constFind(c->id);
+            if (gateIt != clipGates.cend()) {
+                QStringList alts;
+                for (const auto& w : gateIt.value())
+                    alts << QStringLiteral("between(t,%1,%2)")
+                                   .arg(num(w.first), num(w.second));
+                fc.last().append(QStringLiteral(",volume='if(%1,1,0)':eval=frame")
+                                     .arg(alts.join(QLatin1Char('+'))));
+            }
             // Lógica Vegas: volume efetivo = envelope do clipe (relativo, base 1.0)
             // × volume do clipe × envelope da faixa (tempo absoluto da timeline),
             // limitado a 200% como no preview. O preview aplica o mesmo produto
             // (PreviewWidget::buildMixSources: c->volume × kfValue × trackVol).
             const bool trackEnv = ar.tr && !ar.tr->kfVolume.isEmpty();
             const bool clipEnv = !c->kfVolume.isEmpty();
+            // A3-b (Relatorio-Audio-Paridade H2): loudnorm ANTES do ganho —
+            // antes ele rodava DEPOIS e desfazia o volume que o usuário
+            // ajustou ("baixei e o export subiu"); o preview aplica o AGC
+            // antes do ganho também (ordem espelhada).
+            if (c->normalize)
+                fc.last().append(QStringLiteral(",loudnorm=I=-14:TP=-1.5:LRA=11"));
             if (clipEnv || trackEnv
                 || std::fabs(c->volume * ar.trackVol - 1.0) > 1e-4) {
                 //Sempre inclui c->volume (multiplicador base do clipe) — o preview
@@ -1217,7 +1305,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                         .arg(clipGain)
                         .arg(trackEnv ? kfExpr(ar.tr->kfVolume, ar.tr->volume, 0.0)
                                       : num(ar.trackVol));
-                fc.last().append(QStringLiteral(",volume='%1'").arg(gain));
+                // O filtro `volume` avalia a expressão UMA vez por padrão
+                // (eval=once) e trava no valor do ÚLTIMO keyframe; o preview
+                // avalia por tick. Com envelope, :eval=frame restaura a
+                // paridade preview×export (Relatorio-Audio-Paridade.md, H1)
+                // — sem ele, ducking que volta ao valor final exporta no
+                // nível do último keyframe ("estava baixo, saiu alto").
+                fc.last().append(QStringLiteral(",volume='%1'%2")
+                                     .arg(gain,
+                                          (clipEnv || trackEnv)
+                                              ? QStringLiteral(":eval=frame")
+                                              : QString()));
             }
             if (c->denoise)
                 fc.last().append(QStringLiteral(",afftdn=nr=%1")
@@ -1237,10 +1335,18 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             if (trackPanEnv) {
                 const QString pExpr =
                     QStringLiteral("clip(%1,-1,1)").arg(kfExpr(ar.tr->kfPan, ar.tr->pan, 0.0));
+                // Centro = ganho 1.0 como no preview (AudioMixer.h:570-576:
+                // |p| ≤ 1e-3 → unity). Sem este caso o sqrt(0.5) deixava o
+                // pan zerado em −3 dB no export (H6/#6).
+                const QString gL =
+                    QStringLiteral("if(lte(abs((%1)),0.001),1,sqrt((1-(%1))*0.5))")
+                        .arg(pExpr);
+                const QString gR =
+                    QStringLiteral("if(lte(abs((%1)),0.001),1,sqrt((1+(%1))*0.5))")
+                        .arg(pExpr);
                 fc.last().append(
-                    QStringLiteral(",aeval='val(0)*sqrt((1-(%1))*0.5)|val(1)*sqrt((1+(%1))*0.5)'")
-                        .arg(pExpr));
-            } else if (std::fabs(ar.trackPan) > 0.01) {
+                    QStringLiteral(",aeval='val(0)*%1|val(1)*%2'").arg(gL, gR));
+            } else if (std::fabs(ar.trackPan) > 1e-3) {
                 const double gL = std::sqrt(std::max(0.0, (1.0 - ar.trackPan) * 0.5));
                 const double gR = std::sqrt(std::max(0.0, (1.0 + ar.trackPan) * 0.5));
                 fc.last().append(QStringLiteral(",aeval='val(0)*%1|val(1)*%2'")
@@ -1249,8 +1355,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             fc.last().append(QStringLiteral(",aformat=sample_fmts=fltp:channel_layouts=stereo,"
                                             "aresample=%1")
                                  .arg((qint64)project.audioRate));
-            if (c->normalize)
-                fc.last().append(QStringLiteral(",loudnorm=I=-14:TP=-1.5:LRA=11"));
+            // A3-b: loudnorm movido para ANTES do ganho (inserido junto da
+            // seção de volume, mais acima — espelha o AGC-antes-do-ganho do
+            // preview); aqui ficava o ponto antigo (depois do ganho).
             if (c->invertPhase)
                 fc.last().append(QStringLiteral(",aeval=-val(0)|-val(1)"));
             // Reverb EX: mistura do sinal seco com um eco multi-tap que simula
@@ -1292,12 +1399,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             if (labels.size() == 1) {
                 bus = labels[0];
             } else {
+                // Somatório da faixa: soma PURO como no preview
+                // (AudioMixer:585-588) — normalize=0 (o default ÷N deixaria
+                // cada faixa com um divisor diferente = balanceamento errado,
+                // H3 do Relatorio-Audio-Paridade.md).
                 const QString tsrc = QStringLiteral("ta%1").arg(tIdx);
                 QString bIn;
                 for (const QString& l : labels) bIn += QStringLiteral("[%1]").arg(l);
                 fc << bIn
                     + QStringLiteral(
-                          "amix=inputs=%1:duration=longest:dropout_transition=0[%2]")
+                          "amix=inputs=%1:duration=longest:dropout_transition=0:"
+                          "normalize=0[%2]")
                           .arg(labels.size()).arg(tsrc);
                 bus = tsrc;
             }
@@ -1354,11 +1466,16 @@ QStringList ProjectExporter::buildCommand(const Project& project,
         } else {
             // Cada rótulo precisa dos colchetes ([t1][t2]...) senão o ffmpeg
             // interpreta o nome inteiro como um filtro inexistente.
+            // normalize=0: o default (÷inputs) dividiria o somatório final
+            // por N — o preview soma PURO (AudioMixer:626-632); com N
+            // diferente por projeto o nível sairia errado (H3 do
+            // Relatorio-Audio-Paridade.md).
             QString aIn;
             for (const QString& l : tlbl) aIn += QStringLiteral("[%1]").arg(l);
             fc << aIn
                 + QStringLiteral(
-                      "amix=inputs=%1:duration=longest:dropout_transition=0[aout]")
+                      "amix=inputs=%1:duration=longest:dropout_transition=0:"
+                      "normalize=0[aout]")
                       .arg(tlbl.size());
             aout = QStringLiteral("[aout]");
         }

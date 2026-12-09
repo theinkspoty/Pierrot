@@ -134,6 +134,9 @@ public:
     // relativo do clipe (avalia os keyframes das máscaras).
     static void applyMasks(QImage& img, const Clip& c, double rel);
     static QImage applyCropTo(const QImage& img, int cL, int cR, int cT, int cB);
+    // LAINKA do texto (L6): estado do frame anterior por clipe p/ motion blur
+    // e onion skin — espelho do prevFrame do bake do export.
+    QHash<QString, QImage> m_lainkaPrevText;
 public slots:
     // Transporte: repassa ao PlaybackEngine. Necessário para os connect() de
     // QAction/QPushButton continuarem funcionando via slots do widget.

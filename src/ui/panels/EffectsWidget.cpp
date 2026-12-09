@@ -57,6 +57,11 @@ QTreeWidgetItem* EffectsWidget::addFolder(QTreeWidget* tree, QTreeWidgetItem* pa
     bold.setBold(true);
     item->setFont(0, bold);
     item->setExpanded(true);
+    // Faixa de seção (estilo Vegas): linha mais alta com fundo próprio e
+    // cor de destaque do tema — separa os grupos sem bordas duras.
+    item->setSizeHint(0, QSize(0, 26));
+    item->setBackground(0, QBrush(themeColors().alternateBase));
+    item->setForeground(0, themeColors().link);
     return item;
 }
 
@@ -80,7 +85,29 @@ void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
         badge = QColor(186, 150, 232);
         tag = tr("OFX");
     }
-    if (!badge.isValid()) return;
+    if (!badge.isValid()) {
+        // Nativo: quadradinho arredondado com a inicial (estilo Premiere) —
+        // antes os nativos ficavam sem ícone e a lista era "crua".
+        QPixmap pm(12, 12);
+        pm.fill(Qt::transparent);
+        {
+            QPainter ip(&pm);
+            ip.setRenderHint(QPainter::Antialiasing, true);
+            ip.setPen(Qt::NoPen);
+            ip.setBrush(QColor(96, 132, 190));
+            ip.drawRoundedRect(QRectF(1, 1, 10, 10), 3, 3);
+            ip.setPen(Qt::white);
+            QFont f;
+            f.setBold(true);
+            f.setPixelSize(8);
+            ip.setFont(f);
+            ip.drawText(QRect(0, 0, 12, 12), Qt::AlignCenter,
+                        title.left(1).toUpper());
+        }
+        item->setIcon(0, QIcon(pm));
+        item->setSizeHint(0, QSize(0, 24));
+        return;
+    }
 
     QPixmap pm(10, 10);
     pm.fill(Qt::transparent);
@@ -100,18 +127,22 @@ void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
 // ── Construtor — layout Premiere (busca + abas por tipo) ─────────────────
 
 EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
+    // Visual (acordo: referências Vegas/Premiere — Referencias-Vegas.md):
+    // painel com respiro lateral, busca em "pílula" com foco em destaque,
+    // abas com sublinhado de acento (estilo Premiere).
     auto* rootLay = new QVBoxLayout(this);
-    rootLay->setContentsMargins(0, 0, 0, 0);
-    rootLay->setSpacing(0);
+    rootLay->setContentsMargins(8, 6, 8, 4);
+    rootLay->setSpacing(6);
 
     // Busca no topo (como o Effects do Premiere).
     m_searchBox = new QLineEdit(this);
     m_searchBox->setPlaceholderText(tr("Buscar efeitos…"));
     m_searchBox->setClearButtonEnabled(true);
     m_searchBox->setStyleSheet(QStringLiteral(
-        "QLineEdit { background:%1; color:%2; border:none; "
-        "padding:6px 8px; font-size:12px; }"
-        "QLineEdit:focus { border-bottom:1px solid rgba(70,130,210,0.5); }")
+        "QLineEdit { background:%1; color:%2; border:1px solid rgba(255,255,255,0.09); "
+        "border-radius:6px; padding:6px 10px; font-size:12px; }"
+        "QLineEdit:hover { border-color:rgba(255,255,255,0.18); }"
+        "QLineEdit:focus { border:1px solid rgba(90,150,230,0.70); }")
         .arg(themeColors().effectsSearchBg.name())
         .arg(themeColors().text.name()));
     rootLay->addWidget(m_searchBox);
@@ -120,7 +151,14 @@ EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
     // tem sua própria árvore.
     m_tabs = new QTabWidget(this);
     m_tabs->setDocumentMode(true);
-    m_tabs->setStyleSheet(QStringLiteral("QTabWidget::pane { border:none; }"));
+    m_tabs->setStyleSheet(QStringLiteral(
+        "QTabWidget::pane { border:none; }"
+        "QTabBar::tab { background:transparent; color:%1; padding:5px 11px;"
+        " margin-right:3px; font-size:11px; }"
+        "QTabBar::tab:selected { color:%1;"
+        " border-bottom:2px solid rgb(90,150,230); }"
+        "QTabBar::tab:hover { color:rgba(255,255,255,0.85); }")
+        .arg(themeColors().text.name()));
     rootLay->addWidget(m_tabs, 1);
 
     connect(m_searchBox, &QLineEdit::textChanged,
@@ -134,15 +172,20 @@ EffectTree* EffectsWidget::makeTree() {
     auto* tree = new EffectTree(this);
     tree->setHeaderHidden(true);
     tree->setRootIsDecorated(true);
-    tree->setIndentation(14);
+    tree->setIndentation(16);
     tree->setSelectionMode(QAbstractItemView::SingleSelection);
     tree->setDragEnabled(true);
     tree->setDragDropMode(QAbstractItemView::DragOnly);
+    // Itens com cantos arredondados, respiro e seleção com barra de acento
+    // (padrão Premiere); hover sutil. O fundo/cores vêm do tema ativo.
     tree->setStyleSheet(QStringLiteral(
         "QTreeWidget { background:%1; border:none; font-size:12px; }"
-        "QTreeWidget::item { padding:3px 4px; }"
-        "QTreeWidget::item:selected { background:rgba(70,130,210,0.28); color:%2; }"
-        "QTreeWidget::item:hover { background:rgba(255,255,255,0.06); }")
+        "QTreeWidget::item { padding:5px 6px; border-radius:5px;"
+        " margin:1px 0px; color:%2; }"
+        "QTreeWidget::item:hover { background:rgba(255,255,255,0.07); }"
+        "QTreeWidget::item:selected { background:rgba(80,140,220,0.30);"
+        " border-left:2px solid rgb(90,150,230); color:%2; }"
+        "QTreeWidget::branch { background:transparent; }")
         .arg(themeColors().base.name())
         .arg(themeColors().text.name()));
     connect(tree, &QTreeWidget::itemDoubleClicked,
@@ -198,6 +241,9 @@ void EffectsWidget::buildTree() {
                   tr("Stop motion: jitter, flicker, warp, dust, scratch"));
     addEffectItem(stylize, tr("MotiOn (motion blur)"), QStringLiteral("pierrot_motion"),
                   tr("Motion blur por amostragem da imagem"));
+    addEffectItem(stylize, tr("Partículas"), QStringLiteral("pierrot_particles"),
+                  tr("Comportamentos estilo PSX: pó, faíscas, chuva, neve, "
+                     "mosca e fragmentação da imagem (com direção)"));
 
     auto* videoTr = addFolder(videoTree, nullptr, tr("Video Transitions"));
     auto* dissolve = addFolder(videoTree, videoTr, tr("Dissolve"));

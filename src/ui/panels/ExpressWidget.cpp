@@ -122,6 +122,7 @@ void ExpressWidget::rebuildTabs()
 
     // Abas de efeitos nativos já aplicados.
     if (m_currentClip->lainkaEnabled)     createBuiltInTab("pierrot_lainka");
+    if (m_currentClip->particlesEnabled)  createBuiltInTab("pierrot_particles");
     if (m_currentClip->motionEnabled)     createBuiltInTab("pierrot_motion");
     if (m_currentClip->grayscale)         createBuiltInTab("pierrot_grayscale");
     if (m_currentClip->chromaKey)         createBuiltInTab("pierrot_chromakey");
@@ -175,6 +176,14 @@ bool ExpressWidget::applyEffectToClip(Clip* clip, const QString& effectId)
         clip->lainkaDustAmount = 0.0;
         clip->lainkaScratchAmount = 0.0;
         clip->lainkaOpacity = 100.0;
+        changed = true;
+    } else if (effectId == "pierrot_particles" && !clip->particlesEnabled) {
+        clip->particlesEnabled = true;
+        clip->particlesType = 0;      // poeira
+        clip->particlesAmount = 50.0;
+        clip->particlesSpeed = 50.0;
+        clip->particlesSize = 30.0;
+        clip->particlesDirection = 0.0;
         changed = true;
     } else if (effectId == "pierrot_motion" && !clip->motionEnabled) {
         clip->motionEnabled = true;
@@ -341,6 +350,8 @@ bool ExpressWidget::removeEffectFromClip(Clip* clip, const QString& effectId)
 
     if (effectId == "pierrot_lainka") {
         if (clip->lainkaEnabled) { clip->lainkaEnabled = false; changed = true; }
+    } else if (effectId == "pierrot_particles") {
+        if (clip->particlesEnabled) { clip->particlesEnabled = false; changed = true; }
     } else if (effectId == "pierrot_motion") {
         if (clip->motionEnabled) { clip->motionEnabled = false; changed = true; }
     } else if (effectId == "pierrot_grayscale") {
@@ -448,6 +459,7 @@ static const QHash<QString, QString>& effectDisplayNames()
         { QStringLiteral("pierrot_grayscale"),  QStringLiteral("Preto e Branco") },
         { QStringLiteral("pierrot_chromakey"),  QStringLiteral("Chroma Key") },
         { QStringLiteral("pierrot_lainka"),     QStringLiteral("LAINKA") },
+        { QStringLiteral("pierrot_particles"),  QStringLiteral("Partículas") },
         { QStringLiteral("pierrot_motion"),     QStringLiteral("MotiOn") },
         { QStringLiteral("pierrot_psx"),        QStringLiteral("PSX") },
         { QStringLiteral("pierrot_filmgrain"),  QStringLiteral("Grão de Filme") },
@@ -666,6 +678,37 @@ void ExpressWidget::createBuiltInTab(const QString& effectId)
             [this](int v) { applyBuiltInValue("lainkaWarpAmount", v); });
         makeSlider(tr("Opacidade:"), 0, 100, c ? (int)llround(c->lainkaOpacity) : 100,
             [this](int v) { applyBuiltInValue("lainkaOpacity", v); }, 1.0, "%");
+    }
+    else if (effectId == "pierrot_particles") {
+        auto* chk = new QCheckBox(tr("Ativar Partículas"));
+        chk->setChecked(c && c->particlesEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("particlesEnabled", v); });
+        form->addRow(chk);
+
+        auto makeSlider = [&](const QString& label, int min, int max, int val,
+                              std::function<void(int)> slot) {
+            auto* sl = new QSlider(Qt::Horizontal);
+            sl->setRange(min, max);
+            sl->setValue(val);
+            auto* lbl = new QLabel(QString::number(sl->value()));
+            connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString::number(v)); });
+            connect(sl, &QSlider::valueChanged, this, [slot](int v) { slot(v); });
+            auto* row = new QHBoxLayout;
+            row->addWidget(sl, 1);
+            row->addWidget(lbl);
+            form->addRow(label, row);
+        };
+        makeSlider(tr("Tipo (0=pó,1=faísca,2=chuva,3=neve,4=mosca,5=fragmentar):"),
+            0, 5, c ? c->particlesType : 0,
+            [this](int v) { applyBuiltInValue("particlesType", v); });
+        makeSlider(tr("Quantidade:"), 0, 100, c ? (int)llround(c->particlesAmount) : 50,
+            [this](int v) { applyBuiltInValue("particlesAmount", v); });
+        makeSlider(tr("Velocidade:"), 0, 100, c ? (int)llround(c->particlesSpeed) : 50,
+            [this](int v) { applyBuiltInValue("particlesSpeed", v); });
+        makeSlider(tr("Tamanho:"), 0, 100, c ? (int)llround(c->particlesSize) : 30,
+            [this](int v) { applyBuiltInValue("particlesSize", v); });
+        makeSlider(tr("Direção (°):"), 0, 360, c ? (int)llround(c->particlesDirection) : 0,
+            [this](int v) { applyBuiltInValue("particlesDirection", v); });
     }
     else if (effectId == "pierrot_motion") {
         auto* chk = new QCheckBox(tr("Ativar MotiOn"));
@@ -1284,6 +1327,11 @@ void ExpressWidget::applyBuiltInValue(const QString& key, double value)
     else if (key == "lainkaTargetFps") m_currentClip->lainkaTargetFps = qMax(1, (int)value);
     else if (key == "lainkaMotionBlur") m_currentClip->lainkaMotionBlur = value;
     else if (key == "lainkaOpacity") m_currentClip->lainkaOpacity = value;
+    else if (key == "particlesType") m_currentClip->particlesType = qBound(0, (int)value, 2);
+    else if (key == "particlesAmount") m_currentClip->particlesAmount = value;
+    else if (key == "particlesSpeed") m_currentClip->particlesSpeed = value;
+    else if (key == "particlesSize") m_currentClip->particlesSize = value;
+    else if (key == "particlesDirection") m_currentClip->particlesDirection = value;
     else if (key == "lainkaAntialias") m_currentClip->lainkaAntialias = qBound(0, (int)value, 2);
     else if (key == "motionAmount") m_currentClip->motionAmount = value;
     else if (key == "motionAngle") m_currentClip->motionAngle = value;
@@ -1303,6 +1351,7 @@ void ExpressWidget::applyBuiltInBool(const QString& key, bool value)
     else if (key == "chromaKey") m_currentClip->chromaKey = value;
     else if (key == "psxEnabled") m_currentClip->psxEnabled = value;
     else if (key == "filmGrain") m_currentClip->filmGrain = value;
+    else if (key == "particlesEnabled") m_currentClip->particlesEnabled = value;
     else if (key == "lainkaEnabled") m_currentClip->lainkaEnabled = value;
     else if (key == "motionEnabled") m_currentClip->motionEnabled = value;
     else if (key == "reverb") {

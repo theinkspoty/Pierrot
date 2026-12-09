@@ -1091,9 +1091,21 @@ void MediaPoolWidget::importPaths(const QStringList& files) {
         const auto results = watcher->future().results();
         int added = 0;
         int invalid = 0;
+        int skipped = 0;
+        // Dedupe por CAMINHO: uma "atualização da central de mídia"
+        // (reimportar a pasta/arquivo que já está no projeto) NÃO cria item
+        // novo — mídias já presentes são ignoradas (antes duplicavam a cada
+        // reimport). Também protege contra repetições DENTRO do lote.
+        QStringList existingPaths;
+        for (const MediaItem& em : m_project->media)
+            existingPaths.append(em.filePath);
         QStringList imported;
         bool has4k = false;
         for (const ProbeResult& r : results) {
+            if (existingPaths.contains(r.path)) {
+                ++skipped;
+                continue;
+            }
             const MediaInfo& info = r.info;
             if (!info.hasVideo && !info.hasAudio) {
                 ++invalid;
@@ -1120,6 +1132,7 @@ void MediaPoolWidget::importPaths(const QStringList& files) {
             m.audioStreams = info.audioStreams;
             m.audioChannels = info.audioChannels;
             m_project->media.append(m);
+            existingPaths.append(r.path); // intra-lote também não duplica
             imported.append(r.path);
             // Gera proxy em background para mídia alta (2K+) — o preview passa
             // a decodificar o proxy (rápido) sem travar a UI. Reusa o resultado
@@ -1128,6 +1141,11 @@ void MediaPoolWidget::importPaths(const QStringList& files) {
                 ProxyManager::instance().probeAndQueue(r.path, true, info.width);
             ++added;
         }
+        if (skipped > 0)
+            QMessageBox::information(
+                this, tr("Mídia já presente"),
+                tr("%1 arquivo(s) já estavam no projeto e foram ignorados.")
+                    .arg(skipped));
         SettingsDialog::warnMkvIfNeeded(this, imported);
         SettingsDialog::warn4kIfNeeded(this, has4k);
         if (added > 0) {

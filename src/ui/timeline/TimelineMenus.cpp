@@ -292,6 +292,14 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
                 info->setEnabled(false);
             }
         }
+        QAction* unifyAct = nullptr;
+        if (m_selected.size() >= 2) {
+            unifyAct = menu.addAction(tr("Unificar seleção em clipe…"));
+            unifyAct->setToolTip(tr(
+                "Renderiza os clipes selecionados num clipe só (vídeo+áudio); "
+                "os efeitos passam a agir sobre o conjunto — compound/flattening "
+                "estilo Vegas"));
+        }
         QAction* fx = nullptr;
         QAction* grade = nullptr;
         QAction* audioFx = nullptr;
@@ -424,6 +432,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
             emit modified();
         }
         else if (act == mcAct) createMulticamFromSelection();
+        else if (act == unifyAct) unifySelectedClips();
         else if (act == fx) showEffectsDialog(clip);
         else if (act == grade) showGradingDialog(clip);
         else if (act == audioFx) showAudioEffectsDialog(clip);
