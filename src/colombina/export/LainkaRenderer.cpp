@@ -7,6 +7,7 @@
 #include "LainkaFx.h"
 #include "PreRenderSession.h"
 #include "TextFrame.h"
+#include "colombina/render/NativeFx.h"
 #include "colombina/models/Project.h"
 #include "laartman/Decoder.h"
 
@@ -44,8 +45,10 @@ QString LainkaRenderer::renderClip(const Project& project,
         return {};
     }
 
-    // Sem LAINKA habilitado: retorna vazio (não precisa pré-renderizar).
-    if (!clip->lainkaEnabled) return {};
+    // Sem efeito algum para assar: nada a pré-renderizar (o bake agora
+    // também roda para os efeitos nativos — Wave/TV/Glow/Flicker/Partículas
+    // — mesmo sem lainka ligado).
+    if (!clip->lainkaEnabled && !NativeFx::hasFx(*clip)) return {};
 
     // Clipe de TEXTO (L6): não tem mídia — a "fonte" é o PNG do texto
     // (estático, no canvas do projeto) e o efeito roda frame a frame em cima
@@ -161,25 +164,33 @@ QString LainkaRenderer::renderClip(const Project& project,
             frame = canvas;
         }
 
-        // Aplica efeito LAINKA.
-        frame = LainkaFx::lainkaApplyFx(
-            frame, clip->id, fxT,
-            clip->lainkaSkip,
-            clip->lainkaJitterPos, clip->lainkaJitterRot,
-            clip->lainkaJitterScale, clip->lainkaFlicker,
-            clip->lainkaFlickerSpeed,
-            clip->lainkaWarpAmount, clip->lainkaWarpSpeed, clip->lainkaWarpGrid,
-            clip->lainkaOnionSkin, clip->lainkaDustAmount,
-            clip->lainkaScratchAmount,
-            clip->lainkaMotionBlur, clip->lainkaOpacity,
-            clip->lainkaTargetFps, clip->lainkaAntialias,
-            prevFrame,
-            clip->lainkaHold, clip->lainkaStutter, clip->lainkaPosterize,
-            clip->lainkaColorShift, clip->lainkaGate);
+        // Aplica efeito LAINKA (só quando ligado: o bake agora também roda
+        // para clipes com apenas os efeitos nativos).
+        if (clip->lainkaEnabled) {
+            frame = LainkaFx::lainkaApplyFx(
+                frame, clip->id, fxT,
+                clip->lainkaSkip,
+                clip->lainkaJitterPos, clip->lainkaJitterRot,
+                clip->lainkaJitterScale, clip->lainkaFlicker,
+                clip->lainkaFlickerSpeed,
+                clip->lainkaWarpAmount, clip->lainkaWarpSpeed, clip->lainkaWarpGrid,
+                clip->lainkaOnionSkin, clip->lainkaDustAmount,
+                clip->lainkaScratchAmount,
+                clip->lainkaMotionBlur, clip->lainkaOpacity,
+                clip->lainkaTargetFps, clip->lainkaAntialias,
+                prevFrame,
+                clip->lainkaHold, clip->lainkaStutter, clip->lainkaPosterize,
+                clip->lainkaColorShift, clip->lainkaGate);
 
-        // Salva para motion blur / onion skin do próximo frame.
-        if (clip->lainkaMotionBlur > 1e-6 || clip->lainkaOnionSkin > 1e-6)
-            prevFrame = frame;
+            // Salva para motion blur / onion skin do próximo frame.
+            if (clip->lainkaMotionBlur > 1e-6 || clip->lainkaOnionSkin > 1e-6)
+                prevFrame = frame;
+        }
+
+        // Efeitos nativos (Wave/TV/Glow/Flicker/Partículas) — mesma ordem
+        // do preview; `t` = tempo de TIMELINE (f/fps) = rel do preview
+        // (NativeFx é a única implementação dos dois lados).
+        NativeFx::applyClipFx(frame, *clip, (double)f / outputFps);
 
         // Escreve o frame no pipe.
         if (!session.writeFrame(frame, error, "LAINKA"))
@@ -202,11 +213,12 @@ QHash<QString, QString> LainkaRenderer::renderAll(const Project& project,
                                                    QString* error) {
     QHash<QString, QString> result;
 
-    // Coleta todos os clipes com LAINKA.
+    // Coleta todos os clipes com LAINKA ou efeitos nativos (o bake passou
+    // a cobrir os dois).
     QStringList lainkaClipIds;
     for (const Track& t : project.videoTracks)
         for (const Clip& c : t.clips)
-            if (c.lainkaEnabled)
+            if (c.lainkaEnabled || NativeFx::hasFx(c))
                 lainkaClipIds.append(c.id);
 
     if (lainkaClipIds.isEmpty()) return result;

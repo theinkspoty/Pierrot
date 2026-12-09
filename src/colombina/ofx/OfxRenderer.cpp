@@ -125,10 +125,10 @@ QImage OfxRenderer::applySingleOfx(const QImage& input,
 
     // "O OFX não cai pra camada de baixo" (relato do usuário; o Vegas faz
     // igual — aqui é MELHOR): plugins opacos (ex.: NtscRs declara
-    // OfxImageOpaque/RGB) reescrevem A=255 em TODA a saída, e as regiões
-    // transparentes criadas a montante (máscara/chroma/crop) viram PRETO na
-    // composição — o SourceOver do preview está correto, o alfa é que morre
-    // na fronteira host↔plugin. Restaura o alfa da ENTRADA → o RGB do efeito
+    // OfxImageOpaque/RGB) reescrevem A=255 ou deixam o alpha da SAÍDA zerado
+    // (o host pré-preenche transparente e o plugin só escreve RGB), e as
+    // regiões transparentes criadas a montante (máscara/chroma/crop) viram
+    // PRETO ou some tudo. Restaura o alfa da ENTRADA → o RGB do efeito
     // compõe de verdade com as camadas inferiores (preview E export: o bake
     // usa esta mesma função).
     // Limitação documentada: um OFX que CRIA alfa (keying) teria o alfa
@@ -136,7 +136,56 @@ QImage OfxRenderer::applySingleOfx(const QImage& input,
     if (input.hasAlphaChannel() && output.size() == input.size()) {
         QImage outA = output.convertToFormat(QImage::Format_ARGB32);
         const QImage inA = input.convertToFormat(QImage::Format_ARGB32);
-        outA.setAlphaChannel(inA);
+        // Diagnóstico ANTES da cópia (PIERROT_OFX_DEBUG=1): média de alfa da
+        // ENTRADA e da SAÍDA bruta do plugin — se avgA(in)=0 o bug é UPSTREAM
+        // (a camada chegou sem alfa) e não aqui; se avgA(out)=0 com avgA(in)
+        // alto, é o plugin/host zerando (exatamente o que a cópia corrige).
+        if (qEnvironmentVariableIsSet("PIERROT_OFX_DEBUG")) {
+            const auto avgA = [](const QImage& im) -> int {
+                qint64 s = 0;
+                int n = 0;
+                for (int y = 0; y < im.height(); y += 16)
+                    for (int x = 0; x < im.width(); x += 16) {
+                        s += qAlpha(im.pixel(x, y));
+                        ++n;
+                    }
+                return n > 0 ? int(s / n) : -1;
+            };
+            qInfo().noquote()
+                << QStringLiteral("[OFX] dbg inFmt=%1 inHasA=%2 outFmt=%3 "
+                                  "avgA(in)=%4 avgA(outPlugin)=%5")
+                       .arg(input.format())
+                       .arg(input.hasAlphaChannel())
+                       .arg(output.format())
+                       .arg(avgA(input))
+                       .arg(avgA(output));
+        }
+        // Cópia EXPLÍCITA canal a canal (linha a linha, respeitando stride):
+        // não depende das pré-condições silenciosas de setAlphaChannel.
+        for (int y = 0; y < outA.height(); ++y) {
+            QRgb* o = reinterpret_cast<QRgb*>(outA.scanLine(y));
+            const QRgb* i = reinterpret_cast<const QRgb*>(inA.scanLine(y));
+            for (int x = 0; x < outA.width(); ++x)
+                o[x] = (o[x] & 0x00FFFFFFu) | (i[x] & 0xFF000000u);
+        }
+        return outA.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
+    // Entrada SEM canal de alfa (ex.: RGB32 de imagem opaca): a camada é
+    // opaca POR DEFINIÇÃO — força alpha=255 em toda a saída. Sem isto, o
+    // alpha parcial/lixo que o plugin escrever (ou o transparente do
+    // pré-fill do host) vale na composição = "a opacidade desceu" no clipe
+    // de imagem com OFX (relato do usuário).
+    if (output.size() == input.size()) {
+        QImage outA = output.convertToFormat(QImage::Format_ARGB32);
+        if (qEnvironmentVariableIsSet("PIERROT_OFX_DEBUG"))
+            qInfo().noquote()
+                << "[OFX] dbg entrada SEM canal de alfa, fmt ="
+                << input.format() << "-> alpha forcado a 255";
+        for (int y = 0; y < outA.height(); ++y) {
+            QRgb* o = reinterpret_cast<QRgb*>(outA.scanLine(y));
+            for (int x = 0; x < outA.width(); ++x)
+                o[x] |= 0xFF000000u;
+        }
         return outA.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
     if (output.format() == QImage::Format_ARGB32_Premultiplied)

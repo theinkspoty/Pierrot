@@ -169,6 +169,32 @@ inline QJsonObject toJson(const Clip& c) {
     o["lainkaColorShift"] = c.lainkaColorShift;
     o["lainkaGate"] = c.lainkaGate;
 
+    o["waveEnabled"] = c.waveEnabled;
+    o["waveAmplitude"] = c.waveAmplitude;
+    o["waveWavelength"] = c.waveWavelength;
+    o["waveSpeed"] = c.waveSpeed;
+    o["waveVertical"] = c.waveVertical;
+    o["tvEnabled"] = c.tvEnabled;
+    o["tvScanlines"] = c.tvScanlines;
+    o["tvRoll"] = c.tvRoll;
+    o["tvJitter"] = c.tvJitter;
+    o["tvNoise"] = c.tvNoise;
+    o["tvAberration"] = c.tvAberration;
+    o["tvFlicker"] = c.tvFlicker;
+    o["glowEnabled"] = c.glowEnabled;
+    o["glowRadius"] = c.glowRadius;
+    o["glowStrength"] = c.glowStrength;
+    o["glowThreshold"] = c.glowThreshold;
+    o["flickerEnabled"] = c.flickerEnabled;
+    o["flickerAmount"] = c.flickerAmount;
+    o["flickerSpeed"] = c.flickerSpeed;
+    o["particlesEnabled"] = c.particlesEnabled;
+    o["particlesType"] = c.particlesType;
+    o["particlesAmount"] = c.particlesAmount;
+    o["particlesSpeed"] = c.particlesSpeed;
+    o["particlesSize"] = c.particlesSize;
+    o["particlesDirection"] = c.particlesDirection;
+
     o["motionEnabled"] = c.motionEnabled;
     o["motionAmount"] = c.motionAmount;
     o["motionAngle"] = c.motionAngle;
@@ -357,6 +383,32 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("lainkaPosterize")) c.lainkaPosterize = qMax(0, qMin(8, o["lainkaPosterize"].toInt(c.lainkaPosterize)));
     if (key("lainkaColorShift")) c.lainkaColorShift = d("lainkaColorShift", c.lainkaColorShift);
     if (key("lainkaGate")) c.lainkaGate = d("lainkaGate", c.lainkaGate);
+
+    if (key("waveEnabled")) c.waveEnabled = b("waveEnabled", c.waveEnabled);
+    if (key("waveAmplitude")) c.waveAmplitude = d("waveAmplitude", c.waveAmplitude);
+    if (key("waveWavelength")) c.waveWavelength = d("waveWavelength", c.waveWavelength);
+    if (key("waveSpeed")) c.waveSpeed = d("waveSpeed", c.waveSpeed);
+    if (key("waveVertical")) c.waveVertical = d("waveVertical", c.waveVertical);
+    if (key("tvEnabled")) c.tvEnabled = b("tvEnabled", c.tvEnabled);
+    if (key("tvScanlines")) c.tvScanlines = d("tvScanlines", c.tvScanlines);
+    if (key("tvRoll")) c.tvRoll = d("tvRoll", c.tvRoll);
+    if (key("tvJitter")) c.tvJitter = d("tvJitter", c.tvJitter);
+    if (key("tvNoise")) c.tvNoise = d("tvNoise", c.tvNoise);
+    if (key("tvAberration")) c.tvAberration = d("tvAberration", c.tvAberration);
+    if (key("tvFlicker")) c.tvFlicker = d("tvFlicker", c.tvFlicker);
+    if (key("glowEnabled")) c.glowEnabled = b("glowEnabled", c.glowEnabled);
+    if (key("glowRadius")) c.glowRadius = d("glowRadius", c.glowRadius);
+    if (key("glowStrength")) c.glowStrength = d("glowStrength", c.glowStrength);
+    if (key("glowThreshold")) c.glowThreshold = d("glowThreshold", c.glowThreshold);
+    if (key("flickerEnabled")) c.flickerEnabled = b("flickerEnabled", c.flickerEnabled);
+    if (key("flickerAmount")) c.flickerAmount = d("flickerAmount", c.flickerAmount);
+    if (key("flickerSpeed")) c.flickerSpeed = d("flickerSpeed", c.flickerSpeed);
+    if (key("particlesEnabled")) c.particlesEnabled = b("particlesEnabled", c.particlesEnabled);
+    if (key("particlesType")) c.particlesType = qBound(0, o["particlesType"].toInt(c.particlesType), 5);
+    if (key("particlesAmount")) c.particlesAmount = d("particlesAmount", c.particlesAmount);
+    if (key("particlesSpeed")) c.particlesSpeed = d("particlesSpeed", c.particlesSpeed);
+    if (key("particlesSize")) c.particlesSize = d("particlesSize", c.particlesSize);
+    if (key("particlesDirection")) c.particlesDirection = d("particlesDirection", c.particlesDirection);
 
     if (key("motionEnabled")) c.motionEnabled = b("motionEnabled", c.motionEnabled);
     if (key("motionAmount")) c.motionAmount = d("motionAmount", c.motionAmount);

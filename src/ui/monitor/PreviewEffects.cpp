@@ -16,6 +16,7 @@
 #include "colombina/ofx/OfxPluginManager.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 #include "colombina/fx/ColorGrade.h"
+#include "colombina/render/NativeFx.h"
 #include "ui/monitor/ScopeWidget.h"
 #include "colombina/export/LainkaFx.h"
 #include "ui/core/Theme.h"
@@ -341,6 +342,12 @@ QImage grainMask(int variant, int amountLevel)
 
 void PreviewWidget::applyBasicEffectsOn(QImage& img, const Clip& c, double rel) {
     if (img.isNull()) return;
+
+    // Efeitos nativos (Wave/TV/Glow/Flicker/Partículas): a ÚNICA
+    // implementação é NativeFx — preview e bake do export compartilham
+    // (paridade por construção). Roda PRIMEIRO, antes de mesh/máscara/
+    // chroma: a máscara corta o resultado final do efeito.
+    NativeFx::applyClipFx(img, c, rel);
 
     // Malha 3×3 (warp): espreime/estica a mídia antes das máscaras.
     if (c.hasMesh())

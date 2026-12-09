@@ -1,0 +1,426 @@
+// Pierrot — editor de vídeo
+// Copyright (C) 2026 theinkspoty
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
+
+#pragma once
+
+#include <QChar>
+#include <QImage>
+#include <QPainter>
+#include <QRgb>
+
+#include <QtGlobal>
+
+#include <cmath>
+
+#include "colombina/models/Project.h"
+
+// ── Efeitos de vídeo NATIVOS: Wave, TV Simulator, Glow, Flicker, ──────
+// Partículas (pedido do usuário — "estilo Vegas", sem descartar frei0r).
+//
+// Padrão LAINKA: função pura sobre QImage + tempo ALINHADO A FRAME (os
+// chamadores já garantem: preview quantiza o playhead, bake usa f/fps) +
+// PRNG xorshift determinístico por (id do clipe, frame) → preview e bake do
+// export produzem EXATAMENTE os mesmos quadros — paridade por construção.
+// "Loop" = animação contínula que não depende de estado entre frames.
+//
+// ORDEM ÚNICA de aplicação (chamadores devem seguir): wave → tv → glow →
+// flicker → particles (dentro de applyBasicEffectsOn, depois do lainka).
+namespace NativeFx {
+
+// Algum efeito ligado? (gate do raster, do worker e do bake)
+inline bool hasFx(const Clip& c) {
+    return c.waveEnabled || c.tvEnabled || c.glowEnabled
+        || c.flickerEnabled || c.particlesEnabled;
+}
+
+// PRNG determinístico: semente = hash(id do clipe) ⊕ frame(ms) ⊕ salt.
+inline quint32 seedOf(const QString& clipId, double t, quint32 salt) {
+    quint32 h = 2166136261u;
+    for (const QChar ch : clipId) {
+        h ^= quint32(ch.unicode());
+        h *= 16777619u;
+    }
+    const qint64 frame = (qint64)std::llround(t * 1000.0);
+    h ^= quint32(frame * 2654435761u + salt);
+    h ^= h >> 13;
+    h *= 1274126177u;
+    h ^= h >> 16;
+    return h ? h : 1u;
+}
+
+inline quint32 xorshift(quint32& s) {
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    return s;
+}
+
+// Uniforme0..1 a partir de um state do xorshift.
+inline double uni(quint32& s) {
+    return double(xorshift(s)) / 4294967296.0;
+}
+
+// Amostra bilinear com clamping de borda (RGBA8888/ARGB32 straight).
+inline QRgb sampleBilinear(const QImage& img, double x, double y) {
+    const int w = img.width(), h = img.height();
+    if (w < 1 || h < 1) return qRgba(0, 0, 0, 0);
+    x = x < 0.0 ? 0.0 : (x > w - 1.0 ? w - 1.0 : x);
+    y = y < 0.0 ? 0.0 : (y > h - 1.0 ? h - 1.0 : y);
+    const int x0 = (int)x, y0 = (int)y;
+    const int x1 = x0 + 1 < w ? x0 + 1 : x0;
+    const int y1 = y0 + 1 < h ? y0 + 1 : y0;
+    const double fx = x - x0, fy = y - y0;
+    const QRgb* r0 = reinterpret_cast<const QRgb*>(img.constScanLine(y0));
+    const QRgb* r1 = reinterpret_cast<const QRgb*>(img.constScanLine(y1));
+    const auto lerp = [](QRgb a, QRgb b, double f) {
+        return qRgba(qRed(a) + int((qRed(b) - qRed(a)) * f),
+                     qGreen(a) + int((qGreen(b) - qGreen(a)) * f),
+                     qBlue(a) + int((qBlue(b) - qBlue(a)) * f),
+                     qAlpha(a) + int((qAlpha(b) - qAlpha(a)) * f));
+    };
+    return lerp(lerp(r0[x0], r0[x1], fx), lerp(r1[x0], r1[x1], fx), fy);
+}
+
+// ── Wave: distorção senoidal (estilo Vegas "Wave") ────────────────────
+// Desloca a amostragem por sinóide (mistura horizontal/vertical); `t` em
+// segundos (timeline) → desliza continuamente (loop natural da senoide).
+inline void wave(QImage& img, double amp, double wl, double speed,
+                 double vertical, double t) {
+    if (amp <= 0.5 || wl < 4.0) return;
+    const double v = vertical / 100.0;
+    const double ph = t * (speed / 50.0) * 3.0; // voltas por segundo
+    const QImage src = img;                      // cópia (COW; escrevemos in-place)
+    const int w = img.width(), h = img.height();
+    const double kH = 1.0 - v, kV = v;
+    for (int y = 0; y < h; ++y) {
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        const double sx = std::sin((double(y) / wl + ph) * 6.283185307179586)
+                          * amp * kH;
+        for (int x = 0; x < w; ++x) {
+            const double sy = std::sin((double(x) / wl + ph) * 6.283185307179586)
+                              * amp * kV;
+            row[x] = sampleBilinear(src, x - sx, y - sy);
+        }
+    }
+}
+
+// ── TV Simulator: look analógico ──────────────────────────────────────
+// Scanlines + rolagem vertical (wrap) + tremida horizontal por frame +
+// granulado + aberração cromática + pulso de brilho — tudo determinístico
+// por frame (loop perfeito).
+inline void tv(QImage& img, double scan, double roll, double jitter,
+               double noise, double aberr, double flickerAmt, double t) {
+    const int w = img.width(), h = img.height();
+    if (w < 2 || h < 2) return;
+
+    double jx = 0.0;
+    if (jitter > 0.5) {
+        quint32 s = seedOf(QStringLiteral("tv"), t, 11);
+        jx = (uni(s) * 2.0 - 1.0) * (jitter / 100.0) * 6.0;
+    }
+    const double rollOff = roll > 0.5
+        ? std::fmod(t * (roll / 100.0) * 0.9, 1.0) * h : 0.0;
+    const int ab = aberr > 0.5 ? (int)std::lround((aberr / 100.0) * 3.0) : 0;
+    double flickerGain = 1.0;
+    if (flickerAmt > 0.5) {
+        quint32 s = seedOf(QStringLiteral("tv"), t, 13);
+        flickerGain = 1.0 - (flickerAmt / 100.0) * 0.45
+                      * (0.5 + 0.5 * (uni(s) * 2.0 - 1.0) * 0.5 + 0.25);
+        flickerGain = flickerGain < 0.35 ? 0.35 : flickerGain;
+    }
+
+    const QImage src = img;
+    QVector<const uchar*> rows(h);
+    for (int y = 0; y < h; ++y) rows[y] = src.constScanLine(y);
+    const auto px = [&](int x, int y) -> QRgb {
+        return reinterpret_cast<const QRgb*>(rows[y])[x];
+    };
+    const double scanK = 1.0 - (scan / 100.0) * 0.65;
+    quint32 nState = seedOf(QStringLiteral("tv"), t, 17);
+    for (int y = 0; y < h; ++y) {
+        const int sy = rollOff > 0.0
+            ? (int)(y + rollOff) % h : y;
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        const bool scanLine = ((y % 3) == 0);
+        for (int x = 0; x < w; ++x) {
+            int sx = (int)(x + jx);
+            sx = sx < 0 ? 0 : (sx >= w ? w - 1 : sx);
+            QRgb p = px(sx, sy);
+            int r = qRed(p), g = qGreen(p), b = qBlue(p);
+            if (ab > 0) {
+                int xr = sx + ab < w ? sx + ab : w - 1;
+                int xb = sx - ab >= 0 ? sx - ab : 0;
+                r = qRed(px(xr, sy));
+                b = qBlue(px(xb, sy));
+            }
+            if (noise > 0.5) {
+                const int nz = int(uni(nState) * 255.0);
+                const int d = int((nz - 127) * (noise / 100.0) * 0.7);
+                r = qBound(0, r + d, 255);
+                g = qBound(0, g + d, 255);
+                b = qBound(0, b + d, 255);
+            }
+            if (scanLine) {
+                r = int(r * scanK);
+                g = int(g * scanK);
+                b = int(b * scanK);
+            }
+            if (flickerGain < 1.0) {
+                r = int(r * flickerGain);
+                g = int(g * flickerGain);
+                b = int(b * flickerGain);
+            }
+            row[x] = qRgba(r, g, b, qAlpha(p));
+        }
+    }
+}
+
+// ── Glow: halo nas áreas claras ───────────────────────────────────────
+// Box blur separado (soma corrida, O(n) por passe) ×2 ≈ gaussiano, depois
+// soma-screen do que excede o threshold — o alfa TAMBÉM recebe o halo
+// (senão o brilho de texto ficaria invisível: RGB com alpha0).
+inline void boxBlur(QImage& img, int radius) {
+    if (radius < 1) return;
+    const int w = img.width(), h = img.height();
+    const int n = w * h;
+    QVector<QRgb> tmp(n);
+    const int d = radius * 2 + 1;
+    // Horizontal
+    for (int y = 0; y < h; ++y) {
+        const QRgb* s = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+        QRgb* o = tmp.data() + y * w;
+        int sr = 0, sg = 0, sb = 0, sa = 0;
+        for (int i = -radius; i <= radius; ++i) {
+            const QRgb p = s[qBound(0, i, w - 1)];
+            sr += qRed(p); sg += qGreen(p); sb += qBlue(p); sa += qAlpha(p);
+        }
+        for (int x = 0; x < w; ++x) {
+            o[x] = qRgba(sr / d, sg / d, sb / d, sa / d);
+            const QRgb pin = s[qBound(0, x + radius + 1, w - 1)];
+            const QRgb pout = s[qBound(0, x - radius, w - 1)];
+            sr += qRed(pin) - qRed(pout);
+            sg += qGreen(pin) - qGreen(pout);
+            sb += qBlue(pin) - qBlue(pout);
+            sa += qAlpha(pin) - qAlpha(pout);
+        }
+    }
+    // Vertical
+    for (int x = 0; x < w; ++x) {
+        int sr = 0, sg = 0, sb = 0, sa = 0;
+        for (int i = -radius; i <= radius; ++i) {
+            const QRgb p = tmp[qBound(0, i, h - 1) * w + x];
+            sr += qRed(p); sg += qGreen(p); sb += qBlue(p); sa += qAlpha(p);
+        }
+        for (int y = 0; y < h; ++y) {
+            reinterpret_cast<QRgb*>(img.scanLine(y))[x] =
+                qRgba(sr / d, sg / d, sb / d, sa / d);
+            const QRgb pin = tmp[qBound(0, y + radius + 1, h - 1) * w + x];
+            const QRgb pout = tmp[qBound(0, y - radius, h - 1) * w + x];
+            sr += qRed(pin) - qRed(pout);
+            sg += qGreen(pin) - qGreen(pout);
+            sb += qBlue(pin) - qBlue(pout);
+            sa += qAlpha(pin) - qAlpha(pout);
+        }
+    }
+}
+
+inline void glow(QImage& img, double radius, double strength, double threshold) {
+    if (strength <= 0.5) return;
+    const int r = 1 + int(radius / 100.0 * 24.0);
+    QImage blurred = img;
+    boxBlur(blurred, r);
+    boxBlur(blurred, r);
+    const double k = strength / 100.0;
+    const double thr = threshold / 100.0 * 255.0;
+    const int w = img.width(), h = img.height();
+    for (int y = 0; y < h; ++y) {
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        const QRgb* br = reinterpret_cast<const QRgb*>(blurred.constScanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const QRgb b = br[x];
+            const double luma = 0.299 * qRed(b) + 0.587 * qGreen(b) + 0.114 * qBlue(b);
+            if (luma <= thr) continue;
+            const double m = (luma - thr) / qMax(1.0, 255.0 - thr) * k;
+            if (m <= 0.0) continue;
+            QRgb s = row[x];
+            const int gr = qMin(255, qRed(s) + int(qRed(b) * m));
+            const int gg = qMin(255, qGreen(s) + int(qGreen(b) * m));
+            const int gb = qMin(255, qBlue(s) + int(qBlue(b) * m));
+            const int ga = qMin(255, qAlpha(s) + int(luma * m));
+            row[x] = qRgba(gr, gg, gb, ga);
+        }
+    }
+}
+
+// ── Flicker em loop: pulso tipo projetor (contínuo, sem estado) ───────
+inline void flicker(QImage& img, double amount, double speed, double t) {
+    if (amount <= 0.5) return;
+    const double hz = 0.4 + (speed / 100.0) * 12.0;
+    const double base = 1.0 - (amount / 100.0) * 0.55
+                        * (0.5 + 0.5 * std::sin(6.283185307179586 * t * hz));
+    quint32 s = seedOf(QStringLiteral("flick"), t, 77);
+    const double micro = 1.0 + (uni(s) - 0.5) * (amount / 100.0) * 0.3;
+    const double g = base * micro;
+    if (g >= 0.999 && g <= 1.001) return;
+    const int w = img.width(), h = img.height();
+    for (int y = 0; y < h; ++y) {
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const QRgb p = row[x];
+            row[x] = qRgba(qBound(0, int(qRed(p) * g), 255),
+                           qBound(0, int(qGreen(p) * g), 255),
+                           qBound(0, int(qBlue(p) * g), 255),
+                           qAlpha(p));
+        }
+    }
+}
+
+// ── Partículas: comportamentos estilo PSX ──────────────────────────────
+// tipos:0=pó,1=faíscas,2=chuva,3=neve,4=mosca,5=fragmentação (a imagem se
+// desfaz na direção escolhida). Tudo f(hash(id,i), t) com wrap/loop —
+// determinístico (preview = bake). Profundidade z por partícula dá o "3D
+// de PSX": tamanho/velocidade/alfa escalam com z; faíscas em blending
+// aditivo (Screen).
+inline void particles(QImage& img, int type, double amount, double speed,
+                      double size, double dirDeg, const QString& id,
+                      double t) {
+    if (amount < 0.5) return;
+    const int n = int(amount / 100.0 * 250.0);
+    if (n <= 0) return;
+    const double w = img.width(), h = img.height();
+    if (w < 2 || h < 2) return;
+    const double spd = 10.0 + (speed / 100.0) * 260.0; // px/s base
+    const double rad = dirDeg * 6.283185307179586 / 180.0;
+    const double dirX = std::sin(rad);
+    const double dirY = std::cos(rad); //0° = p/ baixo
+    // Fragmentação amostra a imagem ANTES de desenhar por cima (COW).
+    QImage base;
+    if (type == 5) base = img;
+    QPainter p(&img);
+    p.setRenderHint(QPainter::Antialiasing);
+    if (type == 1)
+        p.setCompositionMode(QPainter::CompositionMode_Screen); // aditivo PSX
+    for (int i = 0; i < n; ++i) {
+        quint32 s = seedOf(id, 0.0, 9000u + quint32(i));
+        const double x0 = uni(s) * w;
+        const double y0 = uni(s) * h;
+        const double ph = uni(s);
+        const double z = 0.35 + uni(s) * 0.65; // profundidade0,35..1
+        const double sp = 0.5 + uni(s);
+        const double sz = (1.0 + (size / 100.0) * 4.0 * (0.4 + ph))
+                          * (0.6 + z * 0.8); // perto = maior (perspectiva)
+        double x = x0, y = y0, len = 0.0;
+        QColor col;
+
+        if (type == 5) {
+            // FRAGMENTAÇÃO: nasce de um pixel COM alfa ou clara (hash com
+            // rejeição — determinístico) e voa na direção escolhida,
+            // morrendo em loop (a imagem "se desfaz").
+            double sx = -1.0, sy = -1.0;
+            QRgb spx = qRgba(255, 255, 255, 255);
+            for (int k = 0; k < 24; ++k) {
+                quint32 rs = seedOf(id, 0.0, 50000u + quint32(i) * 31u + quint32(k));
+                const int cx = int(uni(rs) * (w - 1));
+                const int cy = int(uni(rs) * (h - 1));
+                const QRgb px = reinterpret_cast<const QRgb*>(
+                    base.constScanLine(cy))[cx];
+                const double luma = 0.299 * qRed(px) + 0.587 * qGreen(px)
+                                    + 0.114 * qBlue(px);
+                if (qAlpha(px) > 24 || luma > 90.0) {
+                    sx = cx;
+                    sy = cy;
+                    spx = px;
+                    break;
+                }
+            }
+            if (sx < 0.0) continue; // nada a fragmentar neste ponto
+            const double age = std::fmod(t * (0.3 + ph * 0.7) + ph, 1.0);
+            const double dist = (20.0 + (speed / 100.0) * 240.0) * (0.5 + z);
+            x = sx + dirX * age * dist;
+            y = sy + dirY * age * dist;
+            const int a = int((1.0 - age) * (110.0 + ph * 145.0));
+            if (a <= 0) continue;
+            col = QColor(qRed(spx), qGreen(spx), qBlue(spx), a);
+            p.setPen(Qt::NoPen);
+            p.setBrush(col);
+            const double fs = qMax(1.0, sz * (1.0 - age * 0.6));
+            p.drawRect(QRectF(x, y, fs, fs));
+            continue; // posição livre (voa p/ fora, não dá wrap)
+        }
+
+        if (type == 1) {
+            // Faíscas: rápidas, com gravidade, quentes (aditivas).
+            x = x0 + dirX * spd * t * sp * z;
+            y = y0 + dirY * spd * t * sp * z + 0.5 * 90.0 * t * t;
+            col = QColor(255, 210, 120, 170 + int(z * 85.0));
+        } else if (type == 2) {
+            // Chuva: streaks na direção escolhida (0° = p/ baixo).
+            const double travel = spd * 1.6 * t * sp * z;
+            x = x0 + dirX * travel;
+            y = y0 + dirY * travel;
+            len = 4.0 + (size / 100.0) * 14.0;
+            col = QColor(190, 210, 255, 90 + int(z * 80.0));
+        } else if (type == 3) {
+            // Neve: queda lenta + balanço lateral (senoide), macia.
+            x = x0 + std::sin(t * (0.7 + ph * 1.3) + ph * 6.28)
+                * (14.0 + ph * 26.0) * (0.4 + speed / 100.0);
+            y = std::fmod(y0 + (16.0 + ph * 44.0)
+                          * (0.3 + speed / 100.0 * 1.6) * t + h, h);
+            col = QColor(255, 255, 255, 110 + int(ph * 120.0));
+        } else if (type == 4) {
+            // Moscas: passeio errático por trechos (walk) + tremida rápida —
+            // escura, miúda, voa POR CIMA (estilo bug de PSX).
+            const double seg = std::floor(t * (3.0 + ph * 5.0) + ph * 100.0);
+            quint32 ws = seedOf(id, seg, 70000u + quint32(i));
+            const double jx = (uni(ws) - 0.5) * 2.0;
+            const double jy = (uni(ws) - 0.5) * 2.0;
+            const double wander = 40.0 + (speed / 100.0) * 140.0;
+            x = x0 + jx * wander + std::sin(t * 21.0 + ph * 6.0) * 3.0;
+            y = y0 + jy * wander + std::cos(t * 17.0 + ph * 6.0) * 3.0;
+            col = QColor(34, 28, 22, 215);
+        } else {
+            // Poeira: lenta, quase flutuando.
+            x = x0 + dirX * spd * t * sp * z * 0.15;
+            y = y0 + dirY * spd * t * sp * z * 0.15
+                + std::sin(t * (0.6 + ph) + ph * 6.28) * 6.0;
+            col = QColor(255, 255, 255, 55 + int(ph * 60.0));
+        }
+        x = std::fmod(x + w, w);
+        y = std::fmod(y + h, h);
+        if (type == 2) {
+            p.setPen(QPen(col, qMax(1.0, sz * 0.7), Qt::SolidLine));
+            p.drawLine(QPointF(x, y),
+                       QPointF(x - dirX * len, y - dirY * len));
+        } else {
+            p.setPen(Qt::NoPen);
+            p.setBrush(col);
+            p.drawEllipse(QPointF(x, y), sz * 0.5, sz * 0.5);
+        }
+    }
+    p.end();
+}
+
+// ── Aplicação em cadeia (ORDEM ÚNICA: preview = bake) ─────────────────
+// `t` = tempo relativo do clipe em SECONDS (timeline), alinhado a frame.
+inline void applyClipFx(QImage& img, const Clip& c, double t) {
+    if (!hasFx(c) || img.isNull()) return;
+    if (img.format() != QImage::Format_ARGB32)
+        img = img.convertToFormat(QImage::Format_ARGB32);
+    if (c.waveEnabled)
+        wave(img, c.waveAmplitude, c.waveWavelength, c.waveSpeed,
+             c.waveVertical, t);
+    if (c.tvEnabled)
+        tv(img, c.tvScanlines, c.tvRoll, c.tvJitter, c.tvNoise,
+           c.tvAberration, c.tvFlicker, t);
+    if (c.glowEnabled)
+        glow(img, c.glowRadius, c.glowStrength, c.glowThreshold);
+    if (c.flickerEnabled)
+        flicker(img, c.flickerAmount, c.flickerSpeed, t);
+    if (c.particlesEnabled)
+        particles(img, c.particlesType, c.particlesAmount, c.particlesSpeed,
+                  c.particlesSize, c.particlesDirection, c.id, t);
+}
+
+} // namespace NativeFx

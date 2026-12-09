@@ -18,6 +18,7 @@
 #include "colombina/fx/ColorGrade.h"
 #include "ui/monitor/ScopeWidget.h"
 #include "colombina/export/LainkaFx.h"
+#include "colombina/render/NativeFx.h"
 #include "ui/core/Theme.h"
 #include "ui/monitor/MonitorUtils.h"
 #include "colombina/generators.h"
@@ -760,7 +761,7 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
     // alcançam o texto no preview — divergência conhecida, fila própria.
     const bool needsRaster = clip->lainkaEnabled || clip->motionEnabled
         || !clip->ofxFx.isEmpty() || !clip->frei0rFx.isEmpty()
-        || basicFxActive(*clip);
+        || basicFxActive(*clip) || NativeFx::hasFx(*clip);
     if (!clip->lainkaEnabled) m_lainkaPrevText.remove(clip->id);
     QImage layer;
     if (needsRaster) {
@@ -808,8 +809,8 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
         // preview (o export aplicava — divergência OFX/frei0r em texto, L6).
         if (clip->motionEnabled && clip->motionAmount > 0.0)
             applyMotionOn(layer, *clip);
-        if (basicFxActive(*clip))
-            applyBasicEffectsOn(layer, *clip, rel); // brilho/contraste/máscara…
+        if (basicFxActive(*clip) || NativeFx::hasFx(*clip))
+            applyBasicEffectsOn(layer, *clip, rel); // nativos+brilho/contraste/máscara…
         if (!clip->ofxFx.isEmpty() && m_ofxManager)
             layer = OfxRenderer::applyOfxEffects(layer, clip->ofxFx,
                                                  m_ofxManager, m_playhead);

@@ -522,6 +522,47 @@ struct Clip {
     double lainkaColorShift = 0.0;// shift de cor/hue (0..100)
     double lainkaGate = 0.0;      // gate/flash (0..100)
 
+    // ── Efeitos Pierrot: biblioteca de vídeo NATIVA (2026-12-09) ──────
+    // Padrão LAINKA: função C++ pura sobre QImage, tempo alinhado a frame e
+    // PRNG por id do clipe → preview e bake idênticos (paridade por
+    // construção). "Loop" = animação contínua determinística (não depende
+    // de estado entre frames). frei0r segue como camada extra (não descartado).
+
+    // Wave — distorção senoidal (estilo Vegas "Wave")
+    bool waveEnabled = false;
+    double waveAmplitude = 30.0;   // 0..100
+    double waveWavelength = 80.0;  // 10..400 px
+    double waveSpeed = 50.0;       // 0..100 (velocidade do deslocamento)
+    double waveVertical = 50.0;    // 0 = horizontal, 100 = vertical
+
+    // TV Simulator — look analógico
+    bool tvEnabled = false;
+    double tvScanlines = 50.0;     // 0..100
+    double tvRoll = 0.0;           // 0..100 (0 = sem rolagem)
+    double tvJitter = 30.0;        // tremida horizontal0..100
+    double tvNoise = 40.0;         // granulado0..100
+    double tvAberration = 30.0;    // deslocamento RGB0..100
+    double tvFlicker = 30.0;       // pulso de brilho em loop0..100
+
+    // Glow — brilho suave (halo nas áreas claras)
+    bool glowEnabled = false;
+    double glowRadius = 30.0;      // 0..100
+    double glowStrength = 50.0;    // 0..100
+    double glowThreshold = 60.0;   // corte p/ área clara0..100
+
+    // Flicker em loop — pulso tipo projetor/vinho (contínuo)
+    bool flickerEnabled = false;
+    double flickerAmount = 40.0;   // 0..100
+    double flickerSpeed = 50.0;    // 0..100
+
+    // Partículas para movimento — determinísticas (hash do clipe + tempo)
+    bool particlesEnabled = false;
+    int particlesType = 0;         // 0 = poeira, 1 = faíscas, 2 = chuva
+    double particlesAmount = 50.0; // 0..100
+    double particlesSpeed = 50.0;  // 0..100
+    double particlesSize = 30.0;   // 0..100
+    double particlesDirection = 0.0; // graus
+
     // ── Efeito Pierrot: MotiOn (motion blur) ──────────────────────────
     bool motionEnabled = false;
     double motionAmount = 0.0;     // intensidade do blur (0..100)
