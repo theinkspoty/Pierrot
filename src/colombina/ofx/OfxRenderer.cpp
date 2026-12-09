@@ -123,6 +123,22 @@ QImage OfxRenderer::applySingleOfx(const QImage& input,
         return input;
     }
 
+    // "O OFX não cai pra camada de baixo" (relato do usuário; o Vegas faz
+    // igual — aqui é MELHOR): plugins opacos (ex.: NtscRs declara
+    // OfxImageOpaque/RGB) reescrevem A=255 em TODA a saída, e as regiões
+    // transparentes criadas a montante (máscara/chroma/crop) viram PRETO na
+    // composição — o SourceOver do preview está correto, o alfa é que morre
+    // na fronteira host↔plugin. Restaura o alfa da ENTRADA → o RGB do efeito
+    // compõe de verdade com as camadas inferiores (preview E export: o bake
+    // usa esta mesma função).
+    // Limitação documentada: um OFX que CRIA alfa (keying) teria o alfa
+    // sobrescrito — os plugins instalados hoje (Lainka, NtscRs) não criam.
+    if (input.hasAlphaChannel() && output.size() == input.size()) {
+        QImage outA = output.convertToFormat(QImage::Format_ARGB32);
+        const QImage inA = input.convertToFormat(QImage::Format_ARGB32);
+        outA.setAlphaChannel(inA);
+        return outA.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    }
     if (output.format() == QImage::Format_ARGB32_Premultiplied)
         return output;
     return output.convertToFormat(QImage::Format_ARGB32_Premultiplied);

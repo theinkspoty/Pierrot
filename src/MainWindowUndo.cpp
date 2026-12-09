@@ -99,6 +99,15 @@
 #include <QtConcurrent/QtConcurrent>
 #include <QFutureWatcher>
 #include <QThreadPool>
+#include <QDebug>
+
+// PIERROT_UNDO_DEBUG=1 → traço de push/undo/redo (Relatorio-Undo-2-Acoes.md:
+// confirma com número o H1 "swallowed" e o desalinhamento pré/pós — H2 —
+// durante a reprodução do usuário; log puro, zero mudança de comportamento).
+static bool undoDbg() {
+    static const bool on = qEnvironmentVariableIsSet("PIERROT_UNDO_DEBUG");
+    return on;
+}
 
 void MainWindow::pushUndo() {
     // Descarta o "redo" se o usuário desfez e fez uma nova edição.
@@ -117,10 +126,11 @@ void MainWindow::pushUndo() {
     // seguinte apagava 2 ações de uma vez (ou nada em cima do "Início").
     const bool swallowed = !hadRedo && !m_undoStack.empty()
                            && m_undoStack.back() == snap;
+    const QString lbl =
+        m_pendingUndoLabel.isEmpty() ? tr("Edição") : m_pendingUndoLabel;
     if (!swallowed) {
         m_undoStack.push_back(snap);
-        m_undoLabels.push_back(m_pendingUndoLabel.isEmpty() ? tr("Edição")
-                                                            : m_pendingUndoLabel);
+        m_undoLabels.push_back(lbl);
         m_undoBytes += snap.size();
         m_undoIndex = (int)m_undoStack.size() - 1;
     }
@@ -133,6 +143,15 @@ void MainWindow::pushUndo() {
         m_undoLabels.pop_front();
         --m_undoIndex;
     }
+    if (undoDbg())
+        qDebug().noquote()
+            << QStringLiteral("[undo] push size=%1 idx=%2 hadRedo=%3 "
+                              "swallowed=%4 '%5'")
+                   .arg(m_undoStack.size())
+                   .arg(m_undoIndex)
+                   .arg(hadRedo)
+                   .arg(swallowed)
+                   .arg(lbl);
     setModified();
     updateHistoryList();
 }
@@ -160,6 +179,12 @@ void MainWindow::restoreSnapshot(const QByteArray& snap) {
 
 void MainWindow::undo() {
     if (m_undoIndex <= 0) return;
+    if (undoDbg())
+        qDebug().noquote()
+            << QStringLiteral("[undo] undo idx %1→%2 restaura '%3'")
+                   .arg(m_undoIndex)
+                   .arg(m_undoIndex - 1)
+                   .arg(m_undoLabels[m_undoIndex - 1]);
     const QString sel = m_timeline->lastSelectedId();
     QPointer<QWidget> fw = focusWidget();
     --m_undoIndex;
@@ -173,6 +198,12 @@ void MainWindow::undo() {
 
 void MainWindow::redo() {
     if (m_undoIndex >= (int)m_undoStack.size() - 1) return;
+    if (undoDbg())
+        qDebug().noquote()
+            << QStringLiteral("[undo] redo idx %1→%2 restaura '%3'")
+                   .arg(m_undoIndex)
+                   .arg(m_undoIndex + 1)
+                   .arg(m_undoLabels[m_undoIndex + 1]);
     const QString sel = m_timeline->lastSelectedId();
     QPointer<QWidget> fw = focusWidget();
     ++m_undoIndex;

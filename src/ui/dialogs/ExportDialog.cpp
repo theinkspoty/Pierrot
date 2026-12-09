@@ -385,6 +385,10 @@ void ExportDialog::startExport() {
                             // NÃO aplique os filtros ffmpeg LAINKA novamente
                             // (o efeito já está baked no arquivo pré-renderizado).
                             c.lainkaEnabled = false;
+                            // L6: o bake do TEXTO já contém os glifos
+                            // renderizados — sem isText, o buildCommand usa o
+                            // caminho de mídia (que lê o .mov pré-renderizado).
+                            c.isText = false;
                             // O arquivo pré-renderizado começa do frame correto.
                             c.in = 0.0;
                             m_tempFiles.append(tmpPath);
@@ -449,6 +453,9 @@ void ExportDialog::startExport() {
                             c.mediaId = mi.id;
                             // Remove efeitos OFX do clipe (já baked no pré-renderizado).
                             c.ofxFx.clear();
+                            // L6: o bake do TEXTO já contém os glifos — sem
+                            // isText o buildCommand lê o .mov pré-renderizado.
+                            c.isText = false;
                             c.in = 0.0;
                             m_tempFiles.append(tmpPath);
                         }

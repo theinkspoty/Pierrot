@@ -1153,8 +1153,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             }
             const bool isSlide = !slideX.isEmpty() || !slideY.isEmpty();
             if (hasT) {
-                QString x = QString("main_w/2-overlay_w/2+%1").arg(txExpr);
-                QString y = QString("main_h/2-overlay_h/2+%1").arg(tyExpr);
+                // S2/O1: nearest-even — o overlay arredonda x/y ao PAR medido
+                // (11,2→10 = degrau de2px enviesado p/ baixo); 2*floor((v+1)/2)
+                // escolhe o par MAIS PRÓXIMO → erro ≤1px, sem viés de atraso
+                // (medido em T18/E4 do Relatorio-Export-Sintomas).
+                QString x = QStringLiteral("2*floor((main_w/2-overlay_w/2+%1+1)/2)")
+                                .arg(txExpr);
+                QString y = QStringLiteral("2*floor((main_h/2-overlay_h/2+%1+1)/2)")
+                                .arg(tyExpr);
                 if (!slideX.isEmpty()) x += slideX;
                 if (!slideY.isEmpty()) y += slideY;
                 fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
@@ -1277,6 +1283,12 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // (PreviewWidget::buildMixSources: c->volume × kfValue × trackVol).
             const bool trackEnv = ar.tr && !ar.tr->kfVolume.isEmpty();
             const bool clipEnv = !c->kfVolume.isEmpty();
+            // A3-b (Relatorio-Audio-Paridade H2): loudnorm ANTES do ganho —
+            // antes ele rodava DEPOIS e desfazia o volume que o usuário
+            // ajustou ("baixei e o export subiu"); o preview aplica o AGC
+            // antes do ganho também (ordem espelhada).
+            if (c->normalize)
+                fc.last().append(QStringLiteral(",loudnorm=I=-14:TP=-1.5:LRA=11"));
             if (clipEnv || trackEnv
                 || std::fabs(c->volume * ar.trackVol - 1.0) > 1e-4) {
                 //Sempre inclui c->volume (multiplicador base do clipe) — o preview
@@ -1343,8 +1355,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             fc.last().append(QStringLiteral(",aformat=sample_fmts=fltp:channel_layouts=stereo,"
                                             "aresample=%1")
                                  .arg((qint64)project.audioRate));
-            if (c->normalize)
-                fc.last().append(QStringLiteral(",loudnorm=I=-14:TP=-1.5:LRA=11"));
+            // A3-b: loudnorm movido para ANTES do ganho (inserido junto da
+            // seção de volume, mais acima — espelha o AGC-antes-do-ganho do
+            // preview); aqui ficava o ponto antigo (depois do ganho).
             if (c->invertPhase)
                 fc.last().append(QStringLiteral(",aeval=-val(0)|-val(1)"));
             // Reverb EX: mistura do sinal seco com um eco multi-tap que simula

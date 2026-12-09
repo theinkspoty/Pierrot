@@ -605,6 +605,13 @@ OfxStatus OfxHostImpl::ieClipGetImage(OfxImageClipHandle h, OfxTime t, const Ofx
     ps->setInt(kOfxImagePropRegionOfDefinition, 3, clip->image.height());
     ps->setString(kOfxImageEffectPropPixelDepth, 0, kOfxBitDepthByte);
     ps->setString(kOfxImageEffectPropComponents, 0, kOfxImageComponentRGBA);
+    // Declara os dados como NÃO premultiplicados (é o que alimentamos —
+    // convertToFormat(RGBA8888) é straight). Sem esta prop, plugins que
+    // consultam assumem "premultiplied/opaque" e podem re-escrever o alfa
+    // da saída (relato do usuário: "o OFX não cai pra camada de baixo" →
+    // o transparente vira preto na composição).
+    ps->setString(kOfxImageEffectPropPreMultiplication, 0,
+                  kOfxImageUnPreMultiplied);
     ps->setPointer("OfxImageClipPropImage", 0, &clip->image); // pointer para QImage
     ps->setDouble(kOfxImageEffectPropRenderScale, 0, 1.0);
     ps->setDouble(kOfxImageEffectPropRenderScale, 1, 1.0);

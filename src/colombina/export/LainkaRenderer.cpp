@@ -6,6 +6,7 @@
 #include "LainkaRenderer.h"
 #include "LainkaFx.h"
 #include "PreRenderSession.h"
+#include "TextFrame.h"
 #include "colombina/models/Project.h"
 #include "laartman/Decoder.h"
 
@@ -46,17 +47,35 @@ QString LainkaRenderer::renderClip(const Project& project,
     // Sem LAINKA habilitado: retorna vazio (não precisa pré-renderizar).
     if (!clip->lainkaEnabled) return {};
 
-    // Abre o decoder para o arquivo de mídia.
-    const MediaItem* mi = project.findMedia(clip->mediaId);
-    if (!mi) {
-        if (error) *error = QString("Mídia %1 não encontrada").arg(clip->mediaId);
-        return {};
-    }
-
+    // Clipe de TEXTO (L6): não tem mídia — a "fonte" é o PNG do texto
+    // (estático, no canvas do projeto) e o efeito roda frame a frame em cima
+    // dele com o MESMO lainkaApplyFx dos clips de vídeo (antes o findMedia
+    // morria aqui e o texto caía no fallback parcial de filtros ffmpeg).
+    const bool isText = clip->isText;
+    QImage textSrc;
     Decoder dec;
-    if (!dec.open(mi->filePath)) {
-        if (error) *error = QString("Não foi possível abrir %1").arg(mi->filePath);
-        return {};
+    if (isText) {
+        const TextStyle* st = project.textStyleFor(*clip);
+        if (!st || st->isEmpty()) {
+            if (error) *error = "Clipe de texto sem estilo para LAINKA";
+            return {};
+        }
+        textSrc = renderTextImage(*st, project.width, project.height);
+        if (textSrc.isNull()) {
+            if (error) *error = "Não foi possível renderizar o texto do clipe";
+            return {};
+        }
+    } else {
+        // Abre o decoder para o arquivo de mídia.
+        const MediaItem* mi = project.findMedia(clip->mediaId);
+        if (!mi) {
+            if (error) *error = QString("Mídia %1 não encontrada").arg(clip->mediaId);
+            return {};
+        }
+        if (!dec.open(mi->filePath)) {
+            if (error) *error = QString("Não foi possível abrir %1").arg(mi->filePath);
+            return {};
+        }
     }
 
     const double speed = clip->speed > 0 ? clip->speed : 1.0;
@@ -118,8 +137,8 @@ QString LainkaRenderer::renderClip(const Project& project,
             : std::max(1, clip->lainkaSkip);
         const double fxT = LainkaFx::lainkaQuantizeTime(srcT, effSkip, pfps);
 
-        // Decodifica o frame.
-        QImage frame = decodeFrame(dec, fxT);
+        // Decodifica o frame (texto = fonte estática; vídeo = decoder).
+        QImage frame = isText ? textSrc : decodeFrame(dec, fxT);
         if (frame.isNull()) {
             // Frame não decodificado: TRANSPARENTE (não preto opaco — senão o
             // GIF/WebP exportado com alpha ganhava um quadrado preto, issue #7).

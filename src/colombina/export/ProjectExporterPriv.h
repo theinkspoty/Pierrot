@@ -236,18 +236,9 @@ static QString renderVelocitySequence(const Clip& c, const QString& filePath,
 // transform (pan/zoom/rotação) é aplicado adiante pelo filter_complex na
 // camada de imagem, exatamente como nas imagens estáticas. Isso substitui o
 // drawtext, eliminando caixa preta/alfa incorreto e ficando consistente com o
-// preview.
-QImage renderTextImage(const TextStyle& st, int W, int H) {
-    QImage img(W, H, QImage::Format_ARGB32);
-    img.fill(Qt::transparent);
-    const textrender::Layout L = textrender::layout(st, W, H);
-    const QRectF box = textrender::absoluteBox(st, L, W, H);
-
-    QPainter p(&img);
-    p.setRenderHint(QPainter::Antialiasing);
-    textrender::paint(p, st, L, box, H);
-    return img;
-}
+// preview. Implementação movida para TextFrame.h (L6): compartilhada com os
+// pré-renders LAINKA/OFX, que agora também aceitam clipes de texto.
+#include "TextFrame.h"
 
 struct AudioClipRef {
     const Clip* c;

@@ -618,7 +618,12 @@ void PreviewWidget::updatePrefetch() {
                        .arg(nextMedia->name)
                        .arg(srcT, 0, 'f', 4)
                        .arg(remain, 0, 'f', 3);
-        m_pipeline->prefetchFrame(vpath, srcT, decW, 1.0 / projFps(m_project));
+        // V1: o passo do prefetch interno também em DOMÍNIO DE FONTE (a
+        // chamada em PreviewReady escala o dt pelo speed do clipe).
+        m_pipeline->prefetchFrame(vpath, srcT, decW,
+                                  (clip ? std::fabs(clipSpeedAt(*clip, m_playhead - clip->pos))
+                                       : 1.0)
+                                      / projFps(m_project));
     }
 
     // ── Camada inferior no boundary do corte ──────────────────────────

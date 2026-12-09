@@ -183,6 +183,7 @@ public slots:
     // Multicâmera: cria um clipe multicam a partir de ≥2 clipes de vídeo
     // selecionados (fontes = mediaIds; cortes via teclas 1..N no playhead).
     void createMulticamFromSelection();
+    void unifySelectedClips();
     // Grava keyframe de ângulo multicam no playhead do clipe multicam
     // selecionado (ou sob a agulha). `angle` é 0-based.
     void setMulticamAngleAtPlayhead(int angle);

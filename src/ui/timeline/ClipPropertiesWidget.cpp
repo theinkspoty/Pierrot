@@ -564,6 +564,47 @@ void ClipPropertiesWidget::rebuild() {
             },
             [this, clip]() { return &clip->kfScaleY; },
             relT);
+        // Aspecto — estilo Vegas (Relatorio-Enquadramento-Aspecto, Opção B):
+        // um clique grava a escala X/Y ABSOLUTA que faz a mídia PREENCHER o
+        // quadro (fit → fill: fit = min(pw/iw, ph/ih); scaleX = (pw/iw)/fit,
+        // scaleY = (ph/ih)/fit — um fator fica1, o outro >1). Sem letterbox.
+        auto* fillBtn = new QPushButton(tr("Preencher quadro (esticar)"), m_body);
+        fillBtn->setToolTip(tr("Estica a imagem/vídeo pra ocupar o projeto\n"
+                               "inteiro, sem as barras de proporção\n"
+                               "(Vegas: Maintain Aspect Ratio = No)."));
+        fillBtn->setCursor(Qt::PointingHandCursor);
+        fillBtn->setStyleSheet(QStringLiteral(
+            "QPushButton { color:%1; font-size:11px; padding:3px 8px;"
+            " text-align:left; border:none; }")
+                                   .arg(themeColors().text.name()));
+        connect(fillBtn, &QPushButton::clicked, this, [this, clip, relT]() {
+            if (m_creating || m_syncing || !m_project) return;
+            const double W = m_project->width;
+            const double H = m_project->height;
+            double iw = W, ih = H;
+            if (!clip->isText) {
+                const MediaItem* m = m_project->findMedia(clip->mediaId);
+                if (!m || m->width <= 0 || m->height <= 0) return;
+                iw = m->width;
+                ih = m->height;
+            }
+            const double fit = std::min(W / iw, H / ih);
+            if (fit <= 1e-9) return;
+            const double sX = (W / iw) / fit; // fração (1.0 = 100%)
+            const double sY = (H / ih) / fit;
+            beginEdit();
+            if (!clip->kfScaleX.isEmpty())
+                upsertKeyframe(clip->kfScaleX, relT(), sX);
+            else
+                clip->scaleX = sX;
+            if (!clip->kfScaleY.isEmpty())
+                upsertKeyframe(clip->kfScaleY, relT(), sY);
+            else
+                clip->scaleY = sY;
+            refreshValues();
+            emitEdited();
+        });
+        m_body->layout()->addWidget(fillBtn);
         addSpinRow(tr("Rotação (°):"), -720, 720, 1, 1, 70, 1.0,
             [this, clip, relT]() { return kfValue(clip->kfRotation, clip->rotation, relT()); },
             [this, clip, relT](double v) {

@@ -440,7 +440,10 @@ void PreviewWidget::updateFrame() {
         // condiciona mais: uma frame em resolução trocada é invisível e o
         // requestFrame seguinte já re-pede no decW atual.
         const double tol = frameDur * 1.5
-                           * std::max(1.0, std::fabs(clip ? clip->speed : 1.0));
+                           * std::max(1.0, clip
+                               ? std::fabs(clipSpeedAt(*clip, m_playhead - clip->pos))
+                               : 1.0); // V2: instantânea (inclui kfSpeed) — a base
+                                       // rejeitava o prefetch em rampas de velocity.
         if (m_prefetch.valid && m_prefetch.path == vpath
             && std::fabs(m_prefetch.t - srcT) <= tol) {
             m_frameFull = m_prefetch.img;
@@ -532,7 +535,12 @@ void PreviewWidget::updateFrame() {
         if (PreviewProfiler::active()) profFrame().prefetchHit = true;
         // Já no tick do corte, dispara o próximo frame: o decoder trocado está
         // posicionado e decodifica adiante, evitando "segurar" o frame do corte.
-        requestFrame(clip->id, vpath, srcT + 1.0 / projFps(m_project), decW, topFx);
+        // V1: alvo em DOMÍNIO DE FONTE — o próximo srcT avança speed/fps (com
+        // 1/fps o pedido ia para uma posição errada em speed≠1).
+        requestFrame(clip->id, vpath,
+                     srcT + std::fabs(clipSpeedAt(*clip, m_playhead - clip->pos))
+                         / projFps(m_project),
+                     decW, topFx);
         return;
     }
     if (PreviewProfiler::active()) profFrame().prefetchHit = false;

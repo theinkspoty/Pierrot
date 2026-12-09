@@ -721,6 +721,18 @@ void PreviewWidget::drawPerfOverlay(QPainter& p) {
 // visual do drawtext da exportação). O desenho acontece em espaço de PROJETO
 // mapeado para o canvas (escala k), aplicando o transform animável do clipe
 // (escala, rotação, pan) e a opacidade (fades/keyframes).
+// Efeitos básicos/máscara do clipe estão ativos? Espelho dos campos que
+// applyBasicEffectsOn processa — decide se a camada de TEXTO precisa virar
+// raster. Manter em sincronia com o corpo de applyBasicEffectsOn.
+static bool basicFxActive(const Clip& c) {
+    return c.hasMesh() || c.hasMask() || c.chromaKey
+        || std::fabs(c.brightness) > 1e-6
+        || std::fabs(c.contrast - 1.0) > 1e-6
+        || std::fabs(c.saturation - 1.0) > 1e-6
+        || c.blur > 1e-6 || c.grayscale || c.filmGrain || c.psxEnabled
+        || c.hasColorGrade();
+}
+
 void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* clip, double k) {
     if (!clip || !m_project) return;
     const TextStyle& st = *m_project->textStyleFor(*clip);
@@ -733,34 +745,78 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
     if (clip->fadeOut > 1e-6) alpha *= std::min(1.0, (clip->dur - rel) / clip->fadeOut);
     if (alpha <= 0.0) return;
 
-    // LAINKA no texto: jitter de posição, rotação, escala e flicker.
-    double jtX = 0.0, jtY = 0.0, jtRot = 0.0, jtScale = 1.0;
-    if (clip->lainkaEnabled) {
-        const uint h = lainkaHash(clip->id, m_playhead);
-        if (clip->lainkaJitterPos > 1e-6) {
-            const double nx = ((h & 0xFFFF) / 65535.0) * 2.0 - 1.0;
-            const double ny = (((h >> 16) & 0xFFFF) / 65535.0) * 2.0 - 1.0;
-            const double maxPx = clip->lainkaJitterPos * 0.5; // escala para texto
-            jtX = nx * maxPx;
-            jtY = ny * maxPx;
-        }
-        if (clip->lainkaJitterRot > 1e-6) {
-            const double n = ((lainkaHashN(clip->id, m_playhead, 11) & 0xFFFF) / 65535.0) * 2.0 - 1.0;
-            jtRot = n * clip->lainkaJitterRot * 0.3;
-        }
-        if (clip->lainkaJitterScale > 1e-6) {
-            const double n = ((lainkaHashN(clip->id, m_playhead, 12) & 0xFFFF) / 65535.0) * 2.0 - 1.0;
-            jtScale = 1.0 + n * clip->lainkaJitterScale * 0.01;
-        }
-        if (clip->lainkaFlicker > 1e-6) {
-            const double n = ((lainkaHashN(clip->id, m_playhead * (clip->lainkaFlickerSpeed / 50.0), 13) & 0xFF) / 255.0);
-            alpha *= (1.0 + (n * 2.0 - 1.0) * (clip->lainkaFlicker / 100.0));
-            alpha = std::clamp(alpha, 0.0, 1.0);
-        }
-    }
-
     const textrender::Layout L = textrender::layout(st, W, H);
-    const QRectF box = textrender::centeredBox(st, L, W, H);
+
+    // LAINKA completo no texto (L6): rasteriza o texto e aplica o MESMO
+    // lainkaApplyFx dos clips de vídeo (os mesmos15 parâmetros do bake do
+    // export), com a MESMA fórmula de tempo quantizado. O subconjunto
+    // próprio de4 parâmetros (amplitude6–20× maior, sem stop-motion,
+    // hash por playhead cru) foi REMOVIDO — era ele que fazia "o Lainka
+    // não ter o mesmo efeito no texto".
+    // Espelho da pilha do vídeo (PreviewEffects): raster quando QUALQUER
+    // efeito de camada existe — LAINKA, MotiOn, OFX, frei0r (L6). Texto
+    // simples continua VETOR (AA direto na fonte, sem custo de raster).
+    // Obs.: efeitos BÁSICOS do clipe (brilho/contraste/máscara…) ainda não
+    // alcançam o texto no preview — divergência conhecida, fila própria.
+    const bool needsRaster = clip->lainkaEnabled || clip->motionEnabled
+        || !clip->ofxFx.isEmpty() || !clip->frei0rFx.isEmpty()
+        || basicFxActive(*clip);
+    if (!clip->lainkaEnabled) m_lainkaPrevText.remove(clip->id);
+    QImage layer;
+    if (needsRaster) {
+        layer = QImage((int)W, (int)H, QImage::Format_ARGB32);
+        layer.fill(Qt::transparent);
+        {
+            QPainter pi(&layer);
+            pi.setRenderHint(QPainter::Antialiasing);
+            // absoluteBox = coordenadas do quadro (mesmo contrato do PNG de
+            // texto do export); o drawImage compensa -W/2,-H/2 adiante.
+            textrender::paint(pi, st, L,
+                              textrender::absoluteBox(st, L, W, H), H);
+        }
+        if (clip->lainkaEnabled) {
+            const double pfps = m_project->fps > 0.0 ? m_project->fps : 30.0;
+            const int effSkip = (clip->lainkaTargetFps > 0 && pfps > 1.0)
+                ? std::max(1, (int)std::lround(pfps / clip->lainkaTargetFps))
+                : std::max(1, clip->lainkaSkip);
+            // Mesma fórmula de srcT do bake do export (in + rel*speed).
+            const double srcT =
+                clip->in + rel * (clip->speed > 0.0 ? clip->speed : 1.0);
+            const double fxT = lainkaQuantizeTime(srcT, effSkip, pfps);
+            QImage& prev = m_lainkaPrevText[clip->id];
+            layer = lainkaApplyFx(
+                layer, clip->id, fxT,
+                clip->lainkaSkip,
+                clip->lainkaJitterPos, clip->lainkaJitterRot,
+                clip->lainkaJitterScale, clip->lainkaFlicker,
+                clip->lainkaFlickerSpeed,
+                clip->lainkaWarpAmount, clip->lainkaWarpSpeed, clip->lainkaWarpGrid,
+                clip->lainkaOnionSkin, clip->lainkaDustAmount,
+                clip->lainkaScratchAmount,
+                clip->lainkaMotionBlur, clip->lainkaOpacity,
+                clip->lainkaTargetFps, clip->lainkaAntialias,
+                prev,
+                clip->lainkaHold, clip->lainkaStutter, clip->lainkaPosterize,
+                clip->lainkaColorShift, clip->lainkaGate);
+            if (clip->lainkaMotionBlur > 1e-6 || clip->lainkaOnionSkin > 1e-6)
+                prev = layer;
+            else
+                prev = QImage();
+        }
+        // Mesma ordem do vídeo (PreviewEffects): motion → [basic] → OFX →
+        // frei0r. MotiOn/OFX/frei0r ANTES não existiam para texto no
+        // preview (o export aplicava — divergência OFX/frei0r em texto, L6).
+        if (clip->motionEnabled && clip->motionAmount > 0.0)
+            applyMotionOn(layer, *clip);
+        if (basicFxActive(*clip))
+            applyBasicEffectsOn(layer, *clip, rel); // brilho/contraste/máscara…
+        if (!clip->ofxFx.isEmpty() && m_ofxManager)
+            layer = OfxRenderer::applyOfxEffects(layer, clip->ofxFx,
+                                                 m_ofxManager, m_playhead);
+        if (!clip->frei0rFx.isEmpty() && m_frei0rManager)
+            layer = Frei0rPluginManager::applyEffects(layer, clip->frei0rFx,
+                                                      m_frei0rManager, rel);
+    }
 
     p.save();
     p.setClipRect(canvas);
@@ -769,15 +825,23 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
     p.translate(canvas.topLeft());
     p.scale(k, k);
     // Transform animável do clipe, em torno do centro do quadro.
-    p.translate(W / 2.0 + kfValue(clip->kfTx, clip->tx, rel) + jtX,
-                H / 2.0 + kfValue(clip->kfTy, clip->ty, rel) + jtY);
-    p.rotate(kfValue(clip->kfRotation, clip->rotation, rel) + jtRot);
-    p.scale(kfValue(clip->kfScale, clip->scale, rel) * jtScale
+    p.translate(W / 2.0 + kfValue(clip->kfTx, clip->tx, rel),
+                H / 2.0 + kfValue(clip->kfTy, clip->ty, rel));
+    p.rotate(kfValue(clip->kfRotation, clip->rotation, rel));
+    p.scale(kfValue(clip->kfScale, clip->scale, rel)
                 * kfValue(clip->kfScaleX, clip->scaleX, rel),
-            kfValue(clip->kfScale, clip->scale, rel) * jtScale
+            kfValue(clip->kfScale, clip->scale, rel)
                 * kfValue(clip->kfScaleY, clip->scaleY, rel));
 
-    textrender::paint(p, st, L, box, H);
+    if (!layer.isNull()) {
+        // Raster em coordenadas do quadro → desloca -W/2,-H/2 no espaço já
+        // centrado (equivalente exato ao centeredBox dos glifos de sempre).
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawImage(QRectF(-W / 2.0, -H / 2.0, W, H), layer);
+    } else {
+        const QRectF box = textrender::centeredBox(st, L, W, H);
+        textrender::paint(p, st, L, box, H);
+    }
 
     p.restore();
 }

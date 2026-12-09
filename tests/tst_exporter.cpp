@@ -11,8 +11,11 @@
 #include <QtTest>
 
 #include <cmath>
+#include <QFile>
+#include <QFileInfo>
 
 #include "colombina/export/ProjectExporter.h"
+#include "colombina/export/LainkaRenderer.h"
 #include "colombina/render/Transition.h"
 
 class TestExporter : public QObject {
@@ -29,6 +32,7 @@ private slots:
     void audioEnvelopeBaseAndPanCenter();
     void videoCutWindowRoundsOutward();
     void keyframeBoundaryRoundsOutwardClass();
+    void lainkaBakesTextClip();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -454,6 +458,31 @@ void TestExporter::keyframeBoundaryRoundsOutwardClass() {
                      qPrintable(QStringLiteral("n=%1: lt com teto (bug de regressão): %2")
                                     .arg(n).arg(all)));
     }
+}
+
+// L6 (Relatorio-Texto-Lainka.md): o pré-render LAINKA morria para clipes de
+// TEXTO ("Mídia %1 não encontrada" — isText não tem mediaId) e o texto caía
+// no fallback parcial de7 filtros ffmpeg (faltavam warp/dust/scratch/onion…).
+// Agora a fonte é o PNG do texto (estático, canvas do projeto) e o MESMO
+// lainkaApplyFx dos clips de vídeo roda em cima — bake completo.
+void TestExporter::lainkaBakesTextClip() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    Clip c;
+    c.id = QStringLiteral("t1");
+    c.isText = true;
+    c.pos = 0.0; c.dur = 0.5; c.in = 0.0;
+    c.text.text = QStringLiteral("LAINKA");
+    c.lainkaEnabled = true;
+    p.videoTracks[0].clips.append(c);
+
+    QString error;
+    const QString out = LainkaRenderer::renderClip(p, QStringLiteral("t1"), 30,
+                                                   nullptr, &error);
+    QVERIFY2(!out.isEmpty(), qPrintable(error));
+    QVERIFY2(QFileInfo::exists(out), qPrintable(out));
+    QFile::remove(out);
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de
