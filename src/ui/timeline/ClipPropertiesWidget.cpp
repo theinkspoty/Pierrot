@@ -354,7 +354,7 @@ void ClipPropertiesWidget::addActionRow(
     btn->setCursor(Qt::PointingHandCursor);
     btn->setStyleSheet(QStringLiteral(
         "QPushButton { background:%1; color:%2; border:1px solid %3;"
-        " border-radius:2px; padding:2px 10px; font-size:11px; }"
+        " border-radius:2px; padding:2px 8px; font-size:11px; }"
         "QPushButton:hover { background:%4; }")
         .arg(themeColors().inputBg.name(), themeColors().text.name(),
              themeColors().inputBorder.name(), themeColors().btnHover.name()));
@@ -369,7 +369,7 @@ void ClipPropertiesWidget::addActionRow(
 void ClipPropertiesWidget::addSectionTitle(const QString& title) {
     auto* lbl = new QLabel(title, m_body);
     lbl->setStyleSheet(QStringLiteral(
-        "font-size:10px; font-weight:bold; color:%1; padding:8px 8px 2px 8px;"
+        "font-size:10px; font-weight:bold; color:%1; padding:6px 6px 2px 6px;"
         " border-bottom:1px solid %2;")
         .arg(themeColors().iconMuted.name(), themeColors().inputBorder.name()));
     m_body->layout()->addWidget(lbl);
@@ -394,7 +394,7 @@ void ClipPropertiesWidget::rebuild() {
     // ── Cabeçalho (nome do alvo) ──────────────────────────────────────
     m_header = new QLabel(m_body);
     m_header->setStyleSheet(QStringLiteral(
-        "font-size:14px; font-weight:bold; color:%1; padding:8px 10px 6px 10px;")
+        "font-size:14px; font-weight:bold; color:%1; padding:6px 8px 4px 8px;")
         .arg(themeColors().text.name()));
     if (clip) m_header->setText(clip->name);
     else if (mTrack) m_header->setText(tr("Camada: %1").arg(mTrack->name));
@@ -575,7 +575,7 @@ void ClipPropertiesWidget::rebuild() {
                                "(Vegas: Maintain Aspect Ratio = No)."));
         fillBtn->setCursor(Qt::PointingHandCursor);
         fillBtn->setStyleSheet(QStringLiteral(
-            "QPushButton { color:%1; font-size:11px; padding:3px 8px;"
+            "QPushButton { color:%1; font-size:11px; padding:2px 8px;"
             " text-align:left; border:none; }")
                                    .arg(themeColors().text.name()));
         connect(fillBtn, &QPushButton::clicked, this, [this, clip, relT]() {

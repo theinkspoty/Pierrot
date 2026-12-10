@@ -825,7 +825,7 @@ QString globalStyleSheet(AppTheme theme) {
         QDockWidget::title {
             background-color: %2;
             border-bottom: 1px solid %3;
-            padding: 2px 4px 2px 8px;
+            padding: 1px 4px 1px 6px;
             spacing: 4px;
             %7
         }
@@ -900,15 +900,15 @@ QString flatControlStyleSheet(AppTheme theme) {
             padding: 1px;
             %30
         }
-        QMenuBar::item { background: transparent; padding: 4px 10px; border-radius: 2px; }
+        QMenuBar::item { background: transparent; padding: 3px 8px; border-radius: 2px; }
         QMenuBar::item:selected { background: %5; border-radius: 2px; }
 
         QMenu {
             background: %3; color: %2;
-            border: 1px solid %6; padding: 4px;
+            border: 1px solid %6; padding: 3px;
         }
         QMenu::item {
-            background: transparent; padding: 5px 22px 5px 12px;
+            background: transparent; padding: 4px 16px 4px 10px;
             border-radius: 2px;
         }
         QMenu::item:selected { background: %11; color: %12; }
@@ -916,7 +916,7 @@ QString flatControlStyleSheet(AppTheme theme) {
         QMenu::separator { height: 1px; background: %6; margin: 4px 6px; }
         QMenu::icon { padding-left: 6px; }
 
-        QToolBar { background: %1; border: none; spacing: 3px; padding: 2px; }
+        QToolBar { background: %1; border: none; spacing: 2px; padding: 2px; }
 
         QStatusBar {
             background: %1; color: %2;
@@ -931,7 +931,7 @@ QString flatControlStyleSheet(AppTheme theme) {
         QPushButton {
             background: %7; color: %8;
             border: 1px solid %10; border-radius: 2px;
-            padding: 3px 10px;
+            padding: 2px 8px;
         }
         QPushButton:hover { background: %5; }
         QPushButton:pressed { background: %14; }
@@ -961,7 +961,7 @@ QString flatControlStyleSheet(AppTheme theme) {
         QComboBox {
             background: %16; color: %2;
             border: 1px solid %10; border-radius: 2px;
-            padding: 3px 8px;
+            padding: 2px 6px;
         }
         QComboBox:hover, QComboBox:focus { border-color: %27; }
         QComboBox:disabled { color: %13; background: %3; }
@@ -982,7 +982,7 @@ QString flatControlStyleSheet(AppTheme theme) {
         QLineEdit, QSpinBox, QDoubleSpinBox, QDateTimeEdit, QDateEdit, QTimeEdit {
             background: %16; color: %2;
             border: 1px solid %10; border-radius: 2px;
-            padding: 3px 6px;
+            padding: 2px 5px;
             selection-background-color: %11; selection-color: %12;
         }
         QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
@@ -1024,7 +1024,7 @@ QString flatControlStyleSheet(AppTheme theme) {
             background: %3; border-color: %6;
         }
 
-        QGroupBox { border: 1px solid %6; border-radius: 3px; margin-top: 8px; }
+        QGroupBox { border: 1px solid %6; border-radius: 3px; margin-top: 6px; }
         QGroupBox::title {
             subcontrol-origin: margin; left: 8px; padding: 0 4px;
             color: %22; background: transparent;
@@ -1034,7 +1034,7 @@ QString flatControlStyleSheet(AppTheme theme) {
         QTabBar::tab {
             background: transparent; color: %2;
             border: 1px solid transparent;
-            padding: 5px 12px;
+            padding: 4px 9px;
             %30
         }
         QTabBar::tab:selected {
@@ -1045,7 +1045,7 @@ QString flatControlStyleSheet(AppTheme theme) {
         QHeaderView::section {
             background: %1; color: %22;
             border: none; border-right: 1px solid %6; border-bottom: 1px solid %6;
-            padding: 4px 8px;
+            padding: 3px 6px;
         }
 
         QTreeView, QListView, QTableView, QTableWidget, QListWidget {
@@ -1129,8 +1129,8 @@ QString dialogStyleSheet() {
             border: 1px solid %8;
             border-radius: 4px;
             color: %9;
-            padding: 4px 8px;
-            min-height: 18px;
+            padding: 3px 6px;
+            min-height: 17px;
         }
         QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: %10; }
         QComboBox::drop-down { border: none; }
@@ -1145,7 +1145,7 @@ QString dialogStyleSheet() {
             border: 1px solid %16;
             border-radius: 4px;
             color: %17;
-            padding: 5px 14px;
+            padding: 4px 12px;
         }
         QPushButton:hover { background: %18; border-color: %19; }
         QPushButton:pressed { background: %20; }

@@ -140,7 +140,7 @@ EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
     m_searchBox->setClearButtonEnabled(true);
     m_searchBox->setStyleSheet(QStringLiteral(
         "QLineEdit { background:%1; color:%2; border:1px solid rgba(255,255,255,0.09); "
-        "border-radius:6px; padding:6px 10px; font-size:11px; }"
+        "border-radius:6px; padding:5px 8px; font-size:11px; }"
         "QLineEdit:hover { border-color:rgba(255,255,255,0.18); }"
         "QLineEdit:focus { border:1px solid rgba(90,150,230,0.70); }")
         .arg(themeColors().effectsSearchBg.name())
@@ -153,7 +153,7 @@ EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
     m_tabs->setDocumentMode(true);
     m_tabs->setStyleSheet(QStringLiteral(
         "QTabWidget::pane { border:none; }"
-        "QTabBar::tab { background:transparent; color:%1; padding:5px 11px;"
+        "QTabBar::tab { background:transparent; color:%1; padding:4px 9px;"
         " margin-right:3px; font-size:11px; }"
         "QTabBar::tab:selected { color:%1;"
         " border-bottom:2px solid rgb(90,150,230); }"
@@ -180,7 +180,7 @@ EffectTree* EffectsWidget::makeTree() {
     // (padrão Premiere); hover sutil. O fundo/cores vêm do tema ativo.
     tree->setStyleSheet(QStringLiteral(
         "QTreeWidget { background:%1; border:none; font-size:11px; }"
-        "QTreeWidget::item { padding:5px 6px; border-radius:5px;"
+        "QTreeWidget::item { padding:4px 5px; border-radius:5px;"
         " margin:1px 0px; color:%2; }"
         "QTreeWidget::item:hover { background:rgba(255,255,255,0.07); }"
         "QTreeWidget::item:selected { background:rgba(80,140,220,0.30);"

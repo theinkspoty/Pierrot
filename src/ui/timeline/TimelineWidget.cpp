@@ -1322,8 +1322,8 @@ void TimelineWidget::beginTrackRename(int row, bool audio) {
     // Editor posicionado sobre a faixa do NOME: linha inferior no layout
     // normal, única linha na faixa recolhida/baixa — mesmo retângulo do desenho.
     const int rowH = trackH(row, audio);
-    const bool mini = trk->collapsed || rowH - kResizeHandleH < 22;
-    m_trackRename->setGeometry(mini ? headerMiniNameRect(y) : headerNameRect(y));
+    const bool mini = trk->collapsed || rowH - kResizeHandleH < 24;
+    m_trackRename->setGeometry(mini ? headerMiniNameRect(y, rowH) : headerNameRect(y));
     m_trackRename->show();
     m_trackRename->raise();
     m_trackRename->setFocus(Qt::OtherFocusReason);

@@ -45,7 +45,7 @@ int TimelineWidget::trackH(int idx, bool audio) const {
     const QVector<Track>& list = audio ? m_project->audioTracks : m_project->videoTracks;
     if (idx < 0 || idx >= (int)list.size()) return audio ? kAudioRowH : kVideoRowH;
     // Faixa recolhida (seta do cabeçalho, estilo Premiere): altura mínima.
-    if (list[idx].collapsed) return kMinRowH;
+    if (list[idx].collapsed) return kCollapsedRowH;
     int h = list[idx].height;
     if (h < kMinRowH) h = audio ? kAudioRowH : kVideoRowH;
     // Faixa de efeitos expandida (estilo AE): soma o painel de efeitos abaixo
@@ -107,7 +107,7 @@ bool TimelineWidget::rowFromY(int y, int& row, bool& audio) const {
 int TimelineWidget::recTrackH(int idx) const {
     if (!m_project) return kAudioRowH;
     if (idx < 0 || idx >= (int)m_project->recordingTracks.size()) return kAudioRowH;
-    if (m_project->recordingTracks[idx].collapsed) return kMinRowH;
+    if (m_project->recordingTracks[idx].collapsed) return kCollapsedRowH;
     const int h = m_project->recordingTracks[idx].height;
     if (h >= kMinRowH) return std::min(h, kMaxRowH);
     return kAudioRowH;

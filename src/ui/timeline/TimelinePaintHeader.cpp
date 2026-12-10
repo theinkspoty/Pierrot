@@ -84,15 +84,28 @@ QRect TimelineWidget::headerSliderRect(int y, bool audio) const {
     return QRect(x0, y + 27, std::max(24, kHeaderW - x0 - rightMargin), 16);
 }
 
-// ── Faixa recolhida (tira única): seta + nome + olho/falante + cadeado ──────
-QRect TimelineWidget::headerMiniNameRect(int y) const {
-    return QRect(kColorStripW + 16, y + 2, kHeaderW - kColorStripW - 64, 16);
+// ── Faixa recolhida (estilo Vegas — print de referência,36px): seta +
+// CHIP numerado + ícone do tipo + nome … M S (áudio), olho, cadeado, ≡
+// Colunas (kHeaderW=224): seta2, chip18, ícone36, nome52 (largura82);
+// direita: M138, S156, olho174, cadeado192, ≡208 (gap2,14-16px).
+QRect TimelineWidget::headerMiniNameRect(int y, int rowH) const {
+    return QRect(52, y + (rowH - 14) / 2, 82, 14);
 }
-QRect TimelineWidget::headerMiniToggleRect(int y) const {
-    return QRect(kHeaderW - 46, y + 2, 18, 16);
+QRect TimelineWidget::headerMiniToggleRect(int y, int rowH) const {
+    return QRect(kHeaderW - 50, y + (rowH - 14) / 2, 16, 14);
 }
-QRect TimelineWidget::headerMiniLockRect(int y) const {
-    return QRect(kHeaderW - 26, y + 2, 18, 16);
+QRect TimelineWidget::headerMiniLockRect(int y, int rowH) const {
+    return QRect(kHeaderW - 32, y + (rowH - 14) / 2, 14, 14);
+}
+QRect TimelineWidget::headerMiniArrowRect(int y, int rowH) const {
+    return QRect(2, y + (rowH - 12) / 2, 12, 12);
+}
+QRect TimelineWidget::headerMiniMsRect(int y, int rowH, int slot) const {
+    return QRect(slot == 6 ? kHeaderW - 86 : kHeaderW - 68,
+                 y + (rowH - 14) / 2, 16, 14);
+}
+QRect TimelineWidget::headerMiniMenuRect(int y, int rowH) const {
+    return QRect(kHeaderW - 16, y + (rowH - 14) / 2, 14, 14);
 }
 
 // VU meter vertical do áudio, na borda direita da linha 2.
@@ -120,6 +133,35 @@ static void drawCollapseArrow(QPainter& p, const QRect& r, bool collapsed) {
     }
     ar.closeSubpath();
     p.drawPath(ar);
+    p.setRenderHint(QPainter::Antialiasing, false);
+}
+
+// Ícone do TIPO da faixa (câmera = vídeo, alto-falante = áudio) — usado
+// na faixa colorida normal e na tira recolhida (estilo Vegas: o tipo
+// aparece ao lado do número).
+static void drawTrackTypeGlyph(QPainter& p, const QRect& r, bool audio,
+                               const QColor& ink) {
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(ink);
+    const double cx = r.center().x();
+    const double cy = r.center().y();
+    if (audio) {
+        QPolygonF sp;
+        sp << QPointF(cx - 5, cy - 2) << QPointF(cx - 1, cy - 2)
+           << QPointF(cx + 2, cy - 5.5) << QPointF(cx + 2, cy + 5.5)
+           << QPointF(cx - 1, cy + 2) << QPointF(cx - 5, cy + 2);
+        p.drawPolygon(sp);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(ink, 1.0, Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(QRectF(cx + 3, cy - 3.5, 5, 7), -55 * 16, 110 * 16);
+    } else {
+        p.drawRoundedRect(QRectF(cx - 6, cy - 4, 10, 8), 1.5, 1.5);
+        p.drawPolygon(QPolygonF() << QPointF(cx + 4, cy - 2)
+                                  << QPointF(cx + 8, cy - 4.5)
+                                  << QPointF(cx + 8, cy + 4.5)
+                                  << QPointF(cx + 4, cy + 2));
+    }
     p.setRenderHint(QPainter::Antialiasing, false);
 }
 
@@ -153,49 +195,22 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
     // do TIPO da faixa: câmera = vídeo, alto-falante = áudio. Na faixa
     // recolhida/baixa só o número (não cabe o ícone).
     const QColor tc = trackColorAt(tr, index);
-    {
+    const bool miniStrip = tr.collapsed || (rowH - kResizeHandleH) < 24;
+    if (!miniStrip) {
         p.fillRect(0, y, kColorStripW, rowH, tc);
         p.fillRect(kColorStripW - 1, y, 1, rowH, tc.darker(150));
 
         const QColor ink = tc.lightness() > 140 ? QColor(24, 24, 24)
                                                 : Qt::white;
-        const bool miniStrip = tr.collapsed || (rowH - kResizeHandleH) < 24;
         QFont cf = basef;
         cf.setBold(true);
         cf.setPointSizeF(9.0);
         p.setFont(cf);
         p.setPen(ink);
-        p.drawText(QRect(0, miniStrip ? y : y + rowH / 2 - 12,
-                         kColorStripW - 1, miniStrip ? rowH : 14),
+        p.drawText(QRect(0, y + rowH / 2 - 12, kColorStripW - 1, 14),
                    Qt::AlignCenter, QString::number(index + 1));
         p.setFont(basef);
-
-        if (!miniStrip) {
-            p.setRenderHint(QPainter::Antialiasing, true);
-            p.setPen(Qt::NoPen);
-            p.setBrush(ink);
-            const double cx = (kColorStripW - 1) / 2.0;
-            const double iy = y + rowH / 2.0 + 6.0;
-            if (tr.audio) {
-                // Alto-falante: cone + arco de som.
-                QPolygonF sp;
-                sp << QPointF(cx - 5, iy - 2) << QPointF(cx - 1, iy - 2)
-                   << QPointF(cx + 2, iy - 5.5) << QPointF(cx + 2, iy + 5.5)
-                   << QPointF(cx - 1, iy + 2) << QPointF(cx - 5, iy + 2);
-                p.drawPolygon(sp);
-                p.setBrush(Qt::NoBrush);
-                p.setPen(QPen(ink, 1.0, Qt::SolidLine, Qt::RoundCap));
-                p.drawArc(QRectF(cx + 3, iy - 3.5, 5, 7), -55 * 16, 110 * 16);
-            } else {
-                // Câmera: corpo + lente.
-                p.drawRoundedRect(QRectF(cx - 6, iy - 4, 10, 8), 1.5, 1.5);
-                p.drawPolygon(QPolygonF() << QPointF(cx + 4, iy - 2)
-                                          << QPointF(cx + 8, iy - 4.5)
-                                          << QPointF(cx + 8, iy + 4.5)
-                                          << QPointF(cx + 4, iy + 2));
-            }
-            p.setRenderHint(QPainter::Antialiasing, false);
-        }
+        drawTrackTypeGlyph(p, QRect(4, y + rowH / 2 + 1, 16, 14), tr.audio, ink);
     }
     p.setPen(themeColors().trackBorder);
     p.drawLine(0, y + rowH - 1, H, y + rowH - 1); // separador entre faixas
@@ -208,22 +223,65 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
 
     const int contentH = rowH - kResizeHandleH;
 
-    // ── Faixa recolhida / baixa: tira única (seta + nome + toggle + cadeado) ─
+    // ── Faixa recolhida / baixa (estilo Vegas — print de referência):
+    // seta + CHIP numerado + ícone do tipo + nome … M S, olho, ≡ ─────
     if (tr.collapsed || contentH < 24) {
-        drawCollapseArrow(p, headerBtnRect(y, 0), tr.collapsed);
+        drawCollapseArrow(p, headerMiniArrowRect(y, rowH), tr.collapsed);
 
+        // CHIP numerado na cor da faixa (número + cor num elemento só).
+        const QRect chipR(18, y + (rowH - 14) / 2, 14, 14);
+        p.setPen(Qt::NoPen);
+        p.setBrush(tc);
+        p.drawRoundedRect(chipR, 3, 3);
+        const QColor inkChip = tc.lightness() > 140 ? QColor(24, 24, 24)
+                                                    : Qt::white;
+        QFont cf = basef;
+        cf.setBold(true);
+        cf.setPointSizeF(7.5);
+        p.setFont(cf);
+        p.setPen(inkChip);
+        p.drawText(chipR, Qt::AlignCenter, QString::number(index + 1));
+        p.setFont(basef);
+
+        // Ícone do tipo na cor da faixa (câmera/alt-falante).
+        drawTrackTypeGlyph(p, QRect(36, y + (rowH - 12) / 2, 12, 12),
+                           tr.audio, tc);
+
+        // Nome ("V1 (Nome)").
         QFont nf = basef;
         nf.setBold(true);
         nf.setPointSizeF(8.5);
         p.setFont(nf);
         p.setPen(hidden ? themeColors().disabledText : themeColors().trackLabelText);
         const QString nm = p.fontMetrics().elidedText(
-            fullLabel, Qt::ElideRight, headerMiniNameRect(y).width());
-        p.drawText(headerMiniNameRect(y), int(Qt::AlignLeft | Qt::AlignVCenter), nm);
+            fullLabel, Qt::ElideRight, headerMiniNameRect(y, rowH).width());
+        p.drawText(headerMiniNameRect(y, rowH), int(Qt::AlignLeft | Qt::AlignVCenter), nm);
         p.setFont(basef);
 
-        drawOutputToggleIcon(p, headerMiniToggleRect(y), tr, themeColors().iconNormal, hidden);
-        drawTrackLockIcon(p, headerMiniLockRect(y), tr.locked);
+        // Controles à direita: M S (áudio), olho/falante, cadeado, menu ≡.
+        if (tr.audio) {
+            auto msMini = [&](int slot, const QString& label, bool active) {
+                const QRect r = headerMiniMsRect(y, rowH, slot);
+                p.setPen(QPen(active ? themeColors().accent.lighter(130)
+                                     : themeColors().inputBorder, 1));
+                p.setBrush(active ? themeColors().accent : themeColors().button);
+                p.drawRoundedRect(r, 3, 3);
+                p.setPen(active ? themeColors().highlightedText
+                                : themeColors().iconMuted);
+                QFont bf = basef;
+                bf.setBold(true);
+                bf.setPointSizeF(7.0);
+                p.setFont(bf);
+                p.drawText(r, Qt::AlignCenter, label);
+                p.setFont(basef);
+            };
+            msMini(6, QStringLiteral("M"), tr.muted);
+            msMini(7, QStringLiteral("S"), tr.solo);
+        }
+        drawOutputToggleIcon(p, headerMiniToggleRect(y, rowH), tr,
+                             themeColors().iconNormal, hidden);
+        drawTrackLockIcon(p, headerMiniLockRect(y, rowH), tr.locked);
+        drawTrackMenuIcon(p, headerMiniMenuRect(y, rowH), themeColors().iconNormal);
         return;
     }
 

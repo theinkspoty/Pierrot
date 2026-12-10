@@ -181,9 +181,14 @@ int TimelineWidget::headerBtnAt(const QPoint& pos, int& row, bool& audio) const 
 
     const bool mini = tr.collapsed || rowH - kResizeHandleH < 24;
     if (mini) {
-        if (headerBtnRect(y, 0).contains(pos)) return 0;
-        if (headerMiniToggleRect(y).contains(pos)) return 5;
-        if (headerMiniLockRect(y).contains(pos)) return 9;
+        if (headerMiniArrowRect(y, rowH).contains(pos)) return 0;
+        if (audio) {
+            if (headerMiniMsRect(y, rowH, 6).contains(pos)) return 6;
+            if (headerMiniMsRect(y, rowH, 7).contains(pos)) return 7;
+        }
+        if (headerMiniToggleRect(y, rowH).contains(pos)) return 5;
+        if (headerMiniLockRect(y, rowH).contains(pos)) return 9;
+        if (headerMiniMenuRect(y, rowH).contains(pos)) return 10;
         return -1;
     }
 

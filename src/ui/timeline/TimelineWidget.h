@@ -43,7 +43,8 @@ constexpr int kHeaderBtnH = 18;    // altura dos botões do header
 constexpr int kHeaderNameH = 18;   // altura da caixa de nome no header
 constexpr int kVideoRowH = 56;
 constexpr int kAudioRowH = 56;     // padrão: alto o bastante p/ a barra de volume
-constexpr int kMinRowH = 18;       // faixa recolhida (estilo Vegas)
+constexpr int kMinRowH = 18;       // piso de resize da faixa
+constexpr int kCollapsedRowH = 36; // faixa recolhida (estilo Vegas — ~35px do print)
 constexpr int kFolderH = 22;
 // Painel de efeitos da faixa de efeitos expandida (estilo After Effects):
 // barra do grupo "Efeitos" + uma linha por efeito + respiro inferior.
@@ -431,9 +432,12 @@ private:
     QRect headerLockRect(int y) const;
     QRect headerNameRect(int y) const;
     QRect headerSliderRect(int y, bool audio) const; // slider horizontal Opacidade/Volume
-    QRect headerMiniNameRect(int y) const;         // tira recolhida/baixa
-    QRect headerMiniToggleRect(int y) const;
-    QRect headerMiniLockRect(int y) const;
+    QRect headerMiniNameRect(int y, int rowH) const;   // tira recolhida/baixa
+    QRect headerMiniToggleRect(int y, int rowH) const;
+    QRect headerMiniLockRect(int y, int rowH) const;
+    QRect headerMiniArrowRect(int y, int rowH) const;  // seta centrada (mini)
+    QRect headerMiniMsRect(int y, int rowH, int slot) const; //6=M,7=S
+    QRect headerMiniMenuRect(int y, int rowH) const;   // ≡
     QRect headerMeterRect(int y, int rowH) const;  // escala dB / meter (áudio)
     // Renomeio inline da faixa (duplo clique no nome, estilo Premiere).
     void beginTrackRename(int row, bool audio);

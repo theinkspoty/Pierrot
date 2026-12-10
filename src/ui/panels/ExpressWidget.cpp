@@ -49,7 +49,7 @@ ExpressWidget::ExpressWidget(QWidget* parent) : QWidget(parent)
         "QTabWidget::pane { background:%1; border:none; }"
         "QTabBar { background:%2; }"
         "QTabBar::tab { background:%3; color:%4; "
-        "  padding:5px 11px; margin-right:3px; font-size:11px; border:none;"
+        "  padding:4px9px; margin-right:3px; font-size:11px; border:none;"
         "  border-bottom:2px solid transparent; }"
         "QTabBar::tab:selected { color:%5; border-bottom:2px solid %6; }"
         "QTabBar::tab:hover { color:%7; background:%8; }"
@@ -930,7 +930,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
     if (info && !info->description.isEmpty()) {
         auto* desc = new QLabel(info->description);
         desc->setWordWrap(true);
-        desc->setStyleSheet(QStringLiteral("color:%1; padding:4px 16px; font-size:11px; background:%2;")
+        desc->setStyleSheet(QStringLiteral("color:%1; padding:4px 12px; font-size:11px; background:%2;")
             .arg(themeColors().expressDescText.name())
             .arg(themeColors().expressBg.name()));
         pageLay->addWidget(desc);
@@ -1261,7 +1261,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
     if (!hasParams) {
         auto* note = new QLabel(tr("Nenhum parâmetro descoberto.\nO plugin pode não expor parâmetros editáveis."));
         note->setAlignment(Qt::AlignCenter);
-        note->setStyleSheet(QStringLiteral("color:%1; font-size:11px; padding:20px; background:%2;")
+        note->setStyleSheet(QStringLiteral("color:%1; font-size:11px; padding:12px; background:%2;")
             .arg(themeColors().expressDescText.name())
             .arg(themeColors().expressBg.name()));
         pageLay->addWidget(note);

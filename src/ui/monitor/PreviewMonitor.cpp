@@ -73,8 +73,8 @@ void PreviewMonitor::buildControls() {
 
     m_stepBackBtn = new QToolButton(m_bar);
     m_stepBackBtn->setIcon(makeMonitorIcon(MonitorGlyph::StepBack, glyph));
-    m_stepBackBtn->setIconSize(QSize(18, 18));
-    m_stepBackBtn->setFixedSize(30, 26);
+    m_stepBackBtn->setIconSize(QSize(16, 16));
+    m_stepBackBtn->setFixedSize(30, 22);
     m_stepBackBtn->setToolTip(tr("Quadro anterior (←)"));
     m_stepBackBtn->setCursor(Qt::PointingHandCursor);
     connect(m_stepBackBtn, &QToolButton::clicked, this, [this]() { emit stepRequested(-1); });
@@ -82,8 +82,8 @@ void PreviewMonitor::buildControls() {
 
     m_playBtn = new QPushButton(m_bar);
     m_playBtn->setIcon(m_playIcon);
-    m_playBtn->setIconSize(QSize(20, 20));
-    m_playBtn->setFixedSize(36, 26);
+    m_playBtn->setIconSize(QSize(18, 18));
+    m_playBtn->setFixedSize(36, 22);
     m_playBtn->setToolTip(tr("Reproduzir/pausar (Espaço)"));
     m_playBtn->setCursor(Qt::PointingHandCursor);
     connect(m_playBtn, &QPushButton::clicked, this, [this]() { emit togglePlayRequested(); });
@@ -91,8 +91,8 @@ void PreviewMonitor::buildControls() {
 
     m_stepFwdBtn = new QToolButton(m_bar);
     m_stepFwdBtn->setIcon(makeMonitorIcon(MonitorGlyph::StepFwd, glyph));
-    m_stepFwdBtn->setIconSize(QSize(18, 18));
-    m_stepFwdBtn->setFixedSize(30, 26);
+    m_stepFwdBtn->setIconSize(QSize(16, 16));
+    m_stepFwdBtn->setFixedSize(30, 22);
     m_stepFwdBtn->setToolTip(tr("Quadro seguinte (→)"));
     m_stepFwdBtn->setCursor(Qt::PointingHandCursor);
     connect(m_stepFwdBtn, &QToolButton::clicked, this, [this]() { emit stepRequested(1); });
@@ -100,8 +100,8 @@ void PreviewMonitor::buildControls() {
 
     m_loopBtn = new QToolButton(m_bar);
     m_loopBtn->setIcon(makeMonitorIcon(MonitorGlyph::Loop, glyph));
-    m_loopBtn->setIconSize(QSize(18, 18));
-    m_loopBtn->setFixedSize(30, 26);
+    m_loopBtn->setIconSize(QSize(16, 16));
+    m_loopBtn->setFixedSize(30, 22);
     m_loopBtn->setCheckable(true);
     m_loopBtn->setToolTip(tr("Loop (repete o trecho in/out)"));
     m_loopBtn->setCursor(Qt::PointingHandCursor);
@@ -112,8 +112,8 @@ void PreviewMonitor::buildControls() {
 
     m_safeBtn = new QToolButton(m_bar);
     m_safeBtn->setIcon(makeMonitorIcon(MonitorGlyph::Safe, glyph));
-    m_safeBtn->setIconSize(QSize(18, 18));
-    m_safeBtn->setFixedSize(30, 26);
+    m_safeBtn->setIconSize(QSize(16, 16));
+    m_safeBtn->setFixedSize(30, 22);
     m_safeBtn->setCheckable(true);
     m_safeBtn->setToolTip(tr("Margens de segurança (Ctrl+G)"));
     m_safeBtn->setCursor(Qt::PointingHandCursor);
@@ -138,8 +138,8 @@ void PreviewMonitor::buildControls() {
 
     m_fullBtn = new QToolButton(m_bar);
     m_fullBtn->setIcon(makeMonitorIcon(MonitorGlyph::Fullscreen, glyph));
-    m_fullBtn->setIconSize(QSize(18, 18));
-    m_fullBtn->setFixedSize(30, 26);
+    m_fullBtn->setIconSize(QSize(16, 16));
+    m_fullBtn->setFixedSize(30, 22);
     m_fullBtn->setToolTip(tr("Tela cheia (F11; Esc sai)"));
     m_fullBtn->setCursor(Qt::PointingHandCursor);
     connect(m_fullBtn, &QToolButton::clicked, this, [this]() { setFullScreen(!m_fullScreen); });
