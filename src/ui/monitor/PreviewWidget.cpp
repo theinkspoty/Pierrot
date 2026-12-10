@@ -170,15 +170,14 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
             [this]() { skipToEdge(false); });
 
     // Contador de tempo estilo Premiere (timecode do Program Monitor): fonte
-    // mono, azul, cantos quadrados — a assinatura visual do monitor. Na
-    // reforma2026-12-09 ele foi para o CENTRO da barra de transporte em
-    // tamanho grande (escala px), como no mockup.
+    // mono, azul — no Slim (2026-12-10) ele entra na contagem e desce de
+    // xl(18) para lg(14): proporcional ao resto da interface enxugada.
     m_timeLabel = new QLabel(tr("00:00:00:00"), this);
     m_timeLabel->setAlignment(Qt::AlignCenter);
     m_timeLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     QFont tcFont = m_timeLabel->font();
     tcFont.setFamily(QStringLiteral("Consolas, Menlo, DejaVu Sans Mono, monospace"));
-    tcFont.setPixelSize(ThemeFont::xl);
+    tcFont.setPixelSize(ThemeFont::lg);
     tcFont.setBold(true);
     m_timeLabel->setFont(tcFont);
     refreshTimeLabelStyle();

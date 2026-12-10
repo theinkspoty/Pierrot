@@ -1,4 +1,6 @@
 <div align="center">
+  <img src="imagens/pierrot-banner.png" alt="Pierrot" width="100%">
+
   <img src="imagens/pierrot.png" alt="Pierrot" width="180">
 
   # Pierrot

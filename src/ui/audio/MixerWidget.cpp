@@ -517,11 +517,11 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
         "  font-weight: bold; padding: 0; }"
     ).arg(MixerTheme::textDim.name(), MixerTheme::btnBorder.name()));
     // Largura do filmcraft; vídeo (sem escala) é mais estreito.
-    setFixedWidth(isMaster || isAudio ? 110 : 74);
+    setFixedWidth(isMaster || isAudio ? 96 : 66);
 
     auto* lay = new QVBoxLayout(this);
     // topo16: a banda de cor com número (14px) é pintada pelo paintEvent.
-    lay->setContentsMargins(3, 16, 3, 3);
+    lay->setContentsMargins(2, 16, 2, 2);
     lay->setSpacing(2);
 
     // (A banda de cor é pintada no paintEvent — m_bandColor.)
@@ -538,7 +538,7 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
     // Pan knob (só em faixas, não no master).
     if (!isMaster) {
         m_panKnob = new PanKnob;
-        m_panKnob->setFixedSize(36, 44);
+        m_panKnob->setFixedSize(32, 44);
         m_panKnob->setToolTip(tr("Pan (posição estéreo). Duplo clique: centro."));
         lay->addWidget(m_panKnob, 0, Qt::AlignHCenter);
 
@@ -563,7 +563,7 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
         m_muteBtn = new QPushButton(QStringLiteral("M"));
         m_soloBtn = new QPushButton(QStringLiteral("S"));
         m_autoBtn = new QPushButton(QStringLiteral("R"));
-        const QSize btnSize(22, 18);
+        const QSize btnSize(20, 16);
         m_muteBtn->setFixedSize(btnSize);
         m_soloBtn->setFixedSize(btnSize);
         m_autoBtn->setFixedSize(btnSize);
@@ -641,7 +641,7 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
 
     m_meterScale = (isAudio || isMaster) ? new MeterScale : nullptr;
     if (m_meterScale) {
-        m_meterScale->setFixedWidth(24);
+        m_meterScale->setFixedWidth(20);
         meterFaderRow->addWidget(m_meterScale);
     }
 

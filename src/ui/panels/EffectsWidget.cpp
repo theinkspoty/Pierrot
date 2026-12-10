@@ -5,6 +5,7 @@
 
 #include "ui/panels/EffectsWidget.h"
 #include "colombina/models/Project.h"
+#include "ui/monitor/PreviewWidget.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 #include "ui/core/Theme.h"
 
@@ -15,6 +16,7 @@
 #include <QMimeData>
 #include <QPixmap>
 #include <QPainter>
+#include <QLinearGradient>
 #include <QIcon>
 #include <QLineEdit>
 #include <QTreeWidgetItem>
@@ -65,6 +67,77 @@ QTreeWidgetItem* EffectsWidget::addFolder(QTreeWidget* tree, QTreeWidgetItem* pa
     return item;
 }
 
+// ── Miniaturas de preview dos efeitos (Ideia #23) ─────────────────────
+// Amostra padrão gerada uma vez (sem asset): degradê, área de chroma,
+// círculo, xadres e tiras — cada efeito "lê" bem nela. Cache por id;
+// ids sem suporte devolvem QIcon() e o chamador cai no ícone antigo.
+static const QImage& effectSampleCard() {
+    static const QImage img = [] {
+        QImage im(128, 72, QImage::Format_ARGB32);
+        im.fill(Qt::transparent);
+        QPainter p(&im);
+        p.setRenderHint(QPainter::Antialiasing);
+        QLinearGradient sky(0, 0, 0, im.height());
+        sky.setColorAt(0.0, QColor(40, 90, 170));
+        sky.setColorAt(1.0, QColor(170, 210, 240));
+        p.fillRect(im.rect(), sky);
+        // Área verde (o chroma key fica transparente aqui — vê o corte).
+        p.fillRect(QRect(0, im.height() - 26, 42, 26), QColor(0, 180, 60));
+        // Círculo quente (rosto substituto).
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(240, 190, 140));
+        p.drawEllipse(QPointF(64, 32), 17, 17);
+        // Xadres (leitura de blur/grain/psx).
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < 3; ++x)
+                if ((x + y) % 2 == 0)
+                    p.fillRect(QRect(96 + x * 10, im.height() - 26 + y * 9, 10, 9),
+                               QColor(235, 235, 235));
+        // Tiras diagonais (contraste/grão).
+        p.setPen(QPen(QColor(255, 255, 255, 140), 2));
+        for (int x = -20; x < im.width(); x += 9)
+            p.drawLine(QPoint(x, 0), QPoint(x + 18, 18));
+        p.end();
+        return im;
+    }();
+    return img;
+}
+
+static QIcon effectPreviewIcon(const QString& id) {
+    static QHash<QString, QIcon> cache;
+    const auto it = cache.constFind(id);
+    if (it != cache.constEnd()) return it.value();
+
+    Clip c;
+    if (id == QLatin1String("pierrot_brightness")) c.brightness = 0.5;
+    else if (id == QLatin1String("pierrot_contrast")) c.contrast = 1.9;
+    else if (id == QLatin1String("pierrot_saturation")) c.saturation = 0.15;
+    else if (id == QLatin1String("pierrot_blur")) c.blur = 6.0;
+    else if (id == QLatin1String("pierrot_grayscale")) c.grayscale = true;
+    else if (id == QLatin1String("pierrot_filmgrain")) {
+        c.filmGrain = true;
+        c.filmGrainAmount = 0.6;
+        c.filmGrainSize = 2;
+    } else if (id == QLatin1String("pierrot_psx")) {
+        c.psxEnabled = true;
+        c.psxBits = 4;
+        c.psxDither = true;
+    } else if (id == QLatin1String("pierrot_chromakey")) {
+        c.chromaKey = true;
+        c.chromaKeyColor = QColor(0, 180, 60); // = a área verde do sample
+        c.chromaKeySimilarity = 0.30;
+        c.chromaKeySoftness = 0.25;
+    } else {
+        return QIcon(); // sem suporte (lumetri/lainka/motion/particles)
+    }
+
+    QImage img = effectSampleCard().copy();
+    PreviewWidget::applyBasicEffectsOn(img, c, 0.0);
+    const QIcon ic = QIcon(QPixmap::fromImage(img));
+    cache.insert(id, ic);
+    return ic;
+}
+
 void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
                                   const QString& id, const QString& tip,
                                   const QString& source) {
@@ -86,39 +159,47 @@ void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
         tag = tr("OFX");
     }
     if (!badge.isValid()) {
-        // Nativo: quadradinho arredondado com a inicial (estilo Premiere) —
-        // antes os nativos ficavam sem ícone e a lista era "crua".
-        QPixmap pm(12, 12);
+        // Nativo: miniatura de preview REAL do efeito (Ideia #23) — o
+        // sample padrão é aplicado uma vez e cacheado. Sem suporte, cai
+        // no quadradinho com a inicial (canvas56×32 = mesmo tamanho).
+        const QIcon prev = effectPreviewIcon(id);
+        if (!prev.isNull()) {
+            item->setIcon(0, prev);
+            item->setSizeHint(0, QSize(0, 38));
+            return;
+        }
+        QPixmap pm(56, 32);
         pm.fill(Qt::transparent);
         {
             QPainter ip(&pm);
             ip.setRenderHint(QPainter::Antialiasing, true);
             ip.setPen(Qt::NoPen);
             ip.setBrush(QColor(96, 132, 190));
-            ip.drawRoundedRect(QRectF(1, 1, 10, 10), 3, 3);
+            ip.drawRoundedRect(QRectF(20, 6, 16, 20), 4, 4);
             ip.setPen(Qt::white);
             QFont f;
             f.setBold(true);
             f.setPixelSize(ThemeFont::micro);
             ip.setFont(f);
-            ip.drawText(QRect(0, 0, 12, 12), Qt::AlignCenter,
+            ip.drawText(QRect(0, 0, 56, 32), Qt::AlignCenter,
                         title.left(1).toUpper());
         }
         item->setIcon(0, QIcon(pm));
-        item->setSizeHint(0, QSize(0, 24));
+        item->setSizeHint(0, QSize(0, 38));
         return;
     }
 
-    QPixmap pm(10, 10);
+    QPixmap pm(56, 32);
     pm.fill(Qt::transparent);
     {
         QPainter bp(&pm);
         bp.setRenderHint(QPainter::Antialiasing, true);
         bp.setPen(Qt::NoPen);
         bp.setBrush(badge);
-        bp.drawEllipse(1, 1, 8, 8);
+        bp.drawEllipse(24, 12, 8, 8);
     }
     item->setIcon(0, QIcon(pm));
+    item->setSizeHint(0, QSize(0, 38));
     item->setForeground(0, badge.lighter(115));
     const QString hint = tip.isEmpty() ? tag : (tag + QStringLiteral(" — ") + tip);
     item->setToolTip(0, hint);
@@ -173,6 +254,9 @@ EffectTree* EffectsWidget::makeTree() {
     tree->setHeaderHidden(true);
     tree->setRootIsDecorated(true);
     tree->setIndentation(16);
+    // Ícones em56×32: as miniaturas de preview (Ideia #23) precisam de
+    // espaço — pontos/quadradinhos de fallback usam o mesmo canvas.
+    tree->setIconSize(QSize(56, 32));
     tree->setSelectionMode(QAbstractItemView::SingleSelection);
     tree->setDragEnabled(true);
     tree->setDragDropMode(QAbstractItemView::DragOnly);

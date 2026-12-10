@@ -843,7 +843,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
 
     // Botão olho (toggle enabled/disabled).
     auto* eyeBtn = new QPushButton;
-    eyeBtn->setFixedSize(28, 28);
+    eyeBtn->setFixedSize(24, 24);
     eyeBtn->setCursor(Qt::PointingHandCursor);
     eyeBtn->setToolTip(tr("Ativar/Desativar efeito"));
     eyeBtn->setStyleSheet(QStringLiteral(
@@ -882,7 +882,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
 
     // Botão X (excluir efeito).
     auto* closeBtn = new QPushButton(QStringLiteral("\xC3\x97"));
-    closeBtn->setFixedSize(28, 28);
+    closeBtn->setFixedSize(24, 24);
     closeBtn->setCursor(Qt::PointingHandCursor);
     closeBtn->setToolTip(tr("Remover efeito"));
     closeBtn->setStyleSheet(QStringLiteral(
@@ -1422,7 +1422,7 @@ void ExpressWidget::createFrei0rTab(const QString& pluginName)
     auto* headerLay = new QHBoxLayout(header);
     headerLay->setContentsMargins(0, 0, 0, 4);
     auto* eyeBtn = new QPushButton;
-    eyeBtn->setFixedSize(28, 28);
+    eyeBtn->setFixedSize(24, 24);
     eyeBtn->setToolTip(tr("Ativar/Desativar"));
     const bool en = fxPtr ? fxPtr->enabled : true;
     eyeBtn->setText(en ? QStringLiteral("\xE2\x97\x89") : QStringLiteral("\xE2\x97\x8B"));
@@ -1440,7 +1440,7 @@ void ExpressWidget::createFrei0rTab(const QString& pluginName)
     });
     auto* title = new QLabel(QStringLiteral("<b>%1</b>").arg(info.label));
     auto* closeBtn = new QPushButton(QStringLiteral("\xC3\x97"));
-    closeBtn->setFixedSize(28, 28);
+    closeBtn->setFixedSize(24, 24);
     closeBtn->setToolTip(tr("Remover efeito"));
     connect(closeBtn, &QPushButton::clicked, this, [this, effectId]() {
         removeEffectFromClip(effectId);

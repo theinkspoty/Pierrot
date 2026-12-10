@@ -119,7 +119,10 @@ QIcon makeNameIcon(const QImage& src, const QSize& sz) {
     return QIcon(pm);
 }
 
-constexpr QSize kGridThumbSize(128, 72);
+// Tamanho da miniatura no modo ícones —96×54 (16:9): era128×72 e as
+// mídias ficavam "muito grandes" na grade (pedido2026-12-10). O padrão
+// é a fonte única: placeholder, badge de duração e o ícone da view.
+constexpr QSize kGridThumbSize(96, 54);
 
 // Miniatura grande (grade/ícones) com cantos arredondados e selo de duração.
 QIcon makeGridThumb(const QImage& src, double dur, const QSize& sz) {
@@ -256,7 +259,8 @@ PoolList::PoolList(QWidget* parent) : QListWidget(parent) {
     setWordWrap(true);
     setViewMode(QListView::IconMode);
     setIconSize(kGridThumbSize);
-    setGridSize(QSize(146, 108));
+    // Célula da grade na proporção da thumb96×54 (era146×108 com128×72).
+    setGridSize(QSize(110, 81));
     setResizeMode(QListView::Adjust);
     setMovement(QListView::Static);
     setSpacing(6);

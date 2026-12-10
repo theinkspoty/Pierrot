@@ -910,24 +910,21 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         const int zx1 = (int)timeToX(m_zoomT0);
         const int zx2 = (int)timeToX(m_zoomT1);
         const QRect zr(QPoint(std::min(zx1, zx2), R), QPoint(std::max(zx1, zx2), height()));
-        QStyleOptionRubberBand opt;
-        opt.initFrom(this);
-        opt.rect = zr;
-        opt.shape = QRubberBand::Rectangle;
-        opt.opaque = false;
-        style()->drawControl(QStyle::CE_RubberBand, &opt, &p, this);
+        // Seleção de zoom com os tokens do tema (selectionRect/Fill) — o
+        // CE_RubberBand padrão do Qt é BRANCO translúcido (2026-12-10:
+        // "aquela coisa branca" na faixa), nossa cara é o azul do tema.
+        p.setPen(QPen(themeColors().selectionRect, 1));
+        p.setBrush(themeColors().selectionFill);
+        p.drawRect(zr);
     } else if (m_dragMode == Marquee) {
         // Recorta a caixa à área do timeline (não deve cobrir o cabeçalho
         // das faixas nem a régua).
         const QRect mr = m_marqueeRect.normalized().intersected(
             QRect(H, R, qMax(1, width() - H), qMax(1, height() - R)));
         if (!mr.isEmpty()) {
-            QStyleOptionRubberBand opt;
-            opt.initFrom(this);
-            opt.rect = mr;
-            opt.shape = QRubberBand::Rectangle;
-            opt.opaque = false;
-            style()->drawControl(QStyle::CE_RubberBand, &opt, &p, this);
+            p.setPen(QPen(themeColors().selectionRect, 1));
+            p.setBrush(themeColors().selectionFill);
+            p.drawRect(mr);
         }
     }
 
