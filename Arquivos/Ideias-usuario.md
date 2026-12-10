@@ -93,3 +93,63 @@
     hover**. O passe = deixá-los sempre visíveis (versão sutil: borda/
     fundo discreto no repouso, hover mantido). Encaixa na aurora (só
     QSS/paint).
+
+## 📼 Direção RETRÔ80/90 (do dono,2026-12-10)
+
+> "A minha edição tem como base VHS e videogame antigo — estética anos
+>80/90. No Vegas eu usava muito efeito que simulava isso; quanto mais
+> nostálgico, melhor. O que a gente pode colocar no Pierrot que
+> lembre isso?"
+
+**Já temos (DNA pronto):** PSX (PS1), TV Simulator (CRT), LAINKA
+(Super8), Film Grain, Glow (neon), Flicker, Wave (wow&flutter),
+partículas6 tipos,48 presets, aba Looks, tema Japan95.
+
+24. **VHS Simulator** (NativeFx — o maior sonho; SPEC APROVADA): tracking
+    noise (banda descendo), dropouts, vazamento cromático horizontal,
+    wow&flutter, head-switch (rodapé), OSD `PLAY ▶` + contador —
+    determinístico por frame, entra em Stylize + Express + serialização.
+25. **Partículas anos90**: sparkle com rastro, warp speed, pixel/blocos
+    (combina com o PSX), confete, faísca de rastro longo — tipos novos
+    no sistema de partículas já pronto.
+26. **Presets "Retrô"** (AnimPresetDock — keyframe + efeito juntos):
+    Glitch VHS, Entrada Estrela90, Explosão8bit (usa a fragmentação),
+    Roll CRT, Zoom Punch80, Título Neon, PRESS START piscando.
+27. **Looks/LUTs no Technicolor** (aba Looks já existe): VHS, Betamax,
+    Super8, Camcorder90, Gameboy, CRT, Dreamcast (paleta vivida),
+    N64 (empastelado).
+28. **Transições retrô** (molde das atuais): glitch com ruído,
+    dissolve granulado, corte pra fita, **desligar CRT** (linha branca
+    colapsando), **troca de canal** (estático + rolagem), **rebobinar**.
+29. **CRT profundo** (TV Simulator +): curvatura de bulbo, máscara de
+    fósforo (trinos RGB), bloom.
+30. **PS1 aprofundado**: **resolução baixa + upscale nearest**
+    (320×240 — o export já tem nearest) + **wobble affine** (textura
+    nadando — a marca registrada); frame12fps = preset do LAINKA hold.
+31. **N64**: cor **5-bit + dither** (empastelado), **névoa de
+    distância** (bruma Mario64), borrão AA suave, wobble (compartilha
+    com o PS1).
+32. **Dreamcast**: **interlacing480i** (campo alternado em movimento),
+    preset de paleta vivida, modo640×480 limpo.
+33. **Game Boy**: **4 tons de verde (DMG) +160×144**, paletas Game Boy
+    Color (variantes), **grade de pixels LCD**.
+34. **SNES/Mega Drive**: **Mode7** (chão girando — Mario Kart/F-Zero),
+    faixa de cor por scanline (DMA stripe).
+35. **Atari/ZX/8-bit**: **color clash do ZX** (cor por célula8×8),
+    pixel gigante +12 cores (TIA), **borda de carga ZX** (loading
+    stripes — como transição).
+36. **Fantasma de fósforo** (CRT ghost/trail): o rastro da imagem em
+    movimento — persistência do tubo.
+37. **Macroblocks** (DivX/YouTube2000s): artefato de compressão em
+    blocos — retrô digital.
+38. **Texto/OSD**: `PRESSIONE INICIAR` piscando (attract mode),
+    contador de score, título neon — presets de texto (TextRender).
+
+**Áudio (menção — fica na oficina):** bitcrush/chiptune, AM radio,
+wow&flutter de fita, crunch12-bit.
+
+**Política:** tudo vive na aurora (vira main só na0.9 — não risco a
+0.8); cada item = molde existente preenchido (TV Simulator → VHS,
+partículas → tipos novos, aba Looks → receitas, transições → molde
+atual). Ordem de ataque: VHS → Game Boy → fantasma de fósforo →
+interlacing → PS1 nearest → N64… (fácil→difícil, tudo em fila).

@@ -27,6 +27,7 @@
 #include <cmath>
 
 #include "ui/timeline/TimelinePaintPriv.h"
+#include "ui/audio/MixerWidget.h"
 
 // ── Geometria dos controles do cabeçalho (desenho e hit-test usam a mesma) ──
 // Layout estilo Vegas / referência:
@@ -363,7 +364,9 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             val = db <= -90.0 ? QStringLiteral("-∞ dB")
                               : QStringLiteral("%1 dB").arg(db, 0, 'f', 1);
             altered = std::fabs(v - 1.0) > 1e-3;
-            frac = std::clamp(v / 2.0, 0.0, 1.0);
+            // Taper do fader do Mixer (inverso) — mesma escala nos dois:
+            //0dB cai em76% do trilho, não em50%.
+            frac = std::clamp(dbToPos(volToDb(v)), 0.0, 1.0);
         } else {
             label = QObject::tr("Opac:") + QStringLiteral(" ");
             val = QStringLiteral("%1%").arg(qRound(tr.opacity * 100.0));
@@ -407,24 +410,33 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         p.drawEllipse(QPoint(tx, cy), 5, 5);
         p.setRenderHint(QPainter::Antialiasing, false);
 
-        // Mini escala dB + meter na borda direita do áudio
+        // Mini escala + meter: marcas ALINHADAS em dB (0 no topo, -60 em
+        // baixo — mesma convenção do Mixer). O rascunho tinha "0"/"dB"
+        // soltos e tiques decorativos a cada4px; agora a escala é real.
         if (tr.audio) {
-            QFont sf = basef;
-            sf.setPointSizeF(6.5);
-            p.setFont(sf);
-            p.setPen(glyphDim);
-            p.drawText(QRect(kHeaderW - 29, y + 20, 18, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("0"));
-            p.drawText(QRect(kHeaderW - 29, y + 31, 18, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("dB"));
-            p.setFont(basef);
-
             const QRect mr = headerMeterRect(y, rowH);
             if (!mr.isEmpty()) {
                 p.setPen(Qt::NoPen);
                 p.setBrush(themeColors().trackBg);
                 p.drawRect(mr);
+                // Tique a cada12 dB, do topo (-60 embaixo) ao0.
                 p.setPen(themeColors().trackLabelBg);
-                for (int sy = mr.y() + 4; sy < mr.y() + mr.height(); sy += 4)
-                    p.drawLine(mr.x(), sy, mr.x() + mr.width(), sy);
+                for (int d = 0; d >= -60; d -= 12) {
+                    const int my = int(mr.top() + mr.height() * (-d / 60.0));
+                    p.drawLine(mr.left() - 2, my, mr.right(), my);
+                }
+                // Rótulos só em0 e -36 (espaço curto; sem "dB" solto).
+                QFont sf = basef;
+                sf.setPointSizeF(6.0);
+                p.setFont(sf);
+                p.setPen(glyphDim);
+                for (int d : {0, -36}) {
+                    const int my = int(mr.top() + mr.height() * (-d / 60.0));
+                    p.drawText(QRect(kHeaderW - 31, my - 4, 18, 8),
+                               int(Qt::AlignRight | Qt::AlignVCenter),
+                               QString::number(d));
+                }
+                p.setFont(basef);
             }
         }
     }

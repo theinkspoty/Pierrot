@@ -133,7 +133,9 @@ QIcon makeGridThumb(const QImage& src, double dur, const QSize& sz) {
     QPainterPath clip;
     clip.addRoundedRect(QRectF(0, 0, sz.width(), sz.height()), 6, 6);
     p.setClipPath(clip);
-    p.fillRect(QRect(QPoint(0, 0), sz), QColor(18, 20, 24));
+    // Fundo do card via tema (era cinza fixo18,20,24 = quebrava em tema
+    // claro/paleta externa — polimento §7,2026-12-10).
+    p.fillRect(QRect(QPoint(0, 0), sz), themeColors().base);
     if (!src.isNull()) {
         const QImage scaled = src.scaled(sz, Qt::KeepAspectRatio,
                                          Qt::SmoothTransformation);

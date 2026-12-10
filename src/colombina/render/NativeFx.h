@@ -8,6 +8,7 @@
 #include <QChar>
 #include <QImage>
 #include <QPainter>
+#include <QFont>
 #include <QRgb>
 
 #include <QtGlobal>
@@ -32,7 +33,7 @@ namespace NativeFx {
 // Algum efeito ligado? (gate do raster, do worker e do bake)
 inline bool hasFx(const Clip& c) {
     return c.waveEnabled || c.tvEnabled || c.glowEnabled
-        || c.flickerEnabled || c.particlesEnabled;
+        || c.flickerEnabled || c.particlesEnabled || c.vhsEnabled;
 }
 
 // PRNG determinístico: semente = hash(id do clipe) ⊕ frame(ms) ⊕ salt.
@@ -174,6 +175,114 @@ inline void tv(QImage& img, double scan, double roll, double jitter,
             }
             row[x] = qRgba(r, g, b, qAlpha(p));
         }
+    }
+}
+
+// ── VHS: fita doméstica anos80/90 (Ideia #24) ─────────────────────────
+// Vazamento cromático (cor vazando na horizontal), dropouts (falhas
+// brancas), tracking (banda de ruído que desce), wow&flutter (tremida
+// lenta), head-switch (faixa distorcida no rodapé) e OSD (PLAY ▶ +
+// contador) — determinístico por frame (loop perfeito). Roda POR ÚLTIMO
+// no applyClipFx: a fita degrada o sinal já composto.
+inline void vhs(QImage& img, double tracking, double dropout, double bleed,
+                double wow, bool headSwitch, bool osd,
+                const QString& clipId, double t) {
+    const int w = img.width(), h = img.height();
+    if (w < 2 || h < 2) return;
+
+    // Wow&flutter: deslocamento horizontal lenta (a fita respirando).
+    const double wx = wow > 0.5
+        ? std::sin(t * 2.3 + double(clipId.size())) * (wow / 100.0) * 2.5
+        : 0.0;
+    // Tracking: banda de ruído que desce pela tela.
+    const double bandY = tracking > 0.5
+        ? std::fmod(t * 0.28, 1.0) * (h + 60) - 30.0
+        : -1e9;
+    const double bandH = 6.0 + (tracking / 100.0) * 14.0;
+    // Head-switch: faixa distorcida nos últimos4% do quadro.
+    const int hsTop = headSwitch ? int(h * 0.96) : h;
+    const double bleedK = bleed / 100.0;
+    const double dropK = dropout / 100.0;
+
+    const QImage src = img;
+    QVector<const uchar*> rows(h);
+    for (int y = 0; y < h; ++y) rows[y] = src.constScanLine(y);
+    const auto px = [&](int x, int y) -> QRgb {
+        return reinterpret_cast<const QRgb*>(rows[y])[x];
+    };
+
+    for (int y = 0; y < h; ++y) {
+        // Wow: linha deslocada (wrap); head-switch empurra o rodapé.
+        const int shift = int(std::lround(wx)) + (y >= hsTop ? 7 : 0);
+        // Tracking: a banda satura de ruído.
+        const double dB = std::fabs(y - bandY);
+        const bool inBand = dB < bandH;
+        // Estado POR LINHA (barato — nunca hash por pixel).
+        quint32 s = seedOf(clipId, t * 60.0 + y * 0.017, 37);
+        // Dropout: chance de a linha INTEIRA falhar (fita gasta).
+        const bool rowDrop = dropK > 0.01 && uni(s) < dropK * 0.10;
+        int segX = -1;
+        if (rowDrop) segX = int(uni(s) * (w - 1));
+
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            int sx = x - shift;
+            sx = sx < 0 ? sx + w : (sx >= w ? sx - w : sx);
+            QRgb p = px(sx, y);
+            int r = qRed(p), g = qGreen(p), b = qBlue(p);
+
+            // Vazamento cromático: R e B se espalham na horizontal
+            // (assinatura VHS — G fica nítido).
+            if (bleedK > 0.05) {
+                const int xr = qBound(0, sx + 3, w - 1);
+                const int xl = qBound(0, sx - 3, w - 1);
+                const int r2 = qRed(px(xr, y)), r3 = qRed(px(xl, y));
+                const int b2 = qBlue(px(xr, y)), b3 = qBlue(px(xl, y));
+                r = int(r + (r2 + r3 - 2 * r) * bleedK);
+                b = int(b + (b2 + b3 - 2 * b) * bleedK);
+            }
+
+            // Dropouts: falha da linha (segmento branco) + salpicos.
+            if (rowDrop && std::abs(x - segX) < 5) {
+                r = g = b = 235;
+            } else if (dropK > 0.05 && uni(s) < dropK * 0.004) {
+                r = g = b = 240;
+            }
+
+            // Tracking: banda com ruído (centro = mais forte).
+            if (inBand) {
+                const double k = 1.0 - dB / bandH;
+                const int nz = int(uni(s) * 255.0);
+                const int amp = int((tracking / 100.0) * 170.0 * (0.35 + 0.65 * k));
+                r = qBound(0, r + (nz - r) * amp / 255, 255);
+                g = qBound(0, g + (nz - g) * amp / 255, 255);
+                b = qBound(0, b + (nz - b) * amp / 255, 255);
+            }
+
+            row[x] = qRgba(r, g, b, qAlpha(p));
+        }
+    }
+
+    // OSD: PLAY ▶ + contador (determinístico — deriva de t; loopável).
+    if (osd) {
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QColor(255, 255, 255, 235));
+        QFont f(QStringLiteral("Monospace"));
+        f.setStyleHint(QFont::Monospace);
+        f.setBold(true);
+        f.setPixelSize(std::max(10, h / 22));
+        p.setFont(f);
+        p.drawText(QRect(8, 6, w - 16, std::max(12, h / 10)),
+                   Qt::AlignLeft | Qt::AlignVCenter,
+                   QStringLiteral("PLAY ▶"));
+        const int frames = int(t * 30.0);
+        p.drawText(QRect(8, h - std::max(14, h / 10) - 4, w - 16,
+                         std::max(14, h / 10)),
+                   Qt::AlignRight | Qt::AlignVCenter,
+                   QStringLiteral("%1:%2")
+                       .arg((frames / (30 * 60)) % 100, 2, 10, QLatin1Char('0'))
+                       .arg((frames / 30) % 60, 2, 10, QLatin1Char('0')));
     }
 }
 
@@ -421,6 +530,11 @@ inline void applyClipFx(QImage& img, const Clip& c, double t) {
     if (c.particlesEnabled)
         particles(img, c.particlesType, c.particlesAmount, c.particlesSpeed,
                   c.particlesSize, c.particlesDirection, c.id, t);
+    // VHS por ÚLTIMO: a fita é o meio de gravação — degrada tudo o que
+    // veio antes (sinal já composto).
+    if (c.vhsEnabled)
+        vhs(img, c.vhsTracking, c.vhsDropout, c.vhsBleed, c.vhsWow,
+            c.vhsHeadSwitch, c.vhsOsd, c.id, t);
 }
 
 } // namespace NativeFx

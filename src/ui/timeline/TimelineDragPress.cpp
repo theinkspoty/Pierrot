@@ -5,6 +5,7 @@
 
 #include "ui/timeline/TimelineWidget.h"
 #include "colombina/models/Project.h"
+#include "ui/audio/MixerWidget.h"
 #include "laartman/Decoder.h"
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/monitor/TrimmerDialog.h"
@@ -346,7 +347,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
                         (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
                         0.0, 1.0);
                     Track& mut = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
-                    if (saudio) mut.volume = frac * 2.0;
+                    if (saudio) mut.volume = std::clamp(dbToVol(posToDb(frac)), 0.0, 2.0);
                     else mut.opacity = frac;
                     setTrackSel(srow, saudio);
                     refreshView();

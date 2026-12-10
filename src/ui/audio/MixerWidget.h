@@ -27,6 +27,8 @@ class PreviewWidget;
 
 double volToDb(double vol);   // 0→-inf, 1→0 dB, 2→+6 dB
 double dbToVol(double db);    // -inf→0, 0→1, +6→2
+double dbToPos(double db);    // dB → posição0..1 (taper filmcraft do fader)
+double posToDb(double p);     // posição0..1 → dB (inverso do acima)
 
 // ── VU Meter vertical estilo Premiere: gradiente contínuo, peak hold
 //    e clip light no topo (liga em vermelho quando pico >= -0.1 dBFS).

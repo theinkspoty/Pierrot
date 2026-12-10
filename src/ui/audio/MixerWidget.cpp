@@ -63,7 +63,7 @@ static const double kTaperDb[]  = { -96, -60, -40, -30, -20, -12, -6, 0, 6, 15 }
 static const double kTaperPos[] = { 0.0, 0.05, 0.14, 0.24, 0.38, 0.52, 0.64, 0.76, 0.88, 1.0 };
 static const double kFaderMaxDb = 6.0; // topo do fader (+6 dB = vol 2.0)
 
-static double dbToPos(double db) {
+double dbToPos(double db) {
     if (db <= kTaperDb[0]) return 0.0;
     for (int i = 0; i < 9; ++i) {
         if (db <= kTaperDb[i + 1]) {
@@ -74,7 +74,7 @@ static double dbToPos(double db) {
     return 1.0;
 }
 
-static double posToDb(double p) {
+double posToDb(double p) {
     p = std::clamp(p, 0.0, 1.0);
     for (int i = 0; i < 9; ++i) {
         if (p <= kTaperPos[i + 1]) {

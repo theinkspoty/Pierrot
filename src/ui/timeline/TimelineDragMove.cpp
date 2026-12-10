@@ -5,6 +5,7 @@
 
 #include "ui/timeline/TimelineWidget.h"
 #include "colombina/models/Project.h"
+#include "ui/audio/MixerWidget.h"
 #include "laartman/Decoder.h"
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/monitor/TrimmerDialog.h"
@@ -341,7 +342,9 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                     emit clipGeometryChanged();
                 }
             } else if (m_hdrSliderAudio) {
-                const double v = frac * 2.0;
+                // Mesmo taper do fader do Mixer (0dB =76% do trilho) —
+                // §7 do polimento: o slider do header fala a mesma escala.
+                const double v = std::clamp(dbToVol(posToDb(frac)), 0.0, 2.0);
                 if (std::fabs(tr.volume - v) > 1e-4) {
                     tr.volume = v;
                     refreshView();

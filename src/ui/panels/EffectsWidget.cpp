@@ -428,6 +428,9 @@ void EffectsWidget::buildTree() {
     addEffectItem(stylize, tr("Partículas"), QStringLiteral("pierrot_particles"),
                   tr("Comportamentos estilo PSX: pó, faíscas, chuva, neve, "
                      "mosca e fragmentação da imagem (com direção)"));
+    addEffectItem(stylize, tr("VHS Simulator"), QStringLiteral("pierrot_vhs"),
+                  tr("Fita VHS anos80/90: tracking, dropouts, vazamento "
+                     "cromático, wow&flutter, head-switch e OSD"));
 
     auto* videoTr = addFolder(videoTree, nullptr, tr("Video Transitions"));
     auto* dissolve = addFolder(videoTree, videoTr, tr("Dissolve"));

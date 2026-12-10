@@ -181,6 +181,13 @@ inline QJsonObject toJson(const Clip& c) {
     o["tvNoise"] = c.tvNoise;
     o["tvAberration"] = c.tvAberration;
     o["tvFlicker"] = c.tvFlicker;
+    o["vhsEnabled"] = c.vhsEnabled;
+    o["vhsTracking"] = c.vhsTracking;
+    o["vhsDropout"] = c.vhsDropout;
+    o["vhsBleed"] = c.vhsBleed;
+    o["vhsWow"] = c.vhsWow;
+    o["vhsHeadSwitch"] = c.vhsHeadSwitch;
+    o["vhsOsd"] = c.vhsOsd;
     o["glowEnabled"] = c.glowEnabled;
     o["glowRadius"] = c.glowRadius;
     o["glowStrength"] = c.glowStrength;
@@ -396,6 +403,13 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("tvNoise")) c.tvNoise = d("tvNoise", c.tvNoise);
     if (key("tvAberration")) c.tvAberration = d("tvAberration", c.tvAberration);
     if (key("tvFlicker")) c.tvFlicker = d("tvFlicker", c.tvFlicker);
+    if (key("vhsEnabled")) c.vhsEnabled = b("vhsEnabled", c.vhsEnabled);
+    if (key("vhsTracking")) c.vhsTracking = d("vhsTracking", c.vhsTracking);
+    if (key("vhsDropout")) c.vhsDropout = d("vhsDropout", c.vhsDropout);
+    if (key("vhsBleed")) c.vhsBleed = d("vhsBleed", c.vhsBleed);
+    if (key("vhsWow")) c.vhsWow = d("vhsWow", c.vhsWow);
+    if (key("vhsHeadSwitch")) c.vhsHeadSwitch = b("vhsHeadSwitch", c.vhsHeadSwitch);
+    if (key("vhsOsd")) c.vhsOsd = b("vhsOsd", c.vhsOsd);
     if (key("glowEnabled")) c.glowEnabled = b("glowEnabled", c.glowEnabled);
     if (key("glowRadius")) c.glowRadius = d("glowRadius", c.glowRadius);
     if (key("glowStrength")) c.glowStrength = d("glowStrength", c.glowStrength);

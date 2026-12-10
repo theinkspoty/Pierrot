@@ -711,6 +711,43 @@ void ExpressWidget::createBuiltInTab(const QString& effectId)
         makeSlider(tr("Direção (°):"), 0, 360, c ? (int)llround(c->particlesDirection) : 0,
             [this](int v) { applyBuiltInValue("particlesDirection", v); });
     }
+    else if (effectId == "pierrot_vhs") {
+        auto* chk = new QCheckBox(tr("Ativar VHS"));
+        chk->setChecked(c && c->vhsEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("vhsEnabled", v); });
+        form->addRow(chk);
+
+        auto makeSlider = [&](const QString& label, int min, int max, int val,
+                              std::function<void(int)> slot) {
+            auto* sl = new QSlider(Qt::Horizontal);
+            sl->setRange(min, max);
+            sl->setValue(val);
+            auto* lbl = new QLabel(QString::number(sl->value()));
+            connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString::number(v)); });
+            connect(sl, &QSlider::valueChanged, this, [slot](int v) { slot(v); });
+            auto* row = new QHBoxLayout;
+            row->addWidget(sl, 1);
+            row->addWidget(lbl);
+            form->addRow(label, row);
+        };
+        makeSlider(tr("Tracking (banda):"), 0, 100, c ? (int)llround(c->vhsTracking) : 50,
+            [this](int v) { applyBuiltInValue("vhsTracking", v); });
+        makeSlider(tr("Dropouts (falhas):"), 0, 100, c ? (int)llround(c->vhsDropout) : 30,
+            [this](int v) { applyBuiltInValue("vhsDropout", v); });
+        makeSlider(tr("Vazamento cromático:"), 0, 100, c ? (int)llround(c->vhsBleed) : 50,
+            [this](int v) { applyBuiltInValue("vhsBleed", v); });
+        makeSlider(tr("Wow & Flutter:"), 0, 100, c ? (int)llround(c->vhsWow) : 30,
+            [this](int v) { applyBuiltInValue("vhsWow", v); });
+
+        auto* hs = new QCheckBox(tr("Head-switch (faixa no rodapé)"));
+        hs->setChecked(c && c->vhsHeadSwitch);
+        connect(hs, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("vhsHeadSwitch", v); });
+        form->addRow(hs);
+        auto* osd = new QCheckBox(tr("OSD: PLAY ▶ + contador"));
+        osd->setChecked(c && c->vhsOsd);
+        connect(osd, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("vhsOsd", v); });
+        form->addRow(osd);
+    }
     else if (effectId == "pierrot_motion") {
         auto* chk = new QCheckBox(tr("Ativar MotiOn"));
         chk->setChecked(c && c->motionEnabled);
@@ -1322,6 +1359,10 @@ void ExpressWidget::applyBuiltInValue(const QString& key, double value)
     else if (key == "particlesSpeed") m_currentClip->particlesSpeed = value;
     else if (key == "particlesSize") m_currentClip->particlesSize = value;
     else if (key == "particlesDirection") m_currentClip->particlesDirection = value;
+    else if (key == "vhsTracking") m_currentClip->vhsTracking = value;
+    else if (key == "vhsDropout") m_currentClip->vhsDropout = value;
+    else if (key == "vhsBleed") m_currentClip->vhsBleed = value;
+    else if (key == "vhsWow") m_currentClip->vhsWow = value;
     else if (key == "lainkaAntialias") m_currentClip->lainkaAntialias = qBound(0, (int)value, 2);
     else if (key == "motionAmount") m_currentClip->motionAmount = value;
     else if (key == "motionAngle") m_currentClip->motionAngle = value;
@@ -1342,6 +1383,9 @@ void ExpressWidget::applyBuiltInBool(const QString& key, bool value)
     else if (key == "psxEnabled") m_currentClip->psxEnabled = value;
     else if (key == "filmGrain") m_currentClip->filmGrain = value;
     else if (key == "particlesEnabled") m_currentClip->particlesEnabled = value;
+    else if (key == "vhsEnabled") m_currentClip->vhsEnabled = value;
+    else if (key == "vhsHeadSwitch") m_currentClip->vhsHeadSwitch = value;
+    else if (key == "vhsOsd") m_currentClip->vhsOsd = value;
     else if (key == "lainkaEnabled") m_currentClip->lainkaEnabled = value;
     else if (key == "motionEnabled") m_currentClip->motionEnabled = value;
     else if (key == "reverb") {

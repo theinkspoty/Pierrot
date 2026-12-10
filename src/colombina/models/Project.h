@@ -544,6 +544,15 @@ struct Clip {
     double tvAberration = 30.0;    // deslocamento RGB0..100
     double tvFlicker = 30.0;       // pulso de brilho em loop0..100
 
+    // VHS — fita doméstica anos80/90 (Ideia #24)
+    bool vhsEnabled = false;
+    double vhsTracking = 50.0;     // banda de ruído que desce0..100
+    double vhsDropout = 30.0;      // falhas brancas0..100
+    double vhsBleed = 50.0;        // vazamento cromático horizontal0..100
+    double vhsWow = 30.0;          // wow&flutter (tremida lenta)0..100
+    bool vhsHeadSwitch = true;     // faixa distorcida no rodapé
+    bool vhsOsd = false;           // PLAY ▶ + contador no canto
+
     // Glow — brilho suave (halo nas áreas claras)
     bool glowEnabled = false;
     double glowRadius = 30.0;      // 0..100
