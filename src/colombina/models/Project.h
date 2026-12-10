@@ -553,6 +553,16 @@ struct Clip {
     bool vhsHeadSwitch = true;     // faixa distorcida no rodapé
     bool vhsOsd = false;           // PLAY ▶ + contador no canto
 
+    // Game Boy — handheld4 tons (Ideia #33)
+    bool gbEnabled = false;
+    int gbPalette = 0;             //0=DMG (verde),1..4=variantes GBC
+    double gbAmount = 100.0;       // mistura retrô0..100
+
+    // Fantasma de fósforo — persistência do tubo (Ideia #36)
+    bool ghostEnabled = false;
+    double ghostStrength = 55.0;   // quanto o quadro anterior vaza0..100
+    double ghostThreshold = 40.0;  // só áreas claras persistem0..100
+
     // Glow — brilho suave (halo nas áreas claras)
     bool glowEnabled = false;
     double glowRadius = 30.0;      // 0..100

@@ -299,6 +299,16 @@ private:
     double m_lainkaQuantizedTime = -1.0; // tempo quantizado para efeitos LAINKA
     QImage m_lainkaPrevFrame; // para onion skin (ghosting)
 
+    // ── Fantasma de fósforo (Ideia #36) ─────────────────────────────────
+    // Quadro BRUTO anterior POR CLIPE: applyBasicEffectsOn (o único
+    // ponto do preview que roda os nativos) guarda e consome. `t` =
+    // rel do clipe — continuidade temporal mata trilha de seek/corte.
+    // Estático + mutex: applyBasicEffectsOn é estática (roda também na
+    // FrameWorker, fora da thread da UI) e não tem instância para o cache.
+    struct GhostEntry { double t = -1.0; QImage img; };
+    static QHash<QString, GhostEntry> m_ghostPrev;
+    static QMutex s_ghostMtx;
+
     // ── Memo de applyCrop() para LAINKA em stop motion ─────────────────
     // Com skip>1 o tempo quantizado só muda a cada N quadros, mas a cadeia
     // crop -> LAINKA -> MotiOn -> efeitos básicos roda todo quadro. Medido no

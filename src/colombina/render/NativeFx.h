@@ -33,7 +33,8 @@ namespace NativeFx {
 // Algum efeito ligado? (gate do raster, do worker e do bake)
 inline bool hasFx(const Clip& c) {
     return c.waveEnabled || c.tvEnabled || c.glowEnabled
-        || c.flickerEnabled || c.particlesEnabled || c.vhsEnabled;
+        || c.flickerEnabled || c.particlesEnabled || c.vhsEnabled
+        || c.gbEnabled || c.ghostEnabled;
 }
 
 // PRNG determinístico: semente = hash(id do clipe) ⊕ frame(ms) ⊕ salt.
@@ -174,6 +175,95 @@ inline void tv(QImage& img, double scan, double roll, double jitter,
                 b = int(b * flickerGain);
             }
             row[x] = qRgba(r, g, b, qAlpha(p));
+        }
+    }
+}
+
+// ── Game Boy: handheld4 tons + ~160×144 (Ideia #33) ────────────────────
+// Reduz em blocos inteiros (nearest) e mapeia a luminância pra4 tons da
+// paleta — DMG (verde icônico) + variantes GBC. Combina com o VHS (a
+// fita grava o handheld). Determinístico (não depende de tempo).
+inline void gb(QImage& img, int palette, double amount) {
+    const int w = img.width(), h = img.height();
+    if (w < 2 || h < 2) return;
+    const double mix = std::clamp(amount / 100.0, 0.0, 1.0);
+    if (mix <= 0.0) return;
+
+    static const QRgb pals[][4] = {
+        { qRgb(155, 188, 15), qRgb(139, 172, 15),
+          qRgb(48, 98, 48),  qRgb(15, 56, 15) },    // DMG (verde)
+        { qRgb(224, 224, 224), qRgb(160, 160, 160),
+          qRgb(96, 96, 96),   qRgb(32, 32, 32) },    // cinza
+        { qRgb(176, 216, 248), qRgb(88, 152, 248),
+          qRgb(32, 72, 168),  qRgb(8, 32, 80) },     // azul
+        { qRgb(255, 192, 144), qRgb(224, 128, 64),
+          qRgb(160, 64, 32),  qRgb(64, 24, 8) },     // laranja
+        { qRgb(255, 176, 208), qRgb(255, 96, 160),
+          qRgb(192, 32, 96),  qRgb(80, 8, 32) },     // rosa
+    };
+    const int pal = qBound(0, palette, 4);
+    const int sc = std::max(1, int(std::lround(
+        std::max(w / 160.0, h / 144.0))));
+
+    const QImage src = img;
+    QVector<const uchar*> rows(h);
+    for (int y = 0; y < h; ++y) rows[y] = src.constScanLine(y);
+    const auto px = [&](int x, int y) -> QRgb {
+        return reinterpret_cast<const QRgb*>(rows[y])[x];
+    };
+
+    for (int y = 0; y < h; ++y) {
+        const int sy = y - y % sc;
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const int sx = x - x % sc;
+            const QRgb p = px(sx, sy);
+            const int lum = (qRed(p) * 299 + qGreen(p) * 587 + qBlue(p) * 114) / 1000;
+            const int step = lum < 64 ? 0 : lum < 128 ? 1 : lum < 192 ? 2 : 3;
+            const QRgb g = pals[pal][step];
+            if (mix >= 0.999) {
+                row[x] = g;
+            } else {
+                row[x] = qRgba(
+                    int(qRed(p) + (qRed(g) - qRed(p)) * mix),
+                    int(qGreen(p) + (qGreen(g) - qGreen(p)) * mix),
+                    int(qBlue(p) + (qBlue(g) - qBlue(p)) * mix),
+                    qAlpha(p));
+            }
+        }
+    }
+}
+
+// ── Fantasma de fósforo — persistência do tubo (Ideia #36) ─────────────
+// O quadro ANTERIOR do mesmo clipe vaza no atual onde era claro (acima
+// do threshold): rastro que acompanha o movimento. Estático = sem
+// mudança (prev ≈ atual); seek/corte o chamador zera (sem trilha velha).
+// Só o chamador tem o histórico — preview e export passam `prev`.
+inline void ghost(QImage& img, const QImage& prevIn, double strength,
+                  double threshold) {
+    const int w = img.width(), h = img.height();
+    const double k = std::clamp(strength / 100.0, 0.0, 1.0);
+    const int th = int(std::clamp(threshold / 100.0, 0.0, 1.0) * 255.0);
+    if (k <= 0.0 || prevIn.size() != img.size()) return;
+    // O quadro guardado pode ser RGBA8888 (canvas do export) — alinhar o
+    // formato ANTES de ler como QRgb (senão R/B trocados na leitura).
+    const QImage prev = prevIn.format() == QImage::Format_ARGB32
+        ? prevIn : prevIn.convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < h; ++y) {
+        const QRgb* q = reinterpret_cast<const QRgb*>(prev.constScanLine(y));
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const QRgb p = q[x];
+            const int lum = (qRed(p) * 299 + qGreen(p) * 587
+                             + qBlue(p) * 114) / 1000;
+            if (lum <= th) continue;
+            // Quanto mais claro o ponto anterior, mais ele persiste.
+            const double kk = k * double(lum - th) / double(255 - th);
+            const QRgb c = row[x];
+            row[x] = qRgba(int(qRed(c) + (qRed(p) - qRed(c)) * kk),
+                           int(qGreen(c) + (qGreen(p) - qGreen(c)) * kk),
+                           int(qBlue(c) + (qBlue(p) - qBlue(c)) * kk),
+                           qAlpha(c));
         }
     }
 }
@@ -513,10 +603,18 @@ inline void particles(QImage& img, int type, double amount, double speed,
 
 // ── Aplicação em cadeia (ORDEM ÚNICA: preview = bake) ─────────────────
 // `t` = tempo relativo do clipe em SECONDS (timeline), alinhado a frame.
-inline void applyClipFx(QImage& img, const Clip& c, double t) {
+// `prev` = quadro anterior do MESMO clipe (histórico do chamador) — só o
+// fantasma de fósforo consome; nulo/ausente = sem trilha (primeiro quadro,
+// seek ou clipe novo).
+inline void applyClipFx(QImage& img, const Clip& c, double t,
+                        const QImage* prev = nullptr) {
     if (!hasFx(c) || img.isNull()) return;
     if (img.format() != QImage::Format_ARGB32)
         img = img.convertToFormat(QImage::Format_ARGB32);
+    // Fantasma PRIMEIRO: o quadro anterior bruto vaza no atual bruto —
+    // os demais efeitos (e a fita) degradam a trilha junto.
+    if (c.ghostEnabled && prev)
+        ghost(img, *prev, c.ghostStrength, c.ghostThreshold);
     if (c.waveEnabled)
         wave(img, c.waveAmplitude, c.waveWavelength, c.waveSpeed,
              c.waveVertical, t);
@@ -530,6 +628,9 @@ inline void applyClipFx(QImage& img, const Clip& c, double t) {
     if (c.particlesEnabled)
         particles(img, c.particlesType, c.particlesAmount, c.particlesSpeed,
                   c.particlesSize, c.particlesDirection, c.id, t);
+    // Game Boy antes da fita: o VHS grava o handheld (combo clássico).
+    if (c.gbEnabled)
+        gb(img, c.gbPalette, c.gbAmount);
     // VHS por ÚLTIMO: a fita é o meio de gravação — degrada tudo o que
     // veio antes (sinal já composto).
     if (c.vhsEnabled)

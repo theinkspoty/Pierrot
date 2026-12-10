@@ -431,6 +431,12 @@ void EffectsWidget::buildTree() {
     addEffectItem(stylize, tr("VHS Simulator"), QStringLiteral("pierrot_vhs"),
                   tr("Fita VHS anos80/90: tracking, dropouts, vazamento "
                      "cromático, wow&flutter, head-switch e OSD"));
+    addEffectItem(stylize, tr("Game Boy"), QStringLiteral("pierrot_gb"),
+                  tr("Handheld4 tons: reduz pra ~160×144 e mapeia a "
+                     "luminância pra4 cores de paleta (DMG + variantes)"));
+    addEffectItem(stylize, tr("Fantasma de Fósforo"), QStringLiteral("pierrot_ghost"),
+                  tr("Persistência do tubo: o quadro anterior vaza nas "
+                     "áreas claras — rastro que acompanha o movimento"));
 
     auto* videoTr = addFolder(videoTree, nullptr, tr("Video Transitions"));
     auto* dissolve = addFolder(videoTree, videoTr, tr("Dissolve"));

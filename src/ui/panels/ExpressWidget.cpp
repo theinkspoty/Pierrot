@@ -748,6 +748,58 @@ void ExpressWidget::createBuiltInTab(const QString& effectId)
         connect(osd, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("vhsOsd", v); });
         form->addRow(osd);
     }
+    else if (effectId == "pierrot_gb") {
+        auto* chk = new QCheckBox(tr("Ativar Game Boy"));
+        chk->setChecked(c && c->gbEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("gbEnabled", v); });
+        form->addRow(chk);
+
+        // Paleta: DMG + variantes GBC.
+        auto* combo = new QComboBox;
+        combo->addItems({tr("DMG (verde)"), tr("Cinza"), tr("Azul"),
+                         tr("Laranja"), tr("Rosa")});
+        combo->setCurrentIndex(qBound(0, c ? c->gbPalette : 0, 4));
+        connect(combo, &QComboBox::currentIndexChanged, this,
+                [this](int v) { applyBuiltInValue("gbPalette", v); });
+        form->addRow(tr("Paleta:"), combo);
+
+        auto* sl = new QSlider(Qt::Horizontal);
+        sl->setRange(0, 100);
+        sl->setValue(c ? (int)llround(c->gbAmount) : 100);
+        auto* lbl = new QLabel(QString::number(sl->value()));
+        connect(sl, &QSlider::valueChanged, lbl,
+                [lbl](int v) { lbl->setText(QString::number(v)); });
+        connect(sl, &QSlider::valueChanged, this,
+                [this](int v) { applyBuiltInValue("gbAmount", v); });
+        auto* gbRow = new QHBoxLayout;
+        gbRow->addWidget(sl, 1);
+        gbRow->addWidget(lbl);
+        form->addRow(tr("Mistura:"), gbRow);
+    }
+    else if (effectId == "pierrot_ghost") {
+        auto* chk = new QCheckBox(tr("Ativar Fantasma de Fósforo"));
+        chk->setChecked(c && c->ghostEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("ghostEnabled", v); });
+        form->addRow(chk);
+
+        auto makeSlider = [&](const QString& label, int min, int max, int val,
+                              std::function<void(int)> slot) {
+            auto* sl = new QSlider(Qt::Horizontal);
+            sl->setRange(min, max);
+            sl->setValue(val);
+            auto* lbl = new QLabel(QString::number(sl->value()));
+            connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString::number(v)); });
+            connect(sl, &QSlider::valueChanged, this, [slot](int v) { slot(v); });
+            auto* row = new QHBoxLayout;
+            row->addWidget(sl, 1);
+            row->addWidget(lbl);
+            form->addRow(label, row);
+        };
+        makeSlider(tr("Força (vazamento):"), 0, 100, c ? (int)llround(c->ghostStrength) : 55,
+            [this](int v) { applyBuiltInValue("ghostStrength", v); });
+        makeSlider(tr("Limiar (só claros):"), 0, 100, c ? (int)llround(c->ghostThreshold) : 40,
+            [this](int v) { applyBuiltInValue("ghostThreshold", v); });
+    }
     else if (effectId == "pierrot_motion") {
         auto* chk = new QCheckBox(tr("Ativar MotiOn"));
         chk->setChecked(c && c->motionEnabled);
@@ -1363,6 +1415,10 @@ void ExpressWidget::applyBuiltInValue(const QString& key, double value)
     else if (key == "vhsDropout") m_currentClip->vhsDropout = value;
     else if (key == "vhsBleed") m_currentClip->vhsBleed = value;
     else if (key == "vhsWow") m_currentClip->vhsWow = value;
+    else if (key == "gbPalette") m_currentClip->gbPalette = qBound(0, (int)value, 4);
+    else if (key == "gbAmount") m_currentClip->gbAmount = value;
+    else if (key == "ghostStrength") m_currentClip->ghostStrength = value;
+    else if (key == "ghostThreshold") m_currentClip->ghostThreshold = value;
     else if (key == "lainkaAntialias") m_currentClip->lainkaAntialias = qBound(0, (int)value, 2);
     else if (key == "motionAmount") m_currentClip->motionAmount = value;
     else if (key == "motionAngle") m_currentClip->motionAngle = value;
@@ -1386,6 +1442,8 @@ void ExpressWidget::applyBuiltInBool(const QString& key, bool value)
     else if (key == "vhsEnabled") m_currentClip->vhsEnabled = value;
     else if (key == "vhsHeadSwitch") m_currentClip->vhsHeadSwitch = value;
     else if (key == "vhsOsd") m_currentClip->vhsOsd = value;
+    else if (key == "gbEnabled") m_currentClip->gbEnabled = value;
+    else if (key == "ghostEnabled") m_currentClip->ghostEnabled = value;
     else if (key == "lainkaEnabled") m_currentClip->lainkaEnabled = value;
     else if (key == "motionEnabled") m_currentClip->motionEnabled = value;
     else if (key == "reverb") {

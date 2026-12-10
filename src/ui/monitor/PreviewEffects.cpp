@@ -340,14 +340,44 @@ QImage grainMask(int variant, int amountLevel)
 }
 } // namespace
 
+QHash<QString, PreviewWidget::GhostEntry> PreviewWidget::m_ghostPrev;
+QMutex PreviewWidget::s_ghostMtx;
+
 void PreviewWidget::applyBasicEffectsOn(QImage& img, const Clip& c, double rel) {
     if (img.isNull()) return;
+
+    // Fantasma de fósforo: consome o quadro bruto ANTERIOR do mesmo
+    // clipe (rel contínuo = sem trilha velha em seek/corte) e guarda o
+    // atual bruto pros próximos. Cópia compartilhada (copy-on-write):
+    // guardar depois não invalida o ponteiro passado ao NativeFx.
+    // O cache é estático (chamado também pela FrameWorker) e roda em
+    // várias threads — leitura/escrita sob s_ghostMtx; a cópia local
+    // (ghostPrevCopy) mantém o ponteiro válido depois do unlock.
+    const QImage* ghostPrev = nullptr;
+    QImage ghostRaw, ghostPrevCopy;
+    if (c.ghostEnabled && !c.id.isEmpty()) {
+        ghostRaw = img;
+        QMutexLocker lock(&s_ghostMtx);
+        const auto it = m_ghostPrev.constFind(c.id);
+        if (it != m_ghostPrev.constEnd() && !it->img.isNull()
+            && it->img.size() == img.size()
+            && rel > it->t && rel - it->t < 0.25) {
+            ghostPrevCopy = it->img;
+            ghostPrev = &ghostPrevCopy;
+        }
+    }
 
     // Efeitos nativos (Wave/TV/Glow/Flicker/Partículas): a ÚNICA
     // implementação é NativeFx — preview e bake do export compartilham
     // (paridade por construção). Roda PRIMEIRO, antes de mesh/máscara/
     // chroma: a máscara corta o resultado final do efeito.
-    NativeFx::applyClipFx(img, c, rel);
+    NativeFx::applyClipFx(img, c, rel, ghostPrev);
+
+    if (c.ghostEnabled && !c.id.isEmpty()) {
+        QMutexLocker lock(&s_ghostMtx);
+        if (m_ghostPrev.size() > 64) m_ghostPrev.clear();
+        m_ghostPrev[c.id] = {rel, ghostRaw};
+    }
 
     // Malha 3×3 (warp): espreime/estica a mídia antes das máscaras.
     if (c.hasMesh())

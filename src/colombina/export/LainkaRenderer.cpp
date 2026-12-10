@@ -115,6 +115,11 @@ QString LainkaRenderer::renderClip(const Project& project,
     // Estado para motion blur (frame anterior).
     QImage prevFrame;
 
+    // Fantasma de fósforo (Ideia #36): quadro BRUTO anterior do clipe —
+    // id guardado (corte zera a trilha); só o nativo consome.
+    QImage ghostPrev;
+    QString ghostPrevId;
+
     // Decodifica e processa frame a frame.
     for (int f = 0; f < totalFrames; ++f) {
         // Verifica cancelamento.
@@ -190,7 +195,20 @@ QString LainkaRenderer::renderClip(const Project& project,
         // Efeitos nativos (Wave/TV/Glow/Flicker/Partículas) — mesma ordem
         // do preview; `t` = tempo de TIMELINE (f/fps) = rel do preview
         // (NativeFx é a única implementação dos dois lados).
-        NativeFx::applyClipFx(frame, *clip, (double)f / outputFps);
+        // Fantasma: guarda o bruto e passa o anterior do MESMO clipe.
+        const QImage* ghostPrevPtr = nullptr;
+        QImage ghostRaw;
+        if (clip->ghostEnabled) {
+            ghostRaw = frame;
+            if (ghostPrevId == clip->id && ghostPrev.size() == frame.size())
+                ghostPrevPtr = &ghostPrev;
+        }
+        NativeFx::applyClipFx(frame, *clip, (double)f / outputFps,
+                              ghostPrevPtr);
+        if (clip->ghostEnabled) {
+            ghostPrev = ghostRaw;
+            ghostPrevId = clip->id;
+        }
 
         // Escreve o frame no pipe.
         if (!session.writeFrame(frame, error, "LAINKA"))

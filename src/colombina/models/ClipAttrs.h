@@ -188,6 +188,12 @@ inline QJsonObject toJson(const Clip& c) {
     o["vhsWow"] = c.vhsWow;
     o["vhsHeadSwitch"] = c.vhsHeadSwitch;
     o["vhsOsd"] = c.vhsOsd;
+    o["gbEnabled"] = c.gbEnabled;
+    o["gbPalette"] = c.gbPalette;
+    o["gbAmount"] = c.gbAmount;
+    o["ghostEnabled"] = c.ghostEnabled;
+    o["ghostStrength"] = c.ghostStrength;
+    o["ghostThreshold"] = c.ghostThreshold;
     o["glowEnabled"] = c.glowEnabled;
     o["glowRadius"] = c.glowRadius;
     o["glowStrength"] = c.glowStrength;
@@ -410,6 +416,12 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("vhsWow")) c.vhsWow = d("vhsWow", c.vhsWow);
     if (key("vhsHeadSwitch")) c.vhsHeadSwitch = b("vhsHeadSwitch", c.vhsHeadSwitch);
     if (key("vhsOsd")) c.vhsOsd = b("vhsOsd", c.vhsOsd);
+    if (key("gbEnabled")) c.gbEnabled = b("gbEnabled", c.gbEnabled);
+    if (key("gbPalette")) c.gbPalette = qBound(0, o["gbPalette"].toInt(c.gbPalette), 4);
+    if (key("gbAmount")) c.gbAmount = d("gbAmount", c.gbAmount);
+    if (key("ghostEnabled")) c.ghostEnabled = b("ghostEnabled", c.ghostEnabled);
+    if (key("ghostStrength")) c.ghostStrength = d("ghostStrength", c.ghostStrength);
+    if (key("ghostThreshold")) c.ghostThreshold = d("ghostThreshold", c.ghostThreshold);
     if (key("glowEnabled")) c.glowEnabled = b("glowEnabled", c.glowEnabled);
     if (key("glowRadius")) c.glowRadius = d("glowRadius", c.glowRadius);
     if (key("glowStrength")) c.glowStrength = d("glowStrength", c.glowStrength);
