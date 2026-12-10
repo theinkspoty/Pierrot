@@ -520,8 +520,8 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
     setFixedWidth(isMaster || isAudio ? 110 : 74);
 
     auto* lay = new QVBoxLayout(this);
-    // topo6: a banda de cor (5px) é pintada pelo paintEvent.
-    lay->setContentsMargins(3, 6, 3, 3);
+    // topo16: a banda de cor com número (14px) é pintada pelo paintEvent.
+    lay->setContentsMargins(3, 16, 3, 3);
     lay->setSpacing(2);
 
     // (A banda de cor é pintada no paintEvent — m_bandColor.)
@@ -697,8 +697,8 @@ void MixerStrip::paintEvent(QPaintEvent*) {
     p.setBrush(m_isMaster ? MixerTheme::masterBg : MixerTheme::stripBg);
     p.drawRoundedRect(r, 6, 6);
 
-    // Banda de cor da faixa no topo, recortada nos cantos do card
-    // (regra da cor §4.1 — identidade de relance, estilo Vegas).
+    // Banda de cor com NÚMERO (funde chip+banda — mesmo padrão do header
+    // da timeline; Vegas: chip "A1"). Master (índice -1) fica sem número.
     if (m_bandColor.isValid()) {
         QPainterPath clip;
         clip.addRoundedRect(r, 6, 6);
@@ -706,7 +706,18 @@ void MixerStrip::paintEvent(QPaintEvent*) {
         p.setClipPath(clip);
         p.setPen(Qt::NoPen);
         p.setBrush(m_bandColor);
-        p.drawRect(QRectF(r.left(), r.top(), r.width(), 5));
+        p.drawRect(QRectF(r.left(), r.top(), r.width(), 14));
+        if (m_trackIndex >= 0) {
+            QFont bf = font();
+            bf.setBold(true);
+            bf.setPixelSize(ThemeFont::micro);
+            p.setFont(bf);
+            p.setPen(m_bandColor.lightness() > 140 ? QColor(24, 24, 24)
+                                                    : Qt::white);
+            p.drawText(QRectF(r.left() + 5, r.top(),24, 14),
+                       int(Qt::AlignLeft | Qt::AlignVCenter),
+                       QString::number(m_trackIndex + 1));
+        }
         p.restore();
     }
 }

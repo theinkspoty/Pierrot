@@ -338,7 +338,7 @@ void MainWindow::createDocks() {
     connect(m_scopeMode, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, [this](int idx) {
         m_scopes->setMode((ScopeWidget::Mode)m_scopeMode->itemData(idx).toInt());
-        m_scopes->refreshFrom(m_preview->scopesFrame());
+        m_scopes->refreshFrom(m_preview->compositeFrame());
     });
     auto* scopeBox = new QWidget(this);
     auto* scopeLay = new QVBoxLayout(scopeBox);
@@ -357,7 +357,7 @@ void MainWindow::createDocks() {
     scopeTimer->setInterval(70);
     connect(scopeTimer, &QTimer::timeout, this, [this]() {
         if (!m_scopesDock->isVisible()) return;
-        m_scopes->refreshFrom(m_preview->scopesFrame());
+        m_scopes->refreshFrom(m_preview->compositeFrame());
     });
     scopeTimer->start();
 

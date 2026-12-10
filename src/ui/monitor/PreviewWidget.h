@@ -40,7 +40,6 @@ class QMenu;
 
 class OfxPluginManager;
 class Frei0rPluginManager;
-class ScopeWidget;
 
 // Snapshot dos parâmetros de efeitos de um clipe, para que o FrameWorker os
 // aplique na thread de vídeo, fora do caminho síncrono da UI. `active=false`
@@ -94,10 +93,6 @@ public:
     void setOfxManager(OfxPluginManager* m);
     void setFrei0rManager(Frei0rPluginManager* m);
     void refreshView();
-
-    // Retorna uma cópia REDUZIDA (160×90) do quadro composto atual, para os
-    // analisadores (waveform/vectorscope/histograma). Vazio se sem quadro.
-    QImage scopesFrame() const;
 
     // Cópia (implicitamente compartilhada) do sinal de vídeo ATUAL do monitor:
     // a composição final com todas as camadas inferiores, SEM overlays da
@@ -173,6 +168,8 @@ private:
     void refreshTimeLabelStyle();
     // Quadro a quadro (Premiere): pausa a reprodução e busca ±1 frame.
     void stepFrame(int dir);
+    // Início/Fim do transporte (botões ⏮/⏭; atalhos Home/End).
+    void skipToEdge(bool start);
     // ── Hooks do PlaybackEngine (chamados por onSeek/onPrefetch/...) ──
     void applySeekVisual(double t);  // decodifica e desenha o quadro em `t`
     void onSeek(double t) override;
@@ -244,7 +241,6 @@ private:
     QImage m_frame;
     QImage m_frameFull;
     QLabel* m_timeLabel = nullptr;
-    ScopeWidget* m_miniScope = nullptr; // waveform compacto no Program Monitor
     QComboBox* m_zoomCombo = nullptr;
     QWidget* m_topBar = nullptr;    // aba "Program: <nome>" (topo, como no Premiere)
     QWidget* m_bottomBar = nullptr; // transporte + quality/zoom (rodapé, como no Premiere)

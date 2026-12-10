@@ -68,7 +68,9 @@ QRect TimelineWidget::headerBtnRect(int y, int slot) const {
 // Nome da faixa, na linha abaixo dos controles (como o nome no Premiere) —
 // também posiciona o editor inline de nome. Reserva o cadeado à direita.
 QRect TimelineWidget::headerNameRect(int y) const {
-    return QRect(6, y + 21, kHeaderW - 28 - 6, 16);
+    // x=24: o CHIP numerado (14px) ocupa x6..20 — número + cor da faixa
+    // num elemento só (mockup2026-12-10); o nome vem depois.
+    return QRect(24, y + 21, kHeaderW - 28 - 24, 16);
 }
 
 // Cadeado: fim da faixa do nome (borda direita, antes do VU meter do áudio).
@@ -272,19 +274,66 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         chip(8, QStringLiteral("R"), false); // gravação de voz: sem backend
     }
 
-    // ── Nome (linha abaixo dos controles) + cadeado ─────────────────────
+    // ── Nome + CHIP numerado + valor da propriedade ─────────────────────
     if (contentH >= 26) {
+        // Chip numerado na cor da faixa (funde número + cor — mockup
+        //2026-12-10): branco bold; texto escuro em cor clara (contraste).
+        const QColor tc = trackColorAt(tr, index);
+        const QRect chipR(6, y + 21, 14, 14);
+        p.setPen(Qt::NoPen);
+        p.setBrush(tc);
+        p.drawRoundedRect(chipR, 3, 3);
+        QFont cf = basef;
+        cf.setBold(true);
+        cf.setPointSizeF(7.5);
+        p.setFont(cf);
+        p.setPen(tc.lightness() > 140 ? QColor(24, 24, 24) : Qt::white);
+        p.drawText(chipR, Qt::AlignCenter, QString::number(index + 1));
+        p.setFont(basef);
+
         QFont f = basef;
         f.setBold(true);
         f.setPointSizeF(8.5);
         p.setFont(f);
         p.setPen(hidden ? themeColors().disabledText : themeColors().trackLabelText);
         const QString nm = p.fontMetrics().elidedText(
-            QStringLiteral("%1  %2").arg(index + 1).arg(tr.name),
-            Qt::ElideRight, headerNameRect(y).width());
+            tr.name, Qt::ElideRight, headerNameRect(y).width());
         p.drawText(headerNameRect(y), int(Qt::AlignLeft | Qt::AlignVCenter), nm);
         p.setFont(basef);
         drawTrackLockIcon(p, headerLockRect(y), tr.locked);
+    }
+
+    // ── Valor da propriedade da faixa (linha nova — mockup2026-12-10):
+    // áudio = Volume (com envelope no playhead), vídeo/fx = Opacidade.
+    // Neutro no padrão; ACCENT quando alterado — mesma hierarquia do
+    // fader do Mixer. Só com folga (altura padrão+).
+    if (contentH >= 50) {
+        const QRect vr(6, y + 38, kHeaderW - 28 - 6, 11);
+        QString label, val;
+        bool altered = false;
+        if (tr.audio) {
+            const double v = tr.automationVolume(m_playhead);
+            const double db = v > 1e-9 ? 20.0 * std::log10(v) : -96.0;
+            label = QObject::tr("Volume") + QStringLiteral(": ");
+            val = db <= -90.0 ? QStringLiteral("-∞ dB")
+                              : QStringLiteral("%1 dB").arg(db, 0, 'f', 1);
+            altered = std::fabs(v - 1.0) > 1e-3;
+        } else {
+            label = QObject::tr("Opacidade") + QStringLiteral(": ");
+            val = QStringLiteral("%1%").arg(qRound(tr.opacity * 100.0));
+            altered = std::fabs(tr.opacity - 1.0) > 1e-3;
+        }
+        QFont vf = basef;
+        vf.setPointSizeF(7.5);
+        p.setFont(vf);
+        p.setPen(hidden ? themeColors().disabledText : themeColors().iconMuted);
+        const int lw = p.fontMetrics().horizontalAdvance(label);
+        p.drawText(vr, int(Qt::AlignLeft | Qt::AlignVCenter), label);
+        p.setPen(!hidden && altered ? themeColors().accent
+                                    : themeColors().trackLabelText);
+        p.drawText(vr.adjusted(lw, 0, 0, 0), int(Qt::AlignLeft | Qt::AlignVCenter),
+                   val);
+        p.setFont(basef);
     }
 
     // ── VU meter vertical do áudio (borda direita, como no Premiere) ────
