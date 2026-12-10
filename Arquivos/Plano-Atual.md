@@ -69,6 +69,18 @@ regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
    - **slider com trilha gradiente** estilo Event FX + **fx browser com
      categorias** — candidatos a ideia nova (comparativo Vegas).
 
+7. **Polimento pendente (dos rascunhos do dono —2026-12-10):**
+   - **Fiação do Technicolor**: VegasCurveWidget → filtro no preview/
+     export (paridade) — callbacks onLive/onCommitted já prontas;
+   - **Aplicar do QLineEdit do Pantalone**: confirmar Enter/foco-out →
+     setValue, Esc cancela, deleteLater (risco de widget órfão);
+   - **Cores de superfície no tema**: fundo da thumb do MediaPool
+     (`18,20,24`) → themeColors(); gradientes/arte do AnimPreset =
+     identidade (mantidos);
+   - **Taper do slider do header** unificado com o fader do Mixer
+     (0dB:50% vs76%);
+   - **Mini-escala dB** do header com marcas reais (hoje "0"/"dB" soltos).
+
 ### Ideias visuais da aurora
 
 - **#16** (passe de aparência) = carro-chefe;

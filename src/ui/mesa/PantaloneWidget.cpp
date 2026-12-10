@@ -34,11 +34,59 @@
 #include <QListWidget>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QLineEdit>
 #include <functional>
 #include <algorithm>
 #include <cmath>
 
 #include "ui/mesa/PantalonePriv.h"
+
+namespace {
+class ClickableValLabel : public QLabel {
+public:
+    explicit ClickableValLabel(QWidget* parent = nullptr) : QLabel(parent) {
+        setObjectName(QStringLiteral("valBadge"));
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(QObject::tr("Clique para digitar um valor exato"));
+    }
+    void bindSlider(QSlider* s) { m_slider = s; }
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() != Qt::LeftButton || !m_slider) {
+            QLabel::mousePressEvent(e);
+            return;
+        }
+        auto* ed = new QLineEdit(parentWidget());
+        ed->setObjectName(QStringLiteral("valEdit"));
+        ed->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        ed->setGeometry(geometry().adjusted(-4, -1, 2, 1));
+        ed->setText(QString::number(m_slider->value()));
+        ed->selectAll();
+        ed->show();
+        ed->setFocus();
+        QSlider* sl = m_slider;
+        auto finish = [ed, sl](bool accept) {
+            if (!ed) return;
+            if (accept && sl) {
+                QString txt = ed->text().trimmed();
+                txt.remove(QLatin1Char('%'));
+                txt.remove(QChar(0x00B0));
+                bool ok = false;
+                const int v = qRound(txt.toDouble(&ok));
+                if (ok) sl->setValue(std::clamp(v, sl->minimum(), sl->maximum()));
+            }
+            ed->deleteLater();
+        };
+        QObject::connect(ed, &QLineEdit::returnPressed, ed, [finish]() { finish(true); });
+        QObject::connect(ed, &QLineEdit::editingFinished, ed, [finish]() { finish(true); });
+        e->accept();
+    }
+
+private:
+    QSlider* m_slider = nullptr;
+};
+} // namespace
 
 
 PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
@@ -56,10 +104,10 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         s->setMinimumWidth(70);
         return s;
     };
-    auto makeValLabel = [this]() {
-        auto* l = new QLabel(this);
-        l->setMinimumWidth(40);
-        l->setMaximumWidth(56);
+    auto makeValLabel = [this]() -> QLabel* {
+        auto* l = new ClickableValLabel(this);
+        l->setMinimumWidth(42);
+        l->setMaximumWidth(58);
         l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         l->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         return l;
@@ -127,6 +175,8 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
 
     auto addValRow = [&](QGridLayout* g, int r, const QString& label,
                          QSlider* s, QLabel* v, int prop) {
+        if (auto* cv = static_cast<ClickableValLabel*>(v))
+            cv->bindSlider(s);
         auto* lab = new QLabel(label, this);
         lab->setMinimumWidth(54);
         lab->setMaximumWidth(96);
@@ -496,7 +546,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scroll->setMinimumWidth(0);
-    scroll->setMaximumWidth(250);
+    scroll->setMaximumWidth(262);
 
     auto* sbToggle = new QToolButton(this);
     sbToggle->setText(QStringLiteral("»"));
@@ -533,10 +583,13 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     botLay->addLayout(tlCol, 5);
 
     // ── Barra de modos do viewer ──────────────────────────────────────
-    auto* modeBar = new QHBoxLayout;
-    modeBar->setSpacing(2);
+    auto* modeWrap = new QFrame(this);
+    modeWrap->setObjectName(QStringLiteral("modeBarWrap"));
+    auto* modeBar = new QHBoxLayout(modeWrap);
+    modeBar->setContentsMargins(3, 3, 3, 3);
+    modeBar->setSpacing(3);
     auto makeMode = [&](const QString& label, ViewMode m, const QString& tip) {
-        auto* b = new QToolButton(this);
+        auto* b = new QToolButton(modeWrap);
         b->setText(label);
         b->setCheckable(true);
         b->setToolTip(tip);
@@ -551,63 +604,74 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
              tr("Zoom, posição, rotação e âncora"));
     makeMode(tr("Janelas"), ModeMask, tr("Máscaras/janelas do clipe"));
     makeMode(tr("Malha"), ModeMesh, tr("Malha 3×3 para espremer/esticar a mídia"));
-    modeBar->addStretch(1);
+
+    auto* modeRow = new QHBoxLayout;
+    modeRow->setContentsMargins(0, 0, 0, 0);
+    modeRow->addWidget(modeWrap);
+    modeRow->addStretch(1);
 
     // Raiz: vertical [ modos | viewer/sidebar | máscaras/timeline ].
     auto* lay = new QVBoxLayout(this);
-    lay->setContentsMargins(4, 4, 4, 4);
-    lay->setSpacing(5);
-    lay->addLayout(modeBar);
+    lay->setContentsMargins(5, 5, 5, 5);
+    lay->setSpacing(6);
+    lay->addLayout(modeRow);
     lay->addWidget(top, 1);
     lay->addWidget(bottom, 0);
 
     // Atalhos de teclado (setas para ajustar valores).
     const auto& tc = themeColors();
-    // Painel no estilo Premiere "Effect Controls": fundo neutro plano, seções
-    // discretas com triângulo de recolher e divisor sutil, slider fino com
-    // preenchimento de destaque e valores como label sem caixa.
     setStyleSheet(QStringLiteral(
-        // Fundo só no widget raiz (objectName) e no scroll: a regra genérica
-        // "QWidget" pintava #161616 por cima de TODOS os filhos — inclusive do
-        // editor interno dos spinboxes — e escondia os valores no tema escuro.
         "#pantaloneRoot{background:%1;}"
         "QScrollArea{background:%1; border:none;}"
         "QScrollArea > QWidget{background:%1;}"
         "QScrollArea > QWidget > QWidget{background:%1;}"
 
-        "QToolButton#sectionHeader{background:transparent; border:none;"
-        " border-bottom:1px solid %2; color:%3; font-weight:bold;"
-        " font-size:11px; padding:5px 6px; text-align:left;}"
-        "QToolButton#sectionHeader:hover{color:%4; border-bottom:1px solid %5;}"
+        "QFrame#modeBarWrap{background:%11; border:1px solid %2; border-radius:5px;}"
+        "QToolButton#modeBtn{padding:3px 11px; border-radius:4px; color:%6; font-weight:bold;}"
+        "QToolButton#modeBtn:hover{background:%7; color:%4;}"
+        "QToolButton#modeBtn:checked{background:%5; color:%4;}"
+
+        "QToolButton#sectionHeader{background:rgba(255,255,255,8); border:1px solid %2;"
+        " border-radius:4px; color:%3; font-weight:bold;"
+        " font-size:11px; padding:5px 8px; text-align:left;}"
+        "QToolButton#sectionHeader:hover{color:%4; border-color:%5;}"
         "QToolButton#sectionHeader:checked{color:%4;}"
-        "QPushButton{border:none; background:transparent; color:%6;"
-        " padding:2px 8px; font-size:11px;}"
-        "QPushButton:hover{background:%7; color:%4;}"
+
+        "QPushButton{border:1px solid %2; background:%11; color:%6;"
+        " border-radius:3px; padding:3px 8px; font-size:11px;}"
+        "QPushButton:hover{background:%7; color:%4; border-color:%5;}"
         "QPushButton:pressed{background:%8;}"
-        "QPushButton:checked{color:%5;}"
+        "QPushButton:checked{background:%5; color:%4; border-color:%5;}"
+
         "QToolButton{border:none; background:transparent; color:%6;"
-        " padding:2px 8px; font-size:11px;}"
+        " border-radius:3px; padding:2px 6px; font-size:11px;}"
         "QToolButton:hover{background:%7; color:%4;}"
         "QToolButton:pressed{background:%8;}"
         "QToolButton:checked{color:%5;}"
-        "QToolButton#modeBtn{padding:3px 11px; border-radius:4px;}"
-        "QToolButton#modeBtn:checked{background:%5; color:%4;}"
-        "QSlider::groove:horizontal{height:2px; background:%2;}"
-        "QSlider::sub-page:horizontal{background:%5;}"
-        "QSlider::handle:horizontal{width:9px; height:9px; margin:-4px 0;"
+
+        "QListWidget{background:%11; border:1px solid %2; border-radius:4px;}"
+        "QLabel#valBadge{color:%3; border-radius:3px; padding:1px 4px;}"
+        "QLabel#valBadge:hover{background:%7; color:%4;}"
+        "QLineEdit#valEdit{background:%11; color:%4; border:1px solid %5;"
+        " border-radius:3px; padding:0px 3px; font-size:11px;}"
+
+        "QSlider::groove:horizontal{height:3px; background:%2; border-radius:1px;}"
+        "QSlider::sub-page:horizontal{background:%5; border-radius:1px;}"
+        "QSlider::handle:horizontal{width:10px; height:10px; margin:-4px 0;"
         " border-radius:5px; background:%9; border:1px solid %5;}"
         "QSlider::handle:horizontal:hover{background:%10;}"
         "QLabel{color:%6; font-size:11px;}")
         .arg(tc.pantaloneBg.name(),       // %1 fundo do painel
              tc.trackBorder.name(),     // %2 divisor / groove
-             tc.text.name(),            // %3 título da seção
+             tc.text.name(),            // %3 título da seção / valor
              QColor(Qt::white).name(),  // %4 hover / ativo
              tc.accent.name(),          // %5 destaque / preenchimento
              tc.iconNormal.name(),      // %6 labels / botões
              tc.btnHover.name(),        // %7 hover de botão
              tc.trackLabelBg.name(),    // %8 pressed
-             QColor(Qt::white).name())  // %9 alça do slider
-        .arg(tc.spinText.name()));      // %10 alça hover
+             QColor(Qt::white).name(),  // %9 alça do slider
+             tc.spinText.name(),        // %10 alça hover
+             tc.trackBg.name()));       // %11 fundo escuro de inputs/cards
 
     refreshDiamonds();
     setViewMode(m_mode); // sincroniza o estado dos botões de modo

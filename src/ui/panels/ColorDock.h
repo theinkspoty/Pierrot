@@ -8,6 +8,9 @@
 #include "colombina/models/Project.h"
 
 class ColorWheel;
+class VegasCurveWidget;
+class QBoxLayout;
+class QDoubleSpinBox;
 class QSlider;
 class QLabel;
 class QPushButton;
@@ -33,10 +36,22 @@ public slots:
     void setClipById(const QString& id);
     void refreshFromClip();
 
+protected:
+    void resizeEvent(QResizeEvent* e) override;
+
 private slots:
     void applyLive();
 
 private:
+    struct WheelCard {
+        ColorWheel* wheel = nullptr;
+        QDoubleSpinBox* rSpin = nullptr;
+        QDoubleSpinBox* gSpin = nullptr;
+        QDoubleSpinBox* bSpin = nullptr;
+        QSlider* ySlider = nullptr;
+        QDoubleSpinBox* ySpin = nullptr;
+        QPushButton* resetBtn = nullptr;
+    };
     struct ColorLook {
         QString id;
         QString name;
@@ -59,9 +74,16 @@ private:
 
     void buildUi();
     void buildTabs();
+    void buildWheelsPane(QWidget* parent);
+    WheelCard buildWheelCard(const QString& title, double defaultVal,
+                             double yMin, double yMax, QWidget* parent);
+    void buildCurvesTab(QWidget* parent);
     void buildCorrectionTab(QWidget* parent);
-    void buildWheelsTab(QWidget* parent);
     void buildLooksTab(QWidget* parent);
+    void syncCardFromRgb(WheelCard& card, double r, double g, double b, double defVal);
+    void applyCardToRgb(const WheelCard& card, double defVal,
+                        double& r, double& g, double& b);
+    void resetWheelCard(WheelCard& card, double defVal);
     void pushUndo();
     void writeWorkFromWheels();
     void readWheelsFromWork();
@@ -82,18 +104,28 @@ private:
     Clip m_work;
     bool m_updating = false;
 
+    QBoxLayout* m_mainSplit = nullptr;
     QTabWidget* m_tabs = nullptr;
 
-    // Correção / Rodas
-    ColorWheel* m_lift = nullptr;
-    ColorWheel* m_gamma = nullptr;
-    ColorWheel* m_gain = nullptr;
+    // Color Wheels (estilo VEGAS Pro)
+    WheelCard m_liftCard;
+    WheelCard m_gammaCard;
+    WheelCard m_gainCard;
+    VegasCurveWidget* m_curveWidget = nullptr;
+
+    // Correção básica
     QSlider* m_exposure = nullptr;
     QSlider* m_contrast = nullptr;
     QSlider* m_saturation = nullptr;
     QSlider* m_temperature = nullptr;
     QSlider* m_tint = nullptr;
     QSlider* m_blend = nullptr;
+    QLabel* m_exposureVal = nullptr;
+    QLabel* m_contrastVal = nullptr;
+    QLabel* m_saturationVal = nullptr;
+    QLabel* m_temperatureVal = nullptr;
+    QLabel* m_tintVal = nullptr;
+    QLabel* m_blendVal = nullptr;
     QPushButton* m_resetBtn = nullptr;
 
     // Looks

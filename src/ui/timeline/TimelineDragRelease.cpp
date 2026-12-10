@@ -128,6 +128,8 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent* e) {
     m_rippleMove = false;
     m_rippleMoveOrig.clear();
     m_volRow = -1;
+    m_hdrSliderRow = -1;
+    m_hdrSliderAudio = false;
     m_volClip.clear();
     m_snapLineX = -1.0; // limpa guia de alinhamento
     m_trimEdgeX = -1.0; // limpa indicador de trim
@@ -194,14 +196,24 @@ void TimelineWidget::mouseDoubleClickEvent(QMouseEvent* e) {
         int btnRow;
         bool btnAudio;
         if (headerBtnAt(e->pos(), btnRow, btnAudio) >= 0) return;
-        const bool mini = tr.collapsed || trackH(row, audio) - kResizeHandleH < 22;
+        const bool mini = tr.collapsed || trackH(row, audio) - kResizeHandleH < 24;
+        if (!mini && trackH(row, audio) - kResizeHandleH >= 42
+            && headerSliderRect(y, audio).contains(e->pos())) {
+            emit editStart();
+            Track& mut = (audio ? m_project->audioTracks : m_project->videoTracks)[row];
+            if (audio) mut.volume = 1.0;
+            else mut.opacity = 1.0;
+            invalidateScene();
+            emit modified();
+            return;
+        }
         if (mini) {
             if (e->pos().y() >= y + 1
                 && e->pos().y() <= y + kResizeHandleH + kHeaderNameH + 2) {
                 beginTrackRename(row, audio);
                 return;
             }
-        } else if (e->pos().y() >= y + 20 && e->pos().y() <= y + kHeaderNameH + 22) {
+        } else if (e->pos().y() >= y + 2 && e->pos().y() <= y + 24) {
             beginTrackRename(row, audio);
             return;
         }

@@ -17,6 +17,7 @@
 #include <QFont>
 #include <QFontMetrics>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPaintEvent>
 #include <QMouseEvent>
 #include <QLinearGradient>
@@ -769,41 +770,60 @@ QImage makeTransitionThumb(const QSize& size, bool warm) {
 
     QLinearGradient g(0, 0, size.width(), size.height());
     if (warm) {
-        g.setColorAt(0.0, QColor("#d47a2a"));
-        g.setColorAt(1.0, QColor("#6e2e0e"));
+        g.setColorAt(0.0, QColor("#e07c28"));
+        g.setColorAt(1.0, QColor("#66250b"));
     } else {
-        g.setColorAt(0.0, QColor("#204a70"));
-        g.setColorAt(1.0, QColor("#0c1a2a"));
+        g.setColorAt(0.0, QColor("#1f4e7a"));
+        g.setColorAt(1.0, QColor("#0b1829"));
     }
     p.fillRect(QRect(QPoint(0, 0), size), g);
 
+    // Brilho sutil de canto para dar profundidade de quadro de vídeo
+    QRadialGradient glow(QPointF(size.width() * 0.25, size.height() * 0.2),
+                         size.width() * 0.8);
+    glow.setColorAt(0.0, QColor(255, 255, 255, warm ? 42 : 30));
+    glow.setColorAt(1.0, QColor(255, 255, 255, 0));
+    p.fillRect(QRect(QPoint(0, 0), size), glow);
+
     if (warm) {
-        // Faixas diagonais + triângulo: mostram rotação/escala/deslocamento.
-        p.setPen(QPen(QColor(255, 255, 255, 38), 2));
-        for (int x = -size.height(); x < size.width(); x += 14)
+        // Faixas diagonais suaves + silhueta limpa (Clipe B)
+        p.setPen(QPen(QColor(255, 255, 255, 24), 1.5));
+        for (int x = -size.height(); x < size.width(); x += 12)
             p.drawLine(x, size.height(), x + size.height(), 0);
         QPolygonF tri;
-        tri << QPointF(size.width() * 0.50, size.height() * 0.20)
-            << QPointF(size.width() * 0.80, size.height() * 0.80)
-            << QPointF(size.width() * 0.20, size.height() * 0.80);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 245, 230, 210));
+        tri << QPointF(size.width() * 0.50, size.height() * 0.22)
+            << QPointF(size.width() * 0.78, size.height() * 0.78)
+            << QPointF(size.width() * 0.22, size.height() * 0.78);
+        p.setPen(QPen(QColor(255, 250, 240, 220), 1.2));
+        p.setBrush(QColor(255, 240, 220, 175));
         p.drawPolygon(tri);
     } else {
-        // Grade + círculos: dão referência visual para o blur e o zoom.
-        p.setPen(QPen(QColor(255, 255, 255, 28), 1));
-        for (int x = 0; x < size.width(); x += 12)
+        // Grade sutil + esferas limpas (Clipe A)
+        p.setPen(QPen(QColor(255, 255, 255, 18), 1));
+        for (int x = 12; x < size.width(); x += 12)
             p.drawLine(x, 0, x, size.height());
-        for (int y = 0; y < size.height(); y += 12)
+        for (int y = 12; y < size.height(); y += 12)
             p.drawLine(0, y, size.width(), y);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(120, 190, 255, 190));
-        p.drawEllipse(QPointF(size.width() * 0.35, size.height() * 0.42),
+        p.setPen(QPen(QColor(180, 225, 255, 180), 1.2));
+        p.setBrush(QColor(110, 185, 255, 165));
+        p.drawEllipse(QPointF(size.width() * 0.36, size.height() * 0.44),
                       size.width() * 0.16, size.width() * 0.16);
-        p.setBrush(QColor(255, 255, 255, 90));
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 255, 255, 105));
         p.drawEllipse(QPointF(size.width() * 0.70, size.height() * 0.62),
                       size.width() * 0.08, size.width() * 0.08);
     }
+
+    // Badge discreto "A" ou "B" no canto superior esquerdo
+    const QRectF badge(4, 4, 14, 13);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0, 0, 0, 120));
+    p.drawRoundedRect(badge, 3, 3);
+    p.setPen(QColor(255, 255, 255, 220));
+    QFont bf(QStringLiteral("Sans"), 7, QFont::Bold);
+    p.setFont(bf);
+    p.drawText(badge, Qt::AlignCenter, warm ? QStringLiteral("B") : QStringLiteral("A"));
+
     p.end();
     return img;
 }
@@ -842,20 +862,23 @@ public:
     QString transitionType() const { return m_type; }
     QString displayName() const { return m_name; }
 
-    QSize sizeHint() const override { return {114, 88}; }
+    QSize sizeHint() const override { return {118, 92}; }
 
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        p.setPen(QPen(themeColors().inputBorder, 1));
+        p.setPen(QPen(m_hover ? themeColors().accent : themeColors().inputBorder,
+                      m_hover ? 1.4 : 1.0));
         p.setBrush(m_hover ? themeColors().ctrlHover : themeColors().expressCardBg);
-        p.drawRoundedRect(r, 5, 5);
+        p.drawRoundedRect(r, 6, 6);
 
-        const QRectF th = r.adjusted(4, 4, -4, -19);
+        const QRectF th = r.adjusted(4, 4, -4, -20);
+        QPainterPath clipPath;
+        clipPath.addRoundedRect(th, 4, 4);
         p.save();
-        p.setClipRect(th);
+        p.setClipPath(clipPath);
         p.fillRect(th, themeColors().monitorBg);
 
         const double k = qMin(th.width() / 1920.0, th.height() / 1080.0);
@@ -879,39 +902,51 @@ protected:
         const transition::State st =
             transition::evaluate(spec, qBound(0.0, m_t, 1.0));
 
-        // A (saída) por baixo, B (entrada) por cima. No blur o desfoque é do
-        // clipe de saída, como no preview/export.
         const QImage& imgA = st.blurBack > 0.0 ? m_imgABlur : m_imgA;
         drawTransitionFrame(p, imgA, frame, st.sBack, st.rotBack,
                             st.dxBack, st.dyBack, st.aBack);
         drawTransitionFrame(p, m_imgB, frame, st.sFront, st.rotFront,
                             st.dxFront, st.dyFront, st.aFront);
 
-        // Moldura de referência por cima dos quadros.
-        p.setPen(QPen(QColor(255, 255, 255, 36), 1, Qt::DashLine));
+        // Moldura sutil do quadro
+        p.setPen(QPen(QColor(255, 255, 255, 30), 1));
         p.setBrush(Qt::NoBrush);
         p.drawRect(frame);
 
-        // Ícone play central (só quando em repouso). O quadro de repouso mostra
-        // a transição pela metade para o card ser legível sem hover.
+        // Mini pill de play no canto inferior direito (não tapa o efeito)
         if (!m_running) {
-            const double ph = frame.height() * 0.18;
-            QPolygonF tri;
-            tri << QPointF(ctr.x() - ph * 0.4, ctr.y() - ph * 0.6)
-                << QPointF(ctr.x() + ph * 0.7, ctr.y())
-                << QPointF(ctr.x() - ph * 0.4, ctr.y() + ph * 0.6);
+            const QRectF pill(th.right() - 18, th.bottom() - 15, 14, 11);
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 120));
+            p.setBrush(QColor(0, 0, 0, 145));
+            p.drawRoundedRect(pill, 3, 3);
+            const QPointF pc = pill.center();
+            QPolygonF tri;
+            tri << QPointF(pc.x() - 2.2, pc.y() - 3.0)
+                << QPointF(pc.x() + 3.2, pc.y())
+                << QPointF(pc.x() - 2.2, pc.y() + 3.0);
+            p.setBrush(QColor(255, 255, 255, 200));
             p.drawPolygon(tri);
+        } else {
+            // Barra de progresso discreta durante o hover
+            const double prog = qBound(0.0, m_t, 1.0);
+            p.setPen(Qt::NoPen);
+            p.setBrush(themeColors().accent);
+            p.drawRect(QRectF(th.left(), th.bottom() - 2.0, th.width() * prog, 2.0));
         }
         p.restore();
 
-        // rótulo
-        p.setPen(QPen(m_hover ? themeColors().text : themeColors().expressDescText, 1));
+        // Borda interna sutil do thumb
+        p.setPen(QPen(QColor(0, 0, 0, 90), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(th, 4, 4);
+
+        // Rótulo
+        p.setPen(m_hover ? themeColors().text : themeColors().expressDescText);
         QFont f = font();
-        f.setPointSizeF(7.5);
+        f.setPointSizeF(7.8);
+        f.setBold(true);
         p.setFont(f);
-        const QRectF labelR = r.adjusted(4, th.height() + 5, -4, -3);
+        const QRectF labelR = r.adjusted(5, th.height() + 6, -5, -3);
         p.drawText(labelR, Qt::AlignCenter | Qt::TextSingleLine,
                    p.fontMetrics().elidedText(m_name, Qt::ElideRight,
                                               int(labelR.width())));
@@ -1011,22 +1046,30 @@ public:
         }
     }
 
-    QSize sizeHint() const override { return {114, 88}; }
+    QSize sizeHint() const override { return {118, 92}; }
 
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-        p.setPen(QPen(themeColors().inputBorder, 1));
+        p.setPen(QPen(m_hover ? themeColors().accent : themeColors().inputBorder,
+                      m_hover ? 1.4 : 1.0));
         p.setBrush(m_hover ? themeColors().ctrlHover : themeColors().expressCardBg);
-        p.drawRoundedRect(r, 5, 5);
+        p.drawRoundedRect(r, 6, 6);
 
-        // ── área do thumb ──
-        const QRectF th = r.adjusted(4, 4, -4, -19);
+        // ── área do thumb com cantos arredondados ──
+        const QRectF th = r.adjusted(4, 4, -4, -20);
+        QPainterPath clipPath;
+        clipPath.addRoundedRect(th, 4, 4);
         p.save();
-        p.setClipRect(th);
-        p.fillRect(th, themeColors().monitorBg);
+        p.setClipPath(clipPath);
+
+        // Fundo com vinheta sutil de estúdio
+        QRadialGradient bgGrad(th.center(), th.width() * 0.7);
+        bgGrad.setColorAt(0.0, themeColors().monitorBg.lighter(120));
+        bgGrad.setColorAt(1.0, themeColors().monitorBg);
+        p.fillRect(th, bgGrad);
 
         const double k = qMin(th.width() / 1920.0, th.height() / 1080.0);
         const QPointF ctr = th.center();
@@ -1034,15 +1077,15 @@ protected:
         // moldura do "projeto" (referência de quadro)
         QRectF frame(-960 * k, -540 * k, 1920 * k, 1080 * k);
         frame.moveCenter(ctr);
-        p.setPen(QPen(QColor(255, 255, 255, 36), 1, Qt::DashLine));
+        p.setPen(QPen(QColor(255, 255, 255, 28), 1, Qt::DashLine));
         p.setBrush(Qt::NoBrush);
         p.drawRect(frame);
 
         // fantasma em repouso (evidencia deslocamento/escala/rotação)
         const QRectF corpo(-frame.width() * 0.34, -frame.height() * 0.34,
                            frame.width() * 0.68, frame.height() * 0.68);
-        p.setPen(QPen(QColor(255, 255, 255, 26), 1));
-        p.drawRoundedRect(QRectF(corpo).translated(ctr), 3, 3);
+        p.setPen(QPen(QColor(255, 255, 255, 24), 1, Qt::DotLine));
+        p.drawRoundedRect(QRectF(corpo).translated(ctr), 4, 4);
 
         // avalia o preset simulado no instante do loop
         const double rel = m_t;
@@ -1055,35 +1098,56 @@ protected:
         const double op =
             std::clamp(kfValue(m_clip.kfOpacity, m_clip.opacity, rel), 0.0, 1.0);
 
+        p.save();
         p.setOpacity(op);
         p.translate(ctr.x() + tx * k, ctr.y() + ty * k);
         p.rotate(rot);
         p.scale(sc * sx, sc * sy);
         QLinearGradient g(corpo.topLeft(), corpo.bottomRight());
-        g.setColorAt(0, m_tint.lighter(130));
-        g.setColorAt(1, m_tint.darker(170));
+        g.setColorAt(0, m_tint.lighter(135));
+        g.setColorAt(1, m_tint.darker(155));
         p.setBrush(g);
-        p.setPen(QPen(QColor(255, 255, 255, 150), 1.2));
+        p.setPen(QPen(QColor(255, 255, 255, 170), 1.2));
         p.drawRoundedRect(corpo, 4, 4);
+
+        // destaque sutil no topo do bloquinho
+        p.setPen(QPen(QColor(255, 255, 255, 70), 1.0));
+        p.drawLine(QPointF(corpo.left() + 3, corpo.top() + 1.5),
+                   QPointF(corpo.right() - 3, corpo.top() + 1.5));
+
         // ícone play — orienta rotação e direção da deformação
-        const double ph = corpo.height() * 0.34;
+        const double ph = corpo.height() * 0.30;
         QPolygonF tri;
-        tri << QPointF(-ph * 0.45, -ph * 0.6)
-            << QPointF(ph * 0.7, 0)
-            << QPointF(-ph * 0.45, ph * 0.6);
+        tri << QPointF(-ph * 0.42, -ph * 0.58)
+            << QPointF(ph * 0.68, 0)
+            << QPointF(-ph * 0.42, ph * 0.58);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 255, 255, 210));
+        p.setBrush(QColor(255, 255, 255, 225));
         p.drawPolygon(tri);
         p.restore();
 
+        // Barra de progresso discreta durante o hover
+        if (m_hover) {
+            const double prog = qBound(0.0, m_t / qMax(0.1, m_clip.dur), 1.0);
+            p.setPen(Qt::NoPen);
+            p.setBrush(themeColors().accent);
+            p.drawRect(QRectF(th.left(), th.bottom() - 2.0, th.width() * prog, 2.0));
+        }
+        p.restore();
+
+        // Borda interna sutil do thumb
+        p.setPen(QPen(QColor(0, 0, 0, 90), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(th, 4, 4);
+
         // ── nome ──
-        p.setPen(m_hover ? QColor("#ffffff") : QColor("#c5cdd9"));
+        p.setPen(m_hover ? themeColors().text : themeColors().expressDescText);
         QFont f = font();
-        f.setPixelSize(ThemeFont::sm);
+        f.setPointSizeF(7.8);
         f.setBold(true);
         p.setFont(f);
-        const QRectF lr = r.adjusted(6, r.height() - 17, -6, -3);
-        p.drawText(lr, Qt::AlignCenter,
+        const QRectF lr = r.adjusted(5, th.height() + 6, -5, -3);
+        p.drawText(lr, Qt::AlignCenter | Qt::TextSingleLine,
                    QFontMetrics(f).elidedText(m_name, Qt::ElideRight,
                                               int(lr.width())));
     }

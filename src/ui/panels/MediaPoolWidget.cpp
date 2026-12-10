@@ -28,6 +28,7 @@
 #include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QPolygonF>
 #include <QIcon>
@@ -118,32 +119,39 @@ QIcon makeNameIcon(const QImage& src, const QSize& sz) {
     return QIcon(pm);
 }
 
-// Miniatura grande (grade/ícones) com o selo de duração no canto — a
-// assinatura visual do modo ícones do painel Project no Premiere.
+constexpr QSize kGridThumbSize(128, 72);
+
+// Miniatura grande (grade/ícones) com cantos arredondados e selo de duração.
 QIcon makeGridThumb(const QImage& src, double dur, const QSize& sz) {
     QPixmap pm(sz);
-    pm.fill(QColor(0, 0, 0));
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(0, 0, sz.width(), sz.height()), 6, 6);
+    p.setClipPath(clip);
+    p.fillRect(QRect(QPoint(0, 0), sz), QColor(18, 20, 24));
     if (!src.isNull()) {
         const QImage scaled = src.scaled(sz, Qt::KeepAspectRatio,
                                          Qt::SmoothTransformation);
-        QPainter p(&pm);
         p.drawImage(QPoint((sz.width() - scaled.width()) / 2,
                            (sz.height() - scaled.height()) / 2), scaled);
     }
+    p.setPen(QPen(QColor(255, 255, 255, 28), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(0.5, 0.5, sz.width() - 1.0, sz.height() - 1.0), 6, 6);
     if (dur > 0.0) {
         const QString txt = formatDuration(dur);
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing);
         QFont f = p.font();
         f.setPointSize(ThemeFont::microPt);
         f.setBold(true);
         p.setFont(f);
-        const int w = QFontMetrics(f).horizontalAdvance(txt) + 8;
-        const QRectF r(pm.width() - w - 3, pm.height() - 15, w, 12);
+        const int w = QFontMetrics(f).horizontalAdvance(txt) + 10;
+        const QRectF r(pm.width() - w - 4, pm.height() - 17, w, 13);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0, 0, 0, 170));
+        p.setBrush(QColor(0, 0, 0, 185));
         p.drawRoundedRect(r, 3, 3);
-        p.setPen(QColor(255, 255, 255));
+        p.setPen(QColor(245, 245, 250));
         p.drawText(r, Qt::AlignCenter, txt);
     }
     return QIcon(pm);
@@ -179,35 +187,48 @@ double poolThumbTime(double duration) {
 }
 
 QPixmap makePlaceholderPixmap() {
-    QPixmap pm(96, 54);
-    pm.fill(QColor(24, 26, 30));
+    QPixmap pm(kGridThumbSize);
+    pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QColor(70, 74, 82));
-    p.drawRect(QRect(1, 1, pm.width() - 2, pm.height() - 2));
+    QLinearGradient bg(0, 0, 0, kGridThumbSize.height());
+    bg.setColorAt(0.0, QColor(32, 35, 42));
+    bg.setColorAt(1.0, QColor(20, 22, 27));
+    p.setPen(QPen(QColor(70, 74, 86), 1));
+    p.setBrush(bg);
+    p.drawRoundedRect(QRectF(0.5, 0.5, kGridThumbSize.width() - 1.0,
+                             kGridThumbSize.height() - 1.0), 6, 6);
+    const QPointF c(kGridThumbSize.width() * 0.5, kGridThumbSize.height() * 0.5);
     QPolygonF tri;
-    tri << QPointF(40, 17) << QPointF(40, 37) << QPointF(58, 27);
+    tri << QPointF(c.x() - 7, c.y() - 10)
+        << QPointF(c.x() + 11, c.y())
+        << QPointF(c.x() - 7, c.y() + 10);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(150, 160, 175));
+    p.setBrush(QColor(170, 180, 196));
     p.drawPolygon(tri);
     return pm;
 }
 
 QPixmap makeAudioIconPixmap() {
-    QPixmap pm(96, 54);
-    pm.fill(QColor(24, 26, 30));
+    QPixmap pm(kGridThumbSize);
+    pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QColor(70, 74, 82));
-    p.drawRect(QRect(1, 1, pm.width() - 2, pm.height() - 2));
-    static const int bars[] = {20, 34, 26, 42, 30, 22, 38, 28, 34, 18, 30, 24};
+    QLinearGradient bg(0, 0, 0, kGridThumbSize.height());
+    bg.setColorAt(0.0, QColor(26, 36, 34));
+    bg.setColorAt(1.0, QColor(17, 23, 22));
+    p.setPen(QPen(QColor(60, 88, 80), 1));
+    p.setBrush(bg);
+    p.drawRoundedRect(QRectF(0.5, 0.5, kGridThumbSize.width() - 1.0,
+                             kGridThumbSize.height() - 1.0), 6, 6);
+    static const int bars[] = {18, 32, 24, 44, 30, 20, 40, 28, 36, 16, 30, 22};
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(120, 210, 170));
-    int x = 22;
+    p.setBrush(QColor(110, 215, 170));
+    int x = (kGridThumbSize.width() - 12 * 7) / 2;
     for (int h : bars) {
-        const int y = (54 - h) / 2;
-        p.drawRoundedRect(QRectF(x, y, 3.5, h), 1, 1);
-        x += 6;
+        const int y = (kGridThumbSize.height() - h) / 2;
+        p.drawRoundedRect(QRectF(x, y, 4.0, h), 1.5, 1.5);
+        x += 7;
     }
     return pm;
 }
@@ -234,12 +255,13 @@ PoolList::PoolList(QWidget* parent) : QListWidget(parent) {
     setUniformItemSizes(true);
     setWordWrap(true);
     setViewMode(QListView::IconMode);
-    setIconSize(QSize(96, 54));
-    setGridSize(QSize(140, 92));
+    setIconSize(kGridThumbSize);
+    setGridSize(QSize(146, 108));
     setResizeMode(QListView::Adjust);
     setMovement(QListView::Static);
-    setSpacing(8);
+    setSpacing(6);
     setTextElideMode(Qt::ElideRight);
+    setFrameShape(QFrame::NoFrame);
     // Aceita arquivos arrastados do sistema para importar mídia.
     setAcceptDrops(true);
 }
@@ -763,12 +785,28 @@ MediaPoolWidget::MediaPoolWidget(QWidget* parent) : QWidget(parent) {
     connect(m_tree, &PoolTree::filesDropped, this, &MediaPoolWidget::importPaths);
     setAcceptDrops(true);
 
-    // Pilha de visualizações: LISTA (padrão, como o painel Project do
-    // Premiere) e ÍCONES (grade antiga).
+    // Pilha de visualizações: ÍCONES (padrão) e LISTA (colunas).
     m_stack = new QStackedWidget(this);
-    m_stack->addWidget(m_tree);
     m_stack->addWidget(m_list);
-    m_stack->setCurrentWidget(m_tree);
+    m_stack->addWidget(m_tree);
+    m_stack->setCurrentWidget(m_list);
+
+    const QColor acc = themeColors().accent;
+    m_list->setStyleSheet(QStringLiteral(
+        "QListWidget { background:%1; border:1px solid %2; border-radius:4px; padding:4px; }"
+        "QListWidget::item { border-radius:6px; padding:4px; color:%3; }"
+        "QListWidget::item:hover { background:rgba(255,255,255,14); }"
+        "QListWidget::item:selected { background:rgba(%4,%5,%6,85); border:1px solid %7; color:#ffffff; }")
+        .arg(themeColors().trackBg.name(), themeColors().inputBorder.name(),
+             themeColors().text.name())
+        .arg(acc.red()).arg(acc.green()).arg(acc.blue())
+        .arg(acc.name()));
+    m_tree->setStyleSheet(QStringLiteral(
+        "QTreeWidget { background:%1; border:1px solid %2; border-radius:4px; }"
+        "QTreeWidget::item { height:28px; }"
+        "QTreeWidget::item:selected { background:rgba(%3,%4,%5,90); color:#ffffff; }")
+        .arg(themeColors().trackBg.name(), themeColors().inputBorder.name())
+        .arg(acc.red()).arg(acc.green()).arg(acc.blue()));
 
     // Duplo clique em qualquer visualização: abre no Source Monitor (fluxo
     // Premiere — In/Out + Insert/Overwrite). Inserir direto no playhead
@@ -807,11 +845,11 @@ MediaPoolWidget::MediaPoolWidget(QWidget* parent) : QWidget(parent) {
     auto* listBtn = new QToolButton(this);
     listBtn->setText(tr("Lista"));
     listBtn->setCheckable(true);
-    listBtn->setChecked(true);
     listBtn->setToolTip(tr("Visualização em lista (colunas, como o Premiere)"));
     auto* iconBtn = new QToolButton(this);
     iconBtn->setText(tr("Ícones"));
     iconBtn->setCheckable(true);
+    iconBtn->setChecked(true);
     iconBtn->setToolTip(tr("Visualização em ícones (grade)"));
     m_viewGroup = new QButtonGroup(this);
     m_viewGroup->setExclusive(true);
@@ -934,10 +972,7 @@ void MediaPoolWidget::refresh() {
 
         // Visualização em ÍCONES (grade).
         auto* it = new QListWidgetItem();
-        if (m.hasVideo)
-            it->setIcon(makeGridThumb(thumb, m.duration, QSize(96, 54)));
-        else
-            it->setIcon(QIcon(QPixmap::fromImage(thumb)));
+        it->setIcon(makeGridThumb(thumb, m.duration, kGridThumbSize));
         it->setText(fullText);
         it->setData(Qt::UserRole, m.id);
         it->setToolTip(tooltip);
@@ -1030,7 +1065,7 @@ void MediaPoolWidget::setThumb(const QString& mediaId, const QImage& img) {
     const bool isVideo = mi ? mi->hasVideo : true;
     // Atualiza a miniatura na grade (ícones) e na coluna Nome (lista).
     const QIcon gridIc = isVideo
-        ? makeGridThumb(img, dur, QSize(96, 54))
+        ? makeGridThumb(img, dur, kGridThumbSize)
         : QIcon(QPixmap::fromImage(img));
     const QIcon nameIc = makeNameIcon(img, QSize(44, 25));
     for (int i = 0; i < m_list->count(); ++i) {

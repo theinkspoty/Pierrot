@@ -167,10 +167,9 @@ int TimelineWidget::volRowAt(const QPoint& pos, int& row) const {
 }
 
 // Botões do cabeçalho (ordem da linha superior do Premiere):
-// 0=recolher/expandir, 1=keyframe anterior, 2=adicionar/remover keyframe,
-// 3=próximo keyframe, 4=sync lock (sem backend), 5=toggle de saída
-// (olho/falante), 6=M, 7=S, 8=R (áudio; sem backend); 9=cadeado (linha do nome).
-// -1 = nenhum botão (nome, VU meter, corpo: seleção/renomeio normal).
+// 0=recolher/expandir, 5=toggle de saída (olho/falante), 6=M, 7=S,
+// 9=cadeado, 10=menu (≡).
+// -1 = nenhum botão (nome, slider, corpo: seleção/renomeio/arraste).
 int TimelineWidget::headerBtnAt(const QPoint& pos, int& row, bool& audio) const {
     if (pos.x() >= kHeaderW || pos.y() < kRulerH || !m_project) return -1;
     if (!rowFromY(pos.y(), row, audio)) return -1;
@@ -180,7 +179,7 @@ int TimelineWidget::headerBtnAt(const QPoint& pos, int& row, bool& audio) const 
     if (row < 0 || row >= list.size()) return -1;
     const Track& tr = list[row];
 
-    const bool mini = tr.collapsed || rowH - kResizeHandleH < 22;
+    const bool mini = tr.collapsed || rowH - kResizeHandleH < 24;
     if (mini) {
         if (headerBtnRect(y, 0).contains(pos)) return 0;
         if (headerMiniToggleRect(y).contains(pos)) return 5;
@@ -188,16 +187,15 @@ int TimelineWidget::headerBtnAt(const QPoint& pos, int& row, bool& audio) const 
         return -1;
     }
 
-    // Linha superior (só os slots que existem para o tipo de faixa).
-    for (int slot = 0; slot <= 4; ++slot)
-        if (headerBtnRect(y, slot).contains(pos)) return slot;
-    if (headerBtnRect(y, 5).contains(pos)) return 5;
+    if (tr.fxTrack && headerBtnRect(y, 0).contains(pos)) return 0;
     if (audio) {
-        for (int slot = 6; slot <= 8; ++slot)
-            if (headerBtnRect(y, slot).contains(pos)) return slot;
+        if (headerBtnRect(y, 6).contains(pos)) return 6;
+        if (headerBtnRect(y, 7).contains(pos)) return 7;
+    } else {
+        if (headerBtnRect(y, 5).contains(pos)) return 5;
     }
-    // Cadeado na linha do nome.
     if (headerLockRect(y).contains(pos)) return 9;
+    if (headerBtnRect(y, 10).contains(pos)) return 10;
     return -1;
 }
 

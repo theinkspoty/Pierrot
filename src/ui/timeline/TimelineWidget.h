@@ -33,7 +33,7 @@ class QLineEdit;
 // valores, três cópias — e qualquer divergência silenciosa desalinhavam o
 // desenho do header do hit-test (ex.: `kHeaderW` separa o cabeçalho do
 // conteúdo, então divergir faz o arraste responder no lugar errado).
-constexpr int kHeaderW = 150;      // largura do header de faixa (estilo Premiere)
+constexpr int kHeaderW = 224;      // largura do header de faixa (estilo Vegas/referência)
 constexpr int kRulerH = 22;        // régua fina, estilo Premiere
 constexpr int kZoomW = 64;         // botão de zoom na régua
 constexpr int kMinDragH = 40;      // altura mínima p/ um arraste de faixa valer
@@ -284,7 +284,7 @@ protected:
     void dragLeaveEvent(QDragLeaveEvent*) override;
     void dropEvent(QDropEvent*) override;
 private:
-    enum DragMode { None, MoveClip, TrimLeft, TrimRight, ResizeSpeed, FadeIn, FadeOut, Razor, RulerLoop, ZoomSelect, Marquee, PlayheadDrag, RulerLoopEdge, ResizeTrack, TrackVol, ClipVol, TrackDrag, TrackEnvVol,
+    enum DragMode { None, MoveClip, TrimLeft, TrimRight, ResizeSpeed, FadeIn, FadeOut, Razor, RulerLoop, ZoomSelect, Marquee, PlayheadDrag, RulerLoopEdge, ResizeTrack, TrackVol, ClipVol, TrackDrag, TrackEnvVol, TrackHeaderSlider,
         RippleEdit,    // Trim com ripple (desloca subsequentes)
         RollingEdit,   // Ajusta fronteira entre 2 clipes
         SlipEdit,      // Mudar in/out sem mudar posição
@@ -427,13 +427,14 @@ private:
     // olho/falante, M/S/R), nome e cadeado na linha de baixo, VU meter vertical
     // do áudio na borda direita e o retângulo da tira recolhida. Mantém o
     // desenho e o clique sempre alinhados e posiciona o editor inline de nome.
-    QRect headerBtnRect(int y, int slot) const;    // 0..8 (ordem fixa da linha)
+    QRect headerBtnRect(int y, int slot) const;    // 0=collapse, 5=output, 6=M, 7=S, 9=lock, 10=menu
     QRect headerLockRect(int y) const;
     QRect headerNameRect(int y) const;
+    QRect headerSliderRect(int y, bool audio) const; // slider horizontal Opacidade/Volume
     QRect headerMiniNameRect(int y) const;         // tira recolhida/baixa
     QRect headerMiniToggleRect(int y) const;
     QRect headerMiniLockRect(int y) const;
-    QRect headerMeterRect(int y, int rowH) const;  // VU vertical (áudio)
+    QRect headerMeterRect(int y, int rowH) const;  // escala dB / meter (áudio)
     // Renomeio inline da faixa (duplo clique no nome, estilo Premiere).
     void beginTrackRename(int row, bool audio);
     void commitTrackRename();
@@ -614,6 +615,8 @@ private:
     QString m_dragHoverName;
     int m_volRow = -1;
     double m_volOrig = 1.0;
+    int m_hdrSliderRow = -1;
+    bool m_hdrSliderAudio = false;
     QString m_volClip;      // clipe cujo volume está sendo ajustado
     double m_volClipOrig = 1.0;
     int m_volRowOrig = -1;   // faixa de origem ao iniciar ClipVol

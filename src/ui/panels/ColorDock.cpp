@@ -17,6 +17,13 @@
 #include <QScrollArea>
 #include <QFrame>
 #include <QSpacerItem>
+#include <QDoubleSpinBox>
+#include <QAbstractSpinBox>
+#include <QPainter>
+#include <QPainterPath>
+#include <QMouseEvent>
+#include <QResizeEvent>
+#include <QButtonGroup>
 #include <QSignalBlocker>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -27,7 +34,198 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QtMath>
+#include <algorithm>
 #include <cmath>
+
+// ── Editor de curvas RGB estilo VEGAS Pro ─────────────────────────────────
+class VegasCurveWidget : public QWidget {
+public:
+    enum Channel { Master = 0, Red = 1, Green = 2, Blue = 3 };
+
+    explicit VegasCurveWidget(QWidget* parent = nullptr) : QWidget(parent) {
+        setMinimumSize(180, 150);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setMouseTracking(true);
+    }
+
+    std::function<void()> onLiveChanged;
+    std::function<void()> onCommitted;
+
+    void setChannel(Channel ch) {
+        m_channel = ch;
+        m_dragIdx = -1;
+        update();
+    }
+    Channel channel() const { return m_channel; }
+
+    void setCurves(const QVector<QPointF>& master, const QVector<QPointF>& r,
+                   const QVector<QPointF>& g, const QVector<QPointF>& b) {
+        m_curves[Master] = master;
+        m_curves[Red] = r;
+        m_curves[Green] = g;
+        m_curves[Blue] = b;
+        update();
+    }
+
+    const QVector<QPointF>& curve(Channel ch) const { return m_curves[ch]; }
+
+    void resetActive() {
+        if (m_curves[m_channel].isEmpty()) return;
+        m_curves[m_channel].clear();
+        update();
+        if (onLiveChanged) onLiveChanged();
+        if (onCommitted) onCommitted();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        const QRectF box = QRectF(rect()).adjusted(4, 4, -4, -4);
+        p.fillRect(box, QColor(20, 20, 24));
+        p.setPen(QPen(QColor(52, 52, 60), 1.0));
+        p.drawRect(box);
+
+        // Grade 4×4
+        p.setPen(QPen(QColor(38, 38, 44), 1.0));
+        for (int i = 1; i < 4; ++i) {
+            const double gx = box.left() + box.width() * (i / 4.0);
+            const double gy = box.top() + box.height() * (i / 4.0);
+            p.drawLine(QPointF(gx, box.top()), QPointF(gx, box.bottom()));
+            p.drawLine(QPointF(box.left(), gy), QPointF(box.right(), gy));
+        }
+
+        // Diagonal de referência (y = x)
+        p.setPen(QPen(QColor(64, 64, 72), 1.0, Qt::DashLine));
+        p.drawLine(box.bottomLeft(), box.topRight());
+
+        auto toScreen = [&](const QPointF& pt) -> QPointF {
+            return QPointF(box.left() + pt.x() * box.width(),
+                           box.bottom() - pt.y() * box.height());
+        };
+
+        auto drawCurve = [&](Channel ch, const QColor& col, bool active) {
+            const auto& pts = m_curves[ch];
+            if (!active && pts.isEmpty()) return;
+            QVector<QPointF> full;
+            if (pts.isEmpty()) {
+                full << QPointF(0, 0) << QPointF(1, 1);
+            } else {
+                if (pts.first().x() > 0.0)
+                    full << QPointF(0.0, pts.first().y());
+                full += pts;
+                if (pts.last().x() < 1.0)
+                    full << QPointF(1.0, pts.last().y());
+            }
+            QPainterPath path;
+            path.moveTo(toScreen(full.first()));
+            for (int i = 1; i < full.size(); ++i)
+                path.lineTo(toScreen(full[i]));
+            QColor c = col;
+            if (!active) c.setAlpha(95);
+            p.setPen(QPen(c, active ? 1.8 : 1.1));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(path);
+
+            if (active) {
+                for (int i = 0; i < pts.size(); ++i) {
+                    const QPointF sp = toScreen(pts[i]);
+                    p.setPen(QPen(QColor(20, 20, 24), 1.2));
+                    p.setBrush(i == m_dragIdx ? QColor(255, 220, 80) : QColor(240, 240, 245));
+                    p.drawEllipse(sp, 4.5, 4.5);
+                }
+            }
+        };
+
+        const QColor cols[4] = {
+            QColor(235, 235, 240), QColor(235, 85, 85),
+            QColor(85, 210, 105),  QColor(90, 155, 245)
+        };
+        for (int i = 0; i < 4; ++i)
+            if (i != m_channel) drawCurve(Channel(i), cols[i], false);
+        drawCurve(m_channel, cols[m_channel], true);
+    }
+
+    void mousePressEvent(QMouseEvent* e) override {
+        const QRectF box = QRectF(rect()).adjusted(4, 4, -4, -4);
+        auto fromScreen = [&](const QPointF& sp) -> QPointF {
+            return QPointF(std::clamp((sp.x() - box.left()) / box.width(), 0.0, 1.0),
+                           std::clamp((box.bottom() - sp.y()) / box.height(), 0.0, 1.0));
+        };
+        auto toScreen = [&](const QPointF& pt) -> QPointF {
+            return QPointF(box.left() + pt.x() * box.width(),
+                           box.bottom() - pt.y() * box.height());
+        };
+        auto& pts = m_curves[m_channel];
+        int hit = -1;
+        for (int i = 0; i < pts.size(); ++i) {
+            if (QLineF(toScreen(pts[i]), e->position()).length() <= 8.0) {
+                hit = i;
+                break;
+            }
+        }
+        if (e->button() == Qt::RightButton) {
+            if (hit >= 0) {
+                pts.remove(hit);
+                update();
+                if (onLiveChanged) onLiveChanged();
+                if (onCommitted) onCommitted();
+            }
+            return;
+        }
+        if (e->button() == Qt::LeftButton) {
+            if (hit >= 0) {
+                m_dragIdx = hit;
+            } else {
+                const QPointF np = fromScreen(e->position());
+                pts.append(np);
+                std::sort(pts.begin(), pts.end(),
+                          [](const QPointF& a, const QPointF& b) { return a.x() < b.x(); });
+                for (int i = 0; i < pts.size(); ++i) {
+                    if (std::fabs(pts[i].x() - np.x()) < 1e-6 &&
+                        std::fabs(pts[i].y() - np.y()) < 1e-6) {
+                        m_dragIdx = i;
+                        break;
+                    }
+                }
+                if (onLiveChanged) onLiveChanged();
+            }
+            update();
+        }
+    }
+
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (m_dragIdx < 0) return;
+        const QRectF box = QRectF(rect()).adjusted(4, 4, -4, -4);
+        auto& pts = m_curves[m_channel];
+        if (m_dragIdx >= pts.size()) return;
+        const double xMin = (m_dragIdx > 0) ? pts[m_dragIdx - 1].x() + 0.005 : 0.0;
+        const double xMax = (m_dragIdx + 1 < pts.size()) ? pts[m_dragIdx + 1].x() - 0.005 : 1.0;
+        const double nx = std::clamp((e->position().x() - box.left()) / box.width(), xMin, xMax);
+        const double ny = std::clamp((box.bottom() - e->position().y()) / box.height(), 0.0, 1.0);
+        pts[m_dragIdx] = QPointF(nx, ny);
+        update();
+        if (onLiveChanged) onLiveChanged();
+    }
+
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton && m_dragIdx >= 0) {
+            m_dragIdx = -1;
+            update();
+            if (onCommitted) onCommitted();
+        }
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent*) override {
+        resetActive();
+    }
+
+private:
+    Channel m_channel = Master;
+    QVector<QPointF> m_curves[4];
+    int m_dragIdx = -1;
+};
 
 ColorDock::ColorDock(QWidget* parent) : QWidget(parent) {
     buildUi();
@@ -60,40 +258,137 @@ static QVector2D rgbToOffset(double r, double g, double b) {
 
 void ColorDock::buildUi() {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(4, 4, 4, 4);
-    root->setSpacing(4);
+    root->setContentsMargins(6, 6, 6, 4);
+    root->setSpacing(6);
 
+    // Barra superior estilo VEGAS: título à esquerda, status + Resetar tudo à direita
+    auto* topBar = new QHBoxLayout;
+    topBar->setSpacing(6);
     auto* title = new QLabel(tr("Technicolor"), this);
-    title->setStyleSheet(QStringLiteral("font-weight:bold;"));
-    root->addWidget(title);
+    title->setStyleSheet(QStringLiteral("font-weight:bold; font-size:12px;"));
+    topBar->addWidget(title);
+
+    m_status = new QLabel(tr("Selecione um clipe na timeline."), this);
+    m_status->setStyleSheet(QStringLiteral("color:%1; font-size:11px;")
+                                .arg(themeColors().expressDescText.name()));
+    topBar->addWidget(m_status, 1);
+
+    m_resetBtn = new QPushButton(tr("Resetar grade"), this);
+    m_resetBtn->setFixedHeight(22);
+    topBar->addWidget(m_resetBtn);
+    root->addLayout(topBar);
+
+    // Corpo principal responsivo: lado a lado quando largo (dock inferior VEGAS),
+    // empilhado quando estreito (dock lateral).
+    m_mainSplit = new QBoxLayout(QBoxLayout::LeftToRight);
+    m_mainSplit->setContentsMargins(0, 0, 0, 0);
+    m_mainSplit->setSpacing(8);
+    root->addLayout(m_mainSplit, 1);
+
+    auto* wheelsHost = new QWidget(this);
+    buildWheelsPane(wheelsHost);
+    m_mainSplit->addWidget(wheelsHost, 3);
 
     m_tabs = new QTabWidget(this);
     m_tabs->setDocumentMode(true);
-    root->addWidget(m_tabs, 1);
-
     buildTabs();
+    m_mainSplit->addWidget(m_tabs, 2);
 
-    // Conexões das rodas e sliders
-    for (ColorWheel* w : {m_lift, m_gamma, m_gain}) {
-        connect(w, &ColorWheel::offsetChanged, this, [this](const QVector2D&) {
+    auto wireCard = [&](WheelCard& card, double defVal) {
+        connect(card.wheel, &ColorWheel::offsetChanged, this, [this, &card, defVal](const QVector2D&) {
             if (m_updating) return;
+            double r = defVal, g = defVal, b = defVal;
+            applyCardToRgb(card, defVal, r, g, b);
+            {
+                const QSignalBlocker br(card.rSpin), bg(card.gSpin), bb(card.bSpin);
+                card.rSpin->setValue(r);
+                card.gSpin->setValue(g);
+                card.bSpin->setValue(b);
+            }
             writeWorkFromWheels();
             applyLive();
         });
-        connect(w, &ColorWheel::adjusted, this, [this]() {
+        connect(card.wheel, &ColorWheel::adjusted, this, [this]() {
             if (m_updating) return;
             pushUndo();
         });
-    }
+        connect(card.ySlider, &QSlider::valueChanged, this, [this, &card, defVal](int v) {
+            if (m_updating) return;
+            const double yVal = v / 1000.0;
+            {
+                const QSignalBlocker by(card.ySpin);
+                card.ySpin->setValue(yVal);
+            }
+            double r = defVal, g = defVal, b = defVal;
+            applyCardToRgb(card, defVal, r, g, b);
+            {
+                const QSignalBlocker br(card.rSpin), bg(card.gSpin), bb(card.bSpin);
+                card.rSpin->setValue(r);
+                card.gSpin->setValue(g);
+                card.bSpin->setValue(b);
+            }
+            writeWorkFromWheels();
+            applyLive();
+        });
+        connect(card.ySlider, &QSlider::sliderPressed, this, [this]() { pushUndo(); });
+        connect(card.ySpin, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
+                [this, &card, defVal](double val) {
+                    if (m_updating) return;
+                    {
+                        const QSignalBlocker bs(card.ySlider);
+                        card.ySlider->setValue(qRound(val * 1000.0));
+                    }
+                    double r = defVal, g = defVal, b = defVal;
+                    applyCardToRgb(card, defVal, r, g, b);
+                    {
+                        const QSignalBlocker br(card.rSpin), bg(card.gSpin), bb(card.bSpin);
+                        card.rSpin->setValue(r);
+                        card.gSpin->setValue(g);
+                        card.bSpin->setValue(b);
+                    }
+                    writeWorkFromWheels();
+                    applyLive();
+                });
+        for (QDoubleSpinBox* sp : {card.rSpin, card.gSpin, card.bSpin}) {
+            connect(sp, qOverload<double>(&QDoubleSpinBox::valueChanged), this,
+                    [this, &card, defVal](double) {
+                        if (m_updating) return;
+                        syncCardFromRgb(card, card.rSpin->value(), card.gSpin->value(),
+                                        card.bSpin->value(), defVal);
+                        writeWorkFromWheels();
+                        applyLive();
+                    });
+        }
+        connect(card.resetBtn, &QPushButton::clicked, this, [this, &card, defVal]() {
+            if (!m_clip) return;
+            pushUndo();
+            resetWheelCard(card, defVal);
+            writeWorkFromWheels();
+            applyLive();
+        });
+    };
+    wireCard(m_liftCard,  0.0);
+    wireCard(m_gammaCard, 1.0);
+    wireCard(m_gainCard,  0.0);
 
     if (m_exposure) {
+        auto updateLabels = [this]() {
+            if (m_exposureVal) m_exposureVal->setText(QString::number(m_exposure->value() / 100.0, 'f', 2));
+            if (m_contrastVal) m_contrastVal->setText(QString::number(m_contrast->value()));
+            if (m_saturationVal) m_saturationVal->setText(QString::number(m_saturation->value()));
+            if (m_temperatureVal) m_temperatureVal->setText(QString::number(m_temperature->value()));
+            if (m_tintVal) m_tintVal->setText(QString::number(m_tint->value()));
+            if (m_blendVal) m_blendVal->setText(QStringLiteral("%1%").arg(m_blend->value()));
+        };
         for (QSlider* s : {m_exposure, m_contrast, m_saturation,
                            m_temperature, m_tint, m_blend}) {
-            connect(s, &QSlider::valueChanged, this, [this](int) {
+            connect(s, &QSlider::valueChanged, this, [this, updateLabels](int) {
+                updateLabels();
                 if (m_updating) return;
                 writeWorkFromWheels();
                 applyLive();
             });
+            connect(s, &QSlider::sliderPressed, this, [this]() { pushUndo(); });
         }
     }
 
@@ -127,28 +422,191 @@ void ColorDock::buildUi() {
         });
     }
 
-    m_status = new QLabel(tr("Selecione um clipe na timeline."), this);
-    m_status->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
-    root->addWidget(m_status);
-
     initBuiltInLooks();
     loadUserLooks();
-    setMinimumSize(300, 420);
+    setMinimumSize(320, 380);
+}
+
+void ColorDock::resizeEvent(QResizeEvent* e) {
+    QWidget::resizeEvent(e);
+    if (m_mainSplit) {
+        const auto dir = (width() >= 660) ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+        if (m_mainSplit->direction() != dir)
+            m_mainSplit->setDirection(dir);
+    }
+}
+
+ColorDock::WheelCard ColorDock::buildWheelCard(const QString& title, double defaultVal,
+                                               double yMin, double yMax, QWidget* parent) {
+    WheelCard card;
+    auto* frame = new QFrame(parent);
+    frame->setFrameShape(QFrame::StyledPanel);
+    frame->setStyleSheet(QStringLiteral(
+        "QFrame { background:#1f1f24; border:1px solid #32323a; border-radius:4px; }"
+        "QLabel { border:none; background:transparent; color:#d4d4dc; font-size:11px; }"
+        "QDoubleSpinBox { background:#141418; color:#e4e4ec; border:1px solid #32323a; "
+        "border-radius:2px; padding:1px 3px; font-size:10px; min-width:44px; max-width:52px; }"));
+
+    auto* vl = new QVBoxLayout(frame);
+    vl->setContentsMargins(6, 5, 6, 6);
+    vl->setSpacing(4);
+
+    // Cabeçalho do card: Título + botão ↺
+    auto* hdr = new QHBoxLayout;
+    hdr->setSpacing(4);
+    auto* lbl = new QLabel(title, frame);
+    lbl->setStyleSheet(QStringLiteral("font-weight:bold; font-size:11px; color:#e4e4ec; border:none;"));
+    hdr->addWidget(lbl);
+    hdr->addStretch(1);
+    card.resetBtn = new QPushButton(QStringLiteral("↺"), frame);
+    card.resetBtn->setFixedSize(20, 18);
+    card.resetBtn->setToolTip(tr("Resetar %1").arg(title));
+    card.resetBtn->setStyleSheet(QStringLiteral(
+        "QPushButton { background:#2a2a30; border:1px solid #3a3a44; border-radius:3px; color:#ccc; font-size:11px; }"
+        "QPushButton:hover { background:#35353e; color:#fff; }"));
+    hdr->addWidget(card.resetBtn);
+    vl->addLayout(hdr);
+
+    // Meio: ColorWheel à esquerda + R/G/B numéricos no canto superior direito
+    auto* mid = new QHBoxLayout;
+    mid->setSpacing(4);
+    card.wheel = new ColorWheel(title, frame);
+    card.wheel->setShowTitle(false);
+    mid->addWidget(card.wheel, 1);
+
+    auto* rgbGrid = new QGridLayout;
+    rgbGrid->setSpacing(2);
+    rgbGrid->setContentsMargins(0, 0, 0, 0);
+    auto mkSpin = [&](const QString& ch, int row) -> QDoubleSpinBox* {
+        auto* cl = new QLabel(ch, frame);
+        cl->setStyleSheet(QStringLiteral("color:#9a9aa6; font-size:10px; border:none;"));
+        auto* sp = new QDoubleSpinBox(frame);
+        sp->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        sp->setDecimals(3);
+        sp->setRange(-2.0, 4.0);
+        sp->setSingleStep(0.01);
+        sp->setValue(defaultVal);
+        rgbGrid->addWidget(cl, row, 0, Qt::AlignRight | Qt::AlignVCenter);
+        rgbGrid->addWidget(sp, row, 1);
+        return sp;
+    };
+    card.rSpin = mkSpin(QStringLiteral("R:"), 0);
+    card.gSpin = mkSpin(QStringLiteral("G:"), 1);
+    card.bSpin = mkSpin(QStringLiteral("B:"), 2);
+    rgbGrid->setRowStretch(3, 1);
+    mid->addLayout(rgbGrid);
+    vl->addLayout(mid, 1);
+
+    // Rodapé do card: Y: + slider horizontal + spinbox numérico
+    auto* bot = new QHBoxLayout;
+    bot->setSpacing(4);
+    auto* yLbl = new QLabel(QStringLiteral("Y:"), frame);
+    yLbl->setStyleSheet(QStringLiteral("color:#9a9aa6; font-size:10px; border:none;"));
+    bot->addWidget(yLbl);
+
+    card.ySlider = new QSlider(Qt::Horizontal, frame);
+    card.ySlider->setRange(qRound(yMin * 1000.0), qRound(yMax * 1000.0));
+    card.ySlider->setValue(qRound(defaultVal * 1000.0));
+    bot->addWidget(card.ySlider, 1);
+
+    card.ySpin = new QDoubleSpinBox(frame);
+    card.ySpin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    card.ySpin->setDecimals(3);
+    card.ySpin->setRange(yMin, yMax);
+    card.ySpin->setSingleStep(0.01);
+    card.ySpin->setValue(defaultVal);
+    bot->addWidget(card.ySpin);
+    vl->addLayout(bot);
+
+    // Guarda o frame como parent layout item adicionando ao parent
+    if (parent && parent->layout())
+        parent->layout()->addWidget(frame);
+    return card;
+}
+
+void ColorDock::buildWheelsPane(QWidget* parent) {
+    auto* vl = new QVBoxLayout(parent);
+    vl->setContentsMargins(0, 0, 0, 0);
+    vl->setSpacing(4);
+
+    auto* row = new QHBoxLayout;
+    row->setSpacing(6);
+    auto* rowHost = new QWidget(parent);
+    rowHost->setLayout(row);
+
+    m_liftCard  = buildWheelCard(tr("Lift"),  0.0, -0.5, 0.5, rowHost);
+    m_gammaCard = buildWheelCard(tr("Gamma"), 1.0,  0.2, 2.5, rowHost);
+    m_gainCard  = buildWheelCard(tr("Gain"),  0.0, -0.5, 0.5, rowHost);
+
+    vl->addWidget(rowHost, 1);
 }
 
 void ColorDock::buildTabs() {
     if (!m_tabs) return;
+    auto* curves = new QWidget(m_tabs);
+    buildCurvesTab(curves);
+    m_tabs->addTab(curves, tr("Curvas RGB"));
+
     auto* corr = new QWidget(m_tabs);
     buildCorrectionTab(corr);
     m_tabs->addTab(corr, tr("Correção"));
 
-    auto* wheels = new QWidget(m_tabs);
-    buildWheelsTab(wheels);
-    m_tabs->addTab(wheels, tr("Rodas"));
-
     auto* looks = new QWidget(m_tabs);
     buildLooksTab(looks);
     m_tabs->addTab(looks, tr("Looks"));
+}
+
+void ColorDock::buildCurvesTab(QWidget* parent) {
+    auto* root = new QVBoxLayout(parent);
+    root->setContentsMargins(6, 6, 6, 6);
+    root->setSpacing(4);
+
+    auto* bar = new QHBoxLayout;
+    bar->setSpacing(4);
+    auto* grp = new QButtonGroup(parent);
+    grp->setExclusive(true);
+
+    auto addChBtn = [&](const QString& label, int chId, bool checked) {
+        auto* b = new QPushButton(label, parent);
+        b->setCheckable(true);
+        b->setChecked(checked);
+        b->setFixedHeight(20);
+        grp->addButton(b, chId);
+        bar->addWidget(b);
+    };
+    addChBtn(tr("RGB"), 0, true);
+    addChBtn(tr("R"),   1, false);
+    addChBtn(tr("G"),   2, false);
+    addChBtn(tr("B"),   3, false);
+    bar->addStretch(1);
+
+    auto* resetCurve = new QPushButton(QStringLiteral("↺"), parent);
+    resetCurve->setFixedSize(22, 20);
+    resetCurve->setToolTip(tr("Resetar curva ativa"));
+    bar->addWidget(resetCurve);
+    root->addLayout(bar);
+
+    m_curveWidget = new VegasCurveWidget(parent);
+    root->addWidget(m_curveWidget, 1);
+
+    connect(grp, &QButtonGroup::idClicked, this, [this](int id) {
+        if (m_curveWidget) m_curveWidget->setChannel(VegasCurveWidget::Channel(id));
+    });
+    connect(resetCurve, &QPushButton::clicked, this, [this]() {
+        if (m_curveWidget) m_curveWidget->resetActive();
+    });
+
+    m_curveWidget->onLiveChanged = [this]() {
+        if (m_updating || !m_curveWidget) return;
+        m_work.cgMasterCurve = m_curveWidget->curve(VegasCurveWidget::Master);
+        m_work.cgRCurve      = m_curveWidget->curve(VegasCurveWidget::Red);
+        m_work.cgGCurve      = m_curveWidget->curve(VegasCurveWidget::Green);
+        m_work.cgBCurve      = m_curveWidget->curve(VegasCurveWidget::Blue);
+        applyLive();
+    };
+    m_curveWidget->onCommitted = [this]() {
+        if (!m_updating) pushUndo();
+    };
 }
 
 void ColorDock::buildCorrectionTab(QWidget* parent) {
@@ -158,46 +616,28 @@ void ColorDock::buildCorrectionTab(QWidget* parent) {
 
     auto* basic = new QGroupBox(tr("Básico"), parent);
     auto* bl = new QGridLayout(basic);
-    auto addSlider = [&](int row, const QString& name, QSlider** out,
-                         int lo, int hi, int val) {
+    bl->setSpacing(5);
+    auto addSlider = [&](int row, const QString& name, QSlider** out, QLabel** valLbl,
+                         int lo, int hi, int val, const QString& initTxt) {
         bl->addWidget(new QLabel(name, basic), row, 0);
         auto* s = new QSlider(Qt::Horizontal, basic);
         s->setRange(lo, hi);
         s->setValue(val);
         bl->addWidget(s, row, 1);
+        auto* vl = new QLabel(initTxt, basic);
+        vl->setMinimumWidth(42);
+        vl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        bl->addWidget(vl, row, 2);
         *out = s;
+        *valLbl = vl;
     };
-    addSlider(0, tr("Exposição"),   &m_exposure,   -500, 500, 0);
-    addSlider(1, tr("Contraste"),   &m_contrast,   -100, 100, 0);
-    addSlider(2, tr("Saturação"),   &m_saturation, -100, 100, 0);
-    addSlider(3, tr("Temperatura"), &m_temperature,-100, 100, 0);
-    addSlider(4, tr("Matiz"),       &m_tint,       -100, 100, 0);
-    addSlider(5, tr("Intensidade"), &m_blend,          0, 100, 100);
+    addSlider(0, tr("Exposição"),   &m_exposure,   &m_exposureVal,   -500, 500, 0, QStringLiteral("0.00"));
+    addSlider(1, tr("Contraste"),   &m_contrast,   &m_contrastVal,   -100, 100, 0, QStringLiteral("0"));
+    addSlider(2, tr("Saturação"),   &m_saturation, &m_saturationVal, -100, 100, 0, QStringLiteral("0"));
+    addSlider(3, tr("Temperatura"), &m_temperature,&m_temperatureVal,-100, 100, 0, QStringLiteral("0"));
+    addSlider(4, tr("Matiz"),       &m_tint,       &m_tintVal,       -100, 100, 0, QStringLiteral("0"));
+    addSlider(5, tr("Intensidade"), &m_blend,      &m_blendVal,         0, 100, 100, QStringLiteral("100%"));
     root->addWidget(basic);
-
-    auto* btns = new QHBoxLayout;
-    m_resetBtn = new QPushButton(tr("Resetar grade"), parent);
-    btns->addWidget(m_resetBtn);
-    btns->addStretch(1);
-    root->addLayout(btns);
-    root->addStretch(1);
-}
-
-void ColorDock::buildWheelsTab(QWidget* parent) {
-    auto* root = new QVBoxLayout(parent);
-    root->setContentsMargins(6, 6, 6, 6);
-    root->setSpacing(6);
-
-    auto* wheels = new QGroupBox(tr("Lift / Gamma / Gain"), parent);
-    auto* gl = new QGridLayout(wheels);
-    gl->setSpacing(8);
-    m_lift  = new ColorWheel(tr("LIFT"), wheels);
-    m_gamma = new ColorWheel(tr("GAMMA"), wheels);
-    m_gain  = new ColorWheel(tr("GAIN"), wheels);
-    gl->addWidget(m_lift,  0, 0);
-    gl->addWidget(m_gamma, 0, 1);
-    gl->addWidget(m_gain,  0, 2);
-    root->addWidget(wheels);
     root->addStretch(1);
 }
 
@@ -251,12 +691,39 @@ void ColorDock::refreshFromClip() {
     m_status->setText(tr("Clipe: %1").arg(m_clip->name));
 }
 
+void ColorDock::syncCardFromRgb(WheelCard& card, double r, double g, double b, double) {
+    const double yVal = (r + g + b) / 3.0;
+    const QSignalBlocker bw(card.wheel), bs(card.ySlider), by(card.ySpin);
+    const QSignalBlocker br(card.rSpin), bg(card.gSpin), bb(card.bSpin);
+    card.wheel->setOffset(rgbToOffset(r - yVal, g - yVal, b - yVal));
+    card.ySlider->setValue(qRound(yVal * 1000.0));
+    card.ySpin->setValue(yVal);
+    card.rSpin->setValue(r);
+    card.gSpin->setValue(g);
+    card.bSpin->setValue(b);
+}
+
+void ColorDock::applyCardToRgb(const WheelCard& card, double, double& r, double& g, double& b) {
+    double cr = 0, cg = 0, cb = 0;
+    offsetToRgb(card.wheel->offset(), cr, cg, cb);
+    const double yVal = card.ySpin->value();
+    r = yVal + cr;
+    g = yVal + cg;
+    b = yVal + cb;
+}
+
+void ColorDock::resetWheelCard(WheelCard& card, double defVal) {
+    syncCardFromRgb(card, defVal, defVal, defVal, defVal);
+}
+
 void ColorDock::readWheelsFromWork() {
     m_updating = true;
-    m_lift->setOffset(rgbToOffset(m_work.liftR,  m_work.liftG,  m_work.liftB));
-    m_gamma->setOffset(rgbToOffset(m_work.gammaR - 1.0, m_work.gammaG - 1.0,
-                                   m_work.gammaB - 1.0));
-    m_gain->setOffset(rgbToOffset(m_work.gainR,  m_work.gainG,  m_work.gainB));
+    syncCardFromRgb(m_liftCard,  m_work.liftR,  m_work.liftG,  m_work.liftB,  0.0);
+    syncCardFromRgb(m_gammaCard, m_work.gammaR, m_work.gammaG, m_work.gammaB, 1.0);
+    syncCardFromRgb(m_gainCard,  m_work.gainR,  m_work.gainG,  m_work.gainB,  0.0);
+    if (m_curveWidget)
+        m_curveWidget->setCurves(m_work.cgMasterCurve, m_work.cgRCurve,
+                                 m_work.cgGCurve, m_work.cgBCurve);
     const QSignalBlocker b1(m_exposure), b2(m_contrast), b3(m_saturation);
     const QSignalBlocker b4(m_temperature), b5(m_tint), b6(m_blend);
     m_exposure->setValue(int(std::lround(m_work.cgExposure * 100.0)));
@@ -265,16 +732,22 @@ void ColorDock::readWheelsFromWork() {
     m_temperature->setValue(int(std::lround(m_work.cgTemperature)));
     m_tint->setValue(int(std::lround(m_work.cgTint)));
     m_blend->setValue(int(std::lround(m_work.cgBlend * 100.0)));
+    if (m_exposureVal) m_exposureVal->setText(QString::number(m_work.cgExposure, 'f', 2));
+    if (m_contrastVal) m_contrastVal->setText(QString::number(int(std::lround(m_work.cgContrast))));
+    if (m_saturationVal) m_saturationVal->setText(QString::number(int(std::lround(m_work.cgSaturation))));
+    if (m_temperatureVal) m_temperatureVal->setText(QString::number(int(std::lround(m_work.cgTemperature))));
+    if (m_tintVal) m_tintVal->setText(QString::number(int(std::lround(m_work.cgTint))));
+    if (m_blendVal) m_blendVal->setText(QStringLiteral("%1%").arg(int(std::lround(m_work.cgBlend * 100.0))));
     m_updating = false;
 }
 
 void ColorDock::writeWorkFromWheels() {
-    offsetToRgb(m_lift->offset(),  m_work.liftR, m_work.liftG, m_work.liftB);
-    offsetToRgb(m_gamma->offset(), m_work.gammaR, m_work.gammaG, m_work.gammaB);
-    m_work.gammaR = qBound(0.1, m_work.gammaR + 1.0, 4.0);
-    m_work.gammaG = qBound(0.1, m_work.gammaG + 1.0, 4.0);
-    m_work.gammaB = qBound(0.1, m_work.gammaB + 1.0, 4.0);
-    offsetToRgb(m_gain->offset(),  m_work.gainR, m_work.gainG, m_work.gainB);
+    applyCardToRgb(m_liftCard,  0.0, m_work.liftR,  m_work.liftG,  m_work.liftB);
+    applyCardToRgb(m_gammaCard, 1.0, m_work.gammaR, m_work.gammaG, m_work.gammaB);
+    m_work.gammaR = qBound(0.1, m_work.gammaR, 4.0);
+    m_work.gammaG = qBound(0.1, m_work.gammaG, 4.0);
+    m_work.gammaB = qBound(0.1, m_work.gammaB, 4.0);
+    applyCardToRgb(m_gainCard,  0.0, m_work.gainR,  m_work.gainG,  m_work.gainB);
     m_work.cgExposure   = m_exposure->value() / 100.0;
     m_work.cgContrast   = m_contrast->value();
     m_work.cgSaturation = m_saturation->value();

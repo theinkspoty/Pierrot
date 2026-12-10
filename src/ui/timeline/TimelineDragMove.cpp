@@ -319,6 +319,36 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
             }
             return;
         }
+        if (m_dragMode == TrackHeaderSlider) {
+            if (m_hdrSliderRow < 0) return;
+            QVector<Track>& list = m_hdrSliderAudio ? m_project->audioTracks : m_project->videoTracks;
+            if (m_hdrSliderRow >= list.size()) return;
+            const int ty = m_hdrSliderAudio ? rowY(-1, m_hdrSliderRow) : rowY(m_hdrSliderRow, -1);
+            const QRect sr = headerSliderRect(ty, m_hdrSliderAudio);
+            const double frac = std::clamp(
+                (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
+                0.0, 1.0);
+            Track& tr = list[m_hdrSliderRow];
+            if (m_hdrSliderAudio) {
+                const double v = frac * 2.0;
+                if (std::fabs(tr.volume - v) > 1e-4) {
+                    tr.volume = v;
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                }
+            } else {
+                if (std::fabs(tr.opacity - frac) > 1e-4) {
+                    tr.opacity = frac;
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                }
+            }
+            return;
+        }
         if (m_dragMode == TrackVol) {
             if (m_volRow < 0 || m_volRow >= (int)m_project->audioTracks.size()) return;
             Track& t = m_project->audioTracks[m_volRow];

@@ -253,6 +253,14 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
             else if (b == 6) tr->muted = !tr->muted;       // M (áudio)
             else if (b == 7) tr->solo = !tr->solo;         // S (áudio)
             else if (b == 9) tr->locked = !tr->locked;     // cadeado
+            else if (b == 10) {                            // menu (≡)
+                setTrackSel(brow, baudio);
+                invalidateScene();
+                QContextMenuEvent ce(QContextMenuEvent::Mouse, e->pos(),
+                                     mapToGlobal(e->pos()));
+                contextMenuEvent(&ce);
+                return;
+            }
             // 4=sync lock e 8=record arm: sem backend no modelo (só visuais).
             // Clicar em qualquer botão também seleciona a faixa, respeitando
             // Shift/Ctrl.
@@ -300,6 +308,31 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
         int srow;
         bool saudio;
         if (rowFromY(y, srow, saudio)) {
+            const int rowH = trackH(srow, saudio);
+            const int ty = saudio ? rowY(-1, srow) : rowY(srow, -1);
+            const Track& tr = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
+            const int contentH = rowH - kResizeHandleH;
+            if (!tr.collapsed && contentH >= 42) {
+                const QRect sr = headerSliderRect(ty, saudio);
+                if (sr.contains(e->pos())) {
+                    emit editStart();
+                    m_dragMode = TrackHeaderSlider;
+                    m_hdrSliderRow = srow;
+                    m_hdrSliderAudio = saudio;
+                    const double frac = std::clamp(
+                        (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
+                        0.0, 1.0);
+                    Track& mut = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
+                    if (saudio) mut.volume = frac * 2.0;
+                    else mut.opacity = frac;
+                    setTrackSel(srow, saudio);
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                    return;
+                }
+            }
             if (e->modifiers() & Qt::ControlModifier)
                 toggleTrackSel(srow, saudio);
             else if (e->modifiers() & Qt::ShiftModifier)

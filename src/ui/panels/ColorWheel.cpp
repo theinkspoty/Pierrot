@@ -9,21 +9,9 @@
 #include <QtMath>
 #include <cmath>
 
-namespace {
-constexpr double kTau = 6.283185307179586;
-
-// Matiz (0..360) + saturação (0..1) → RGB puro (s=1,v=1), p/ desenhar o
-// gradiente cônico de fundo da roda.
-QColor hueColor(double deg, int alpha = 255) {
-    QColor c;
-    c.setHsvF(std::fmod(deg / 360.0, 1.0), 1.0, 1.0, alpha / 255.0);
-    return c;
-}
-} // namespace
-
 ColorWheel::ColorWheel(const QString& title, QWidget* parent)
     : QWidget(parent), m_title(title) {
-    setMinimumSize(96, 96);
+    setMinimumSize(88, 88);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setAttribute(Qt::WA_OpaquePaintEvent, false);
 }
@@ -45,13 +33,13 @@ void ColorWheel::setMaster(double m) {
 
 QPointF ColorWheel::puckPos() const {
     const QPointF c(width() * 0.5, height() * 0.5);
-    const double r = qMin(width(), height()) * 0.5 - 10.0;
+    const double r = qMin(width(), height()) * 0.5 - 12.0;
     return c + QPointF(m_offset.x() * r, -m_offset.y() * r); // y tela invertido
 }
 
 void ColorWheel::setFromPos(const QPointF& p) {
     const QPointF c(width() * 0.5, height() * 0.5);
-    const double r = qMin(width(), height()) * 0.5 - 10.0;
+    const double r = qMin(width(), height()) * 0.5 - 12.0;
     double dx = (p.x() - c.x()) / r;
     double dy = -(p.y() - c.y()) / r; // inverte p/ eixo Y lógico p/ cima
     const double len = std::sqrt(dx * dx + dy * dy);
@@ -78,59 +66,58 @@ void ColorWheel::paintEvent(QPaintEvent*) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     const QPointF c(width() * 0.5, height() * 0.5);
-    const double r = qMin(width(), height()) * 0.5 - 6.0;
+    const double outerR = qMin(width(), height()) * 0.5 - 4.0;
+    const double ringW = qBound(5.0, outerR * 0.13, 8.0);
+    const double innerR = outerR - ringW;
 
-    // Fundo cônico: matiz ao redor, saturação radial (neutro no centro).
+    // Anel externo arco-íris (estilo VEGAS Pro Color Grading).
     {
-        QRadialGradient grad(c, r);
-        for (int i = 0; i <= 36; ++i) {
-            const double deg = i * 10.0;
-            grad.setColorAt(deg / 360.0, hueColor(deg, 40));
+        QConicalGradient ringGrad(c, 0.0);
+        for (int i = 0; i <= 12; ++i) {
+            const double t = i / 12.0;
+            QColor hc;
+            hc.setHsvF(t < 1.0 ? t : 0.0, 0.92, 0.98);
+            ringGrad.setColorAt(t, hc);
         }
-        grad.setColorAt(0.0, QColor(40, 40, 44, 255));
-        grad.setColorAt(1.0, hueColor(0, 40));
         p.setPen(Qt::NoPen);
-        p.setBrush(grad);
-        p.drawEllipse(c, r, r);
+        p.setBrush(ringGrad);
+        p.drawEllipse(c, outerR, outerR);
+
+        // Miolo escuro recortado dentro do anel.
+        p.setBrush(QColor(24, 24, 28));
+        p.drawEllipse(c, innerR, innerR);
     }
 
-    // Anel de bordo.
+    // Borda sutil externa e interna do anel.
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(QColor(20, 20, 24), 2.0));
-    p.drawEllipse(c, r, r);
+    p.setPen(QPen(QColor(16, 16, 19), 1.2));
+    p.drawEllipse(c, outerR, outerR);
+    p.setPen(QPen(QColor(45, 45, 52), 1.0));
+    p.drawEllipse(c, innerR, innerR);
 
-    // Cruz do centro (referência de neutro).
-    p.setPen(QPen(QColor(120, 120, 128), 1.0));
-    p.drawLine(QPointF(c.x() - 8, c.y()), QPointF(c.x() + 8, c.y()));
-    p.drawLine(QPointF(c.x(), c.y() - 8), QPointF(c.x(), c.y() + 8));
+    // Cruz central fina (estilo VEGAS).
+    p.setPen(QPen(QColor(58, 58, 66), 1.0));
+    p.drawLine(QPointF(c.x() - innerR + 3, c.y()), QPointF(c.x() + innerR - 3, c.y()));
+    p.drawLine(QPointF(c.x(), c.y() - innerR + 3), QPointF(c.x(), c.y() + innerR - 3));
 
-    // Puck: círculo com contorno, preenchido pela matiz da direção puxada.
+    // Linha guia sutil do centro até o puck quando deslocado.
     const QPointF pk = puckPos();
     const double len = m_offset.length();
-    QColor fill = (len > 0.02f)
-        ? hueColor(std::atan2(-double(m_offset.y()), double(m_offset.x())) * 180.0 / M_PI)
-        : QColor(180, 180, 186);
-    fill.setAlphaF(0.35 + 0.55 * len);
-    p.setPen(QPen(QColor(235, 235, 240), 1.5));
-    p.setBrush(fill);
-    p.drawEllipse(pk, 8.0, 8.0);
+    if (len > 0.02) {
+        p.setPen(QPen(QColor(180, 180, 190, 90), 1.0));
+        p.drawLine(c, pk);
+    }
 
-    // Título.
-    p.setPen(QColor(210, 210, 216));
-    p.setFont(QFont(QStringLiteral("Sans"), 8, QFont::Bold));
-    p.drawText(QRectF(0, height() - 14, width(), 14),
-               Qt::AlignCenter, m_title);
+    // Puck branco nítido estilo VEGAS.
+    p.setPen(QPen(QColor(18, 18, 22), 1.5));
+    p.setBrush(QColor(238, 238, 242));
+    p.drawEllipse(pk, 5.5, 5.5);
 
-    // Indicador de master (brilho) como arco no topo.
-    if (!qFuzzyIsNull(m_master)) {
-        const double frac = (m_master + 1.0) * 0.5; // 0..1
-        QPen mp(QColor(m_master > 0 ? 255 : 90, m_master > 0 ? 235 : 170,
-                       m_master > 0 ? 120 : 255), 3.0);
-        p.setPen(mp);
-        const double span = kTau * 0.25;
-        const double start = -M_PI / 2.0 - span * 0.5;
-        p.drawArc(QRectF(c.x() - r + 2, c.y() - r + 2, (r - 2) * 2, (r - 2) * 2),
-                  int(start * 180.0 / M_PI * 16), int(frac * span * 180.0 / M_PI * 16));
+    if (m_showTitle && !m_title.isEmpty()) {
+        p.setPen(QColor(210, 210, 216));
+        p.setFont(QFont(QStringLiteral("Sans"), 8, QFont::Bold));
+        p.drawText(QRectF(0, height() - 14, width(), 14),
+                   Qt::AlignCenter, m_title);
     }
 }
 
