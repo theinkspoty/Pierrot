@@ -3,6 +3,7 @@
         <file alias="pierrot.ico">imagens/pierrot.ico</file>
         <file alias="pierrot.png">imagens/pierrot-icov9.png</file>
         <file alias="pierrot_banner.png">imagens/pierrot-banner.png</file>
+        <file alias="fx-thumb.png">imagens/pierrot-fx-thumb.png</file>
         <file alias="fx/lainka.ico">imagens/efeitos/Lainka.ico</file>
         <file alias="fx/motion.ico">imagens/efeitos/Motion.ico</file>
         <file alias="fx/focus.ico">imagens/efeitos/Focus.ico</file>
