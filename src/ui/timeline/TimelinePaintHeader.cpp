@@ -55,7 +55,7 @@ static void drawTrackMenuIcon(QPainter& p, const QRect& r, const QColor& c) {
 }
 
 QRect TimelineWidget::headerBtnRect(int y, int slot) const {
-    const int yTop = y + 4;
+    const int yTop = y + 2;
     switch (slot) {
       case 0:  return QRect(kColorStripW + 2, yTop, 12, 18);  // recolher/expandir (fx/mini)
       case 5:  return QRect(kHeaderW - 58, yTop, 18, 18);     // olho (vídeo)
@@ -69,7 +69,7 @@ QRect TimelineWidget::headerBtnRect(int y, int slot) const {
 
 // Nome da faixa na linha 1 — também posiciona o editor inline de nome.
 QRect TimelineWidget::headerNameRect(int y) const {
-    return QRect(kColorStripW + 8, y + 4, kHeaderW - kColorStripW - 8 - 82, 18);
+    return QRect(kColorStripW + 8, y + 2, kHeaderW - kColorStripW - 8 - 82, 16);
 }
 
 // Cadeado na linha 1 (à esquerda do botão ≡).
@@ -81,7 +81,13 @@ QRect TimelineWidget::headerLockRect(int y) const {
 QRect TimelineWidget::headerSliderRect(int y, bool audio) const {
     const int x0 = kColorStripW + 90;
     const int rightMargin = audio ? 30 : 10;
-    return QRect(x0, y + 27, std::max(24, kHeaderW - x0 - rightMargin), 16);
+    return QRect(x0, y + 20, std::max(24, kHeaderW - x0 - rightMargin), 14);
+}
+
+// Slider de Pan na linha 3 (só áudio) — Vol/Pan/Level estilo Vegas.
+QRect TimelineWidget::headerPanRect(int y) const {
+    const int x0 = kColorStripW + 90;
+    return QRect(x0, y + 36, std::max(24, kHeaderW - x0 - 30), 14);
 }
 
 // ── Faixa recolhida (estilo Vegas — print de referência,36px): seta +
@@ -344,7 +350,7 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
     // ── Linha 2: Valor + slider horizontal interativo (Opacidade / Volume) ─
     if (contentH >= 42) {
         const QRect sr = headerSliderRect(y, tr.audio);
-        const QRect vr(kColorStripW + 8, y + 26, sr.left() - (kColorStripW + 10), 18);
+        const QRect vr(kColorStripW + 8, y + 20, sr.left() - (kColorStripW + 10), 14);
 
         QString label, val;
         bool altered = false;
@@ -388,7 +394,9 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         const int fillW = qRound(groove.width() * frac);
         if (fillW > 0) {
             p.setPen(Qt::NoPen);
-            p.setBrush(hidden ? glyphDim : activeBlue);
+            // Preenchimento na COR DA FAIXA (identidade §4.1 — o pedido
+            // "colocar uma cor" de2026-12-10); o estado é o texto em accent.
+            p.setBrush(hidden ? glyphDim : tc);
             p.drawRoundedRect(QRect(groove.left(), groove.top(), fillW, groove.height()), 2, 2);
         }
 
@@ -405,8 +413,8 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             sf.setPointSizeF(6.5);
             p.setFont(sf);
             p.setPen(glyphDim);
-            p.drawText(QRect(kHeaderW - 29, y + 23, 18, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("0"));
-            p.drawText(QRect(kHeaderW - 29, y + 34, 18, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("dB"));
+            p.drawText(QRect(kHeaderW - 29, y + 20, 18, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("0"));
+            p.drawText(QRect(kHeaderW - 29, y + 31, 18, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("dB"));
             p.setFont(basef);
 
             const QRect mr = headerMeterRect(y, rowH);
@@ -419,6 +427,53 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
                     p.drawLine(mr.x(), sy, mr.x() + mr.width(), sy);
             }
         }
+    }
+
+    // ── Linha 3: Pan (só áudio) — Vol/Pan/Level estilo Vegas. Valor no
+    // formato do knob do Mixer (C / L15 / R15) — coerência entre painéis.
+    // Trilho com marca do centro (posição neutra) e cursor claro.
+    if (tr.audio && contentH >= 50) {
+        const QRect pr = headerPanRect(y);
+        const QRect pv(kColorStripW + 8, y + 36, pr.left() - (kColorStripW + 10), 14);
+        const double pan = tr.automationPan(m_playhead);
+        const bool panAltered = std::fabs(pan) > 0.02;
+        const int pc = qRound(std::fabs(pan) * 100.0);
+        const QString pval =
+            pc < 2 ? QStringLiteral("C")
+                   : ((pan < 0 ? QStringLiteral("L") : QStringLiteral("R"))
+                      + QString::number(pc));
+
+        QFont pf = basef;
+        pf.setPointSizeF(7.6);
+        p.setFont(pf);
+        p.setPen(hidden ? themeColors().disabledText : themeColors().iconMuted);
+        const QString plabel = QObject::tr("Pan:") + QStringLiteral(" ");
+        const int plw = p.fontMetrics().horizontalAdvance(plabel);
+        p.drawText(pv, int(Qt::AlignLeft | Qt::AlignVCenter), plabel);
+        pf.setBold(panAltered);
+        p.setFont(pf);
+        p.setPen(!hidden && panAltered ? activeBlue.lighter(120)
+                                       : themeColors().trackLabelText);
+        p.drawText(pv.adjusted(plw, 0, 0, 0), int(Qt::AlignLeft | Qt::AlignVCenter),
+                   pval);
+        p.setFont(basef);
+
+        const int pcy = pr.center().y();
+        const QRect pgr(pr.left() + 5, pcy - 2, std::max(8, pr.width() - 10), 4);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QPen(themeColors().inputBorder, 0.8));
+        p.setBrush(themeColors().trackBg);
+        p.drawRoundedRect(pgr, 2, 2);
+        // Marca do centro (posição neutra do pan).
+        p.setPen(QPen(themeColors().iconMuted, 1));
+        p.drawLine(pgr.left() + pgr.width() / 2, pgr.top() - 1,
+                   pgr.left() + pgr.width() / 2, pgr.bottom() + 1);
+        const double pfrac = std::clamp((pan + 1.0) / 2.0, 0.0, 1.0);
+        const int ptx = pgr.left() + qRound(pgr.width() * pfrac);
+        p.setBrush(hidden ? glyphDim : themeColors().trackLabelText);
+        p.setPen(QPen(themeColors().trackBg, 1.4));
+        p.drawEllipse(QPoint(ptx, pcy), 5, 5);
+        p.setRenderHint(QPainter::Antialiasing, false);
     }
 
     // ── Alça de redimensionamento sutil ──────────────────────────────────

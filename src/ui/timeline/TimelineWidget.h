@@ -432,6 +432,7 @@ private:
     QRect headerLockRect(int y) const;
     QRect headerNameRect(int y) const;
     QRect headerSliderRect(int y, bool audio) const; // slider horizontal Opacidade/Volume
+    QRect headerPanRect(int y) const;                // slider de Pan (linha3, áudio)
     QRect headerMiniNameRect(int y, int rowH) const;   // tira recolhida/baixa
     QRect headerMiniToggleRect(int y, int rowH) const;
     QRect headerMiniLockRect(int y, int rowH) const;
@@ -621,6 +622,7 @@ private:
     double m_volOrig = 1.0;
     int m_hdrSliderRow = -1;
     bool m_hdrSliderAudio = false;
+    bool m_hdrSliderPan = false; // o arraste atual é do Pan (não Vol/Opac)
     QString m_volClip;      // clipe cujo volume está sendo ajustado
     double m_volClipOrig = 1.0;
     int m_volRowOrig = -1;   // faixa de origem ao iniciar ClipVol

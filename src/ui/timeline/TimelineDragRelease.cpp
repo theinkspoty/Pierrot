@@ -130,6 +130,7 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent* e) {
     m_volRow = -1;
     m_hdrSliderRow = -1;
     m_hdrSliderAudio = false;
+    m_hdrSliderPan = false;
     m_volClip.clear();
     m_snapLineX = -1.0; // limpa guia de alinhamento
     m_trimEdgeX = -1.0; // limpa indicador de trim
@@ -197,6 +198,15 @@ void TimelineWidget::mouseDoubleClickEvent(QMouseEvent* e) {
         bool btnAudio;
         if (headerBtnAt(e->pos(), btnRow, btnAudio) >= 0) return;
         const bool mini = tr.collapsed || trackH(row, audio) - kResizeHandleH < 24;
+        // Pan: duplo clique = Centro (mesma clássica do fader).
+        if (!mini && audio && trackH(row, audio) - kResizeHandleH >= 50
+            && headerPanRect(y).contains(e->pos())) {
+            emit editStart();
+            m_project->audioTracks[row].pan = 0.0;
+            invalidateScene();
+            emit modified();
+            return;
+        }
         if (!mini && trackH(row, audio) - kResizeHandleH >= 42
             && headerSliderRect(y, audio).contains(e->pos())) {
             emit editStart();

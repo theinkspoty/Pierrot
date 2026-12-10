@@ -8,6 +8,19 @@
 
 ---
 
+## 🔀 Política de merge (decisão do dono,2026-12-10)
+
+- **0.8.x (main) = SÓ correções de bug** que forem aparecendo — nenhum
+  visual novo entra na linha de patch;
+- **0.9 = visual** (a `feature/aurora`): o visual vive aqui até fechar;
+- **aurora → main: só quando a0.9 fechar** — **branch de longa duração**
+  (don: "vai acabar só lá pro ano que vem; temos tempo") — sem pressa,
+  iteração completa: rascunho → refino → build → print → comita;
+- **main → aurora: puxar quando a0.8 publicar fix** que tocar arquivo
+  compartilhado (Theme.cpp, TimelinePaint*, MainWindow*) — barato agora,
+  evita a reconciliação grande no fim. Se os arquivos não colidirem,
+  nem precisa puxar.
+
 ## 🧭 Constituição visual (palavras do dono,2026-12-09)
 
 > "Todos os detalhes do Vegas são coerente — é isso que vamos fazer no

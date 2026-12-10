@@ -373,12 +373,37 @@ void ColorDock::buildUi() {
 
     if (m_exposure) {
         auto updateLabels = [this]() {
-            if (m_exposureVal) m_exposureVal->setText(QString::number(m_exposure->value() / 100.0, 'f', 2));
-            if (m_contrastVal) m_contrastVal->setText(QString::number(m_contrast->value()));
-            if (m_saturationVal) m_saturationVal->setText(QString::number(m_saturation->value()));
-            if (m_temperatureVal) m_temperatureVal->setText(QString::number(m_temperature->value()));
-            if (m_tintVal) m_tintVal->setText(QString::number(m_tint->value()));
-            if (m_blendVal) m_blendVal->setText(QStringLiteral("%1%").arg(m_blend->value()));
+            // Hierarquia da aurora (ponto único dos6 valores): neutro no
+            // padrão, accent quando alterado.
+            const auto tint = [this](QLabel* l, bool alt) {
+                if (l) l->setStyleSheet(QStringLiteral("color:%1; font-weight:600;")
+                    .arg(alt ? themeColors().accent.name()
+                             : themeColors().trackLabelText.name()));
+            };
+            if (m_exposureVal) {
+                m_exposureVal->setText(QString::number(m_exposure->value() / 100.0, 'f', 2));
+                tint(m_exposureVal, m_exposure->value() != 0);
+            }
+            if (m_contrastVal) {
+                m_contrastVal->setText(QString::number(m_contrast->value()));
+                tint(m_contrastVal, m_contrast->value() != 0);
+            }
+            if (m_saturationVal) {
+                m_saturationVal->setText(QString::number(m_saturation->value()));
+                tint(m_saturationVal, m_saturation->value() != 0);
+            }
+            if (m_temperatureVal) {
+                m_temperatureVal->setText(QString::number(m_temperature->value()));
+                tint(m_temperatureVal, m_temperature->value() != 0);
+            }
+            if (m_tintVal) {
+                m_tintVal->setText(QString::number(m_tint->value()));
+                tint(m_tintVal, m_tint->value() != 0);
+            }
+            if (m_blendVal) {
+                m_blendVal->setText(QStringLiteral("%1%").arg(m_blend->value()));
+                tint(m_blendVal, m_blend->value() != 100);
+            }
         };
         for (QSlider* s : {m_exposure, m_contrast, m_saturation,
                            m_temperature, m_tint, m_blend}) {
@@ -424,7 +449,10 @@ void ColorDock::buildUi() {
 
     initBuiltInLooks();
     loadUserLooks();
-    setMinimumSize(320, 380);
+    // Tamanho mínimo do Technicolor (pedido2026-12-10):320 era pequeno
+    // demais — as rodas/campos entravam um dentro do outro.420×400 cobre
+    // as3 abas (Correção6 linhas, Rodas3 rodas+campos, Curvas180×150).
+    setMinimumSize(420, 400);
 }
 
 void ColorDock::resizeEvent(QResizeEvent* e) {
@@ -627,6 +655,10 @@ void ColorDock::buildCorrectionTab(QWidget* parent) {
         auto* vl = new QLabel(initTxt, basic);
         vl->setMinimumWidth(42);
         vl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        // Valor em destaque (hierarquia da aurora): bold no tom do valor;
+        // o accent quando alterado vem do updateLabels (ponto único).
+        vl->setStyleSheet(QStringLiteral("color:%1; font-weight:600;")
+                              .arg(themeColors().trackLabelText.name()));
         bl->addWidget(vl, row, 2);
         *out = s;
         *valLbl = vl;

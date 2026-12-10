@@ -324,12 +324,23 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
             QVector<Track>& list = m_hdrSliderAudio ? m_project->audioTracks : m_project->videoTracks;
             if (m_hdrSliderRow >= list.size()) return;
             const int ty = m_hdrSliderAudio ? rowY(-1, m_hdrSliderRow) : rowY(m_hdrSliderRow, -1);
-            const QRect sr = headerSliderRect(ty, m_hdrSliderAudio);
+            // Pan usa o retângulo da linha3; Vol/Opac o da linha2.
+            const QRect sr = m_hdrSliderPan ? headerPanRect(ty)
+                                            : headerSliderRect(ty, m_hdrSliderAudio);
             const double frac = std::clamp(
                 (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
                 0.0, 1.0);
             Track& tr = list[m_hdrSliderRow];
-            if (m_hdrSliderAudio) {
+            if (m_hdrSliderPan) {
+                const double nv = frac * 2.0 - 1.0;
+                if (std::fabs(tr.pan - nv) > 1e-4) {
+                    tr.pan = nv;
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                }
+            } else if (m_hdrSliderAudio) {
                 const double v = frac * 2.0;
                 if (std::fabs(tr.volume - v) > 1e-4) {
                     tr.volume = v;

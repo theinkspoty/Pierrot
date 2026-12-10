@@ -1060,6 +1060,34 @@ QString flatControlStyleSheet(AppTheme theme) {
             background: %11; color: %12;
         }
 
+        /* ── Padrão de slider (Vol/Pan/Level + Technicolor + Pantalone) ──
+           Trilho escuro, preenchimento em accent, cursor claro com borda —
+           a mesma cara do slider do cabeçalho (2026-12-10). */
+        QSlider::groove:horizontal {
+            height: 4px; background: %24; border-radius: 2px;
+        }
+        QSlider::sub-page:horizontal {
+            background: %21; border-radius: 2px;
+        }
+        QSlider::add-page:horizontal {
+            background: transparent;
+        }
+        QSlider::handle:horizontal {
+            background: %2; border: 1px solid %10;
+            width: 11px; height: 14px; margin: -5px 0; border-radius: 3px;
+        }
+        QSlider::handle:horizontal:hover { border-color: %21; }
+        QSlider::groove:vertical {
+            width: 4px; background: %24; border-radius: 2px;
+        }
+        QSlider::sub-page:vertical {
+            background: %21; border-radius: 2px;
+        }
+        QSlider::handle:vertical {
+            background: %2; border: 1px solid %10;
+            width: 14px; height: 11px; margin: 0 -5px; border-radius: 3px;
+        }
+
         QScrollBar:vertical { background: %24; width: 10px; margin: 0; }
         QScrollBar::handle:vertical {
             background: %25; min-height: 24px; border-radius: 2px; margin: 1px;

@@ -313,12 +313,35 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
             const Track& tr = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
             const int contentH = rowH - kResizeHandleH;
             if (!tr.collapsed && contentH >= 42) {
+                // Pan (linha3, áudio): mesmo mecanismo, propriedade outra.
+                if (saudio) {
+                    const QRect pr = headerPanRect(ty);
+                    if (pr.contains(e->pos())) {
+                        emit editStart();
+                        m_dragMode = TrackHeaderSlider;
+                        m_hdrSliderRow = srow;
+                        m_hdrSliderAudio = true;
+                        m_hdrSliderPan = true;
+                        const double pfrac = std::clamp(
+                            (e->pos().x() - (pr.left() + 4)) / double(std::max(8, pr.width() - 8)),
+                            0.0, 1.0);
+                        Track& mut = m_project->audioTracks[srow];
+                        mut.pan = pfrac * 2.0 - 1.0;
+                        setTrackSel(srow, true);
+                        refreshView();
+                        update();
+                        m_geometryChangedDuringDrag = true;
+                        emit clipGeometryChanged();
+                        return;
+                    }
+                }
                 const QRect sr = headerSliderRect(ty, saudio);
                 if (sr.contains(e->pos())) {
                     emit editStart();
                     m_dragMode = TrackHeaderSlider;
                     m_hdrSliderRow = srow;
                     m_hdrSliderAudio = saudio;
+                    m_hdrSliderPan = false;
                     const double frac = std::clamp(
                         (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
                         0.0, 1.0);
