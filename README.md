@@ -5,7 +5,7 @@
   <img src="imagens/pierrot-icov9.png" alt="Pierrot" width="140">
 
   # Pierrot
-  **0.8 alpha**
+  **0.9 alpha**
 
   Editor de vídeo simples para Linux — workflow rápido, sem complexidade.
 
