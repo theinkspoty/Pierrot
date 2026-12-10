@@ -151,16 +151,15 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     connect(m_loopBtn, &QToolButton::toggled, this, &PreviewWidget::setLoopEnabled);
 
     // Contador de tempo estilo Premiere (timecode do Program Monitor): fonte
-    // mono, azul sobre fundo quase preto, cantos quadrados — a assinatura
-    // visual do monitor do Premiere. As cores vêm dos tokens para respeitar o
-    // tema claro/escuro, como o resto do preview. Fica flutuando sobre o canto
-    // inferior-esquerdo da área de vídeo (posicionado no resizeEvent).
+    // mono, azul, cantos quadrados — a assinatura visual do monitor. Na
+    // reforma2026-12-09 ele foi para o CENTRO da barra de transporte em
+    // tamanho grande (escala px), como no mockup.
     m_timeLabel = new QLabel(tr("00:00:00:00"), this);
     m_timeLabel->setAlignment(Qt::AlignCenter);
     m_timeLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     QFont tcFont = m_timeLabel->font();
     tcFont.setFamily(QStringLiteral("Consolas, Menlo, DejaVu Sans Mono, monospace"));
-    tcFont.setPointSize(ThemeFont::lgPt);
+    tcFont.setPixelSize(ThemeFont::xl);
     tcFont.setBold(true);
     m_timeLabel->setFont(tcFont);
     refreshTimeLabelStyle();
@@ -263,9 +262,11 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     bar->addWidget(m_playBtn);
     bar->addWidget(m_stepFwdBtn);
     bar->addWidget(m_loopBtn);
-    bar->addSpacing(12);
-    // Timecode: entre o transporte e o cluster da direita.
+    bar->addStretch(1);
+    // Timecode GRANDE no centro (reforma2026-12-09): transporte à esquerda,
+    // tempo ao centro, visualização à direita.
     bar->addWidget(m_timeLabel);
+    bar->addStretch(1);
     // Mini-scopes no Program Monitor (Lumetri Premiere): waveform compacto.
     m_miniScope = new ScopeWidget(this);
     m_miniScope->setMode(ScopeWidget::Waveform);
@@ -291,8 +292,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
         update();
     });
     bar->addWidget(m_gridBtn);
-    // Cluster direito do rodapé: margens → qualidade → zoom → tela cheia.
-    bar->addWidget(m_qualityBtn);
+    // (A qualidade saiu daqui: agora mora na linha de info, embaixo.)
 
     // Atalho Ctrl+G para alternar a grade.
     auto* gridShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_G), this);
@@ -326,6 +326,29 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     m_scrubBar = new MonitorScrubBar(this);
     lay->addWidget(m_scrubBar);
     lay->addWidget(m_bottomBar);
+    // Linha de info (reforma2026-12-09 — mockup): formato do projeto à
+    // esquerda ("1920×1080 · 30p"), qualidade do preview à direita —
+    // descarrega a barra de transporte.
+    auto* infoBar = new QWidget(this);
+    infoBar->setObjectName(QStringLiteral("pmInfoBar"));
+    infoBar->setFixedHeight(22);
+    auto* infoLay = new QHBoxLayout(infoBar);
+    infoLay->setContentsMargins(8, 0, 8, 0);
+    infoLay->setSpacing(6);
+    m_formatLabel = new QLabel(this);
+    m_formatLabel->setStyleSheet(
+        QStringLiteral("QLabel{color:%1;}").arg(themeColors().monitorLabel.name()));
+    infoLay->addWidget(m_formatLabel);
+    infoLay->addStretch(1);
+    infoLay->addWidget(m_qualityBtn);
+    infoBar->setStyleSheet(QStringLiteral(
+        "QWidget#pmInfoBar{background:%1;border-top:1px solid %2;}"
+        "QToolButton{border:none;border-radius:4px;background:transparent;"
+        " color:%3;}"
+        "QToolButton:hover{background:%4;}")
+        .arg(themeColors().base.name(), themeColors().trackBorder.name(),
+             themeColors().text.name(), hoverBg.name(QColor::HexArgb)));
+    lay->addWidget(infoBar);
 
     // Preferências do monitor (zoom/qualidade/margens) persistem entre
     // sessões — antes eram esquecidas ao fechar o app.
@@ -542,6 +565,15 @@ void PreviewWidget::updateProgramLabel() {
     const QString nome =
         (m_project && !m_project->name.isEmpty()) ? m_project->name : tr("Sem projeto");
     m_programLabel->setText(tr("Program: %1").arg(nome));
+    // Linha de info (mockup2026-12-09): formato do projeto ao lado da
+    // qualidade — dado puro, sem tradução.
+    if (m_formatLabel) {
+        m_formatLabel->setText(m_project
+            ? QStringLiteral("%1×%2 · %3p")
+                  .arg(m_project->width).arg(m_project->height)
+                  .arg(m_project->fps)
+            : QString());
+    }
 }
 
 // "HH:MM:SS:FF / HH:MM:SS:FF": posição atual / duração da sequência, como no

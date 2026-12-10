@@ -8,6 +8,24 @@
 
 ---
 
+## 🧭 Constituição visual (palavras do dono,2026-12-09)
+
+> "Todos os detalhes do Vegas são coerente — é isso que vamos fazer no
+> Pierrot: criar a personalidade dele, refinar até estar coerente, **nada
+> parecer gambiarra ou temporário**. Colorido e chamativo, mas amigável
+> aos novos usuários. A aparência é o que chama usuário, e o que o
+> usuário gama é **coerência**."
+
+Diretrizes de execução:
+1. **Nada temporário** — se existe, foi desenhado (sem remendo);
+2. **Coerência acima de tudo** — mesma escala, mesma cor, mesma
+   história em todo canto da UI;
+3. **Colorido e chamativo, mas amigável** — cor informa (identidade de
+   faixa/propriedade), não decora;
+4. Detalhe minúsculo importa — o usuário vai olhar cada um.
+
+---
+
 ## 🏁 Marco alcançado: release `Pierrot 0.8.0alpha` PUBLICADA
 
 - Tag `v0.8.0alpha` em `21c2b0f` (PR #17 mesclado, CI verde,23/23 testes);

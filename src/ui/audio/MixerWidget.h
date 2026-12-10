@@ -38,12 +38,17 @@ public:
     void setLevel(float rms); // 0..1 (linear)
     QSize sizeHint() const override { return QSize(11, 180); }
     QSize minimumSizeHint() const override { return QSize(9, 60); }
+signals:
+    // Texto do chip de leitura (nível em dB, ou "CLIP" quando pico >= -0.1).
+    // O strip renderiza num label próprio — o meter é fino demais pro texto.
+    void readoutChanged(const QString& text, bool clip);
 protected:
     void paintEvent(QPaintEvent*) override;
 private:
     float m_db = -60.0f;
     float m_peakDb = -60.0f;
     QElapsedTimer m_peakTimer;
+    QString m_lastReadout; // dedupe do sinal
 };
 
 // ── Escala em dB (0..-54) colada à direita do VU meter ──────────────
@@ -122,7 +127,9 @@ class MixerStrip : public QWidget {
     Q_OBJECT
 public:
     MixerStrip(const QString& name, int trackIndex, bool isAudio,
-               bool isMaster = false, QWidget* parent = nullptr);
+               bool isMaster = false,
+               const QColor& bandColor = QColor(),
+               QWidget* parent = nullptr);
     void setVolume(double vol);   // 0..2
     void setPan(double pan);      // -1..+1
     void setMuted(bool m);
@@ -153,12 +160,18 @@ signals:
     void panReleased(int trackIndex, bool isAudio);
     // Botão de automação clicado: alterna armed e emite o modo resultante.
     void automationToggled(int trackIndex, bool isAudio, bool armed, int mode);
+protected:
+    // Card arredondado + banda de cor pintados (cantos não recortam filhos
+    // via QSS — por isso o fundo é paint, não stylesheet).
+    void paintEvent(QPaintEvent*) override;
 private:
     int m_trackIndex;
     bool m_isAudio;
     bool m_isMaster;
+    QColor m_bandColor;        // cor da faixa (master = tom neutro)
     FaderSlider* m_fader = nullptr;
     QLabel* m_volLabel = nullptr;
+    QLabel* m_levelLabel = nullptr; // chip dB / CLIP
     PanKnob* m_panKnob = nullptr;
     QPushButton* m_muteBtn = nullptr;
     QPushButton* m_soloBtn = nullptr;

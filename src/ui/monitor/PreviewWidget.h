@@ -263,6 +263,7 @@ private:
     QToolButton* m_fullscreenBtn = nullptr;
     MonitorScrubBar* m_scrubBar = nullptr; // faixa sob o vídeo (arrastável)
     QLabel* m_programLabel = nullptr; // "Program: <nome da sequência>"
+    QLabel* m_formatLabel = nullptr;  // "1920×1080 · 30p" (linha de info)
     QIcon m_playIcon;
     QIcon m_pauseIcon;
     QRect m_videoRect;

@@ -4,6 +4,7 @@
 // Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
 
 #include "ui/audio/MixerWidget.h"
+#include "ui/timeline/TimelinePaintPriv.h"
 #include "ui/core/Theme.h"
 #include "ui/monitor/PreviewWidget.h"
 #include "colombina/models/Project.h"
@@ -32,10 +33,12 @@
 namespace MixerTheme {
     static const QColor bgDark{0x1a, 0x1a, 0x1a};    // fundo do painel
     static const QColor stripBg{0x24, 0x24, 0x24};    // fundo do strip (#24)
+    static const QColor masterBg{0x1c, 0x1c, 0x1c};   // master (mais escuro)
     static const QColor separator{0x32, 0x32, 0x32};  // linha à direita do strip
     static const QColor btnBorder{0x4a, 0x4a, 0x4a};  // borda dos botões M/S/fx
     static const QColor textMain{0xd1, 0xd1, 0xd1};
     static const QColor textDim{0x82, 0x82, 0x82};
+    static const QColor scaleText{0x9c, 0x9c, 0x9c};  // números da escala dB
     static const QColor accent{0x2f, 0x6b, 0xdf};     // destaque do cap quando tocado
     static const QColor capIdle{0xe0, 0xe0, 0xe0};    // cap do fader em repouso
     static const QColor grooveBg{0x10, 0x10, 0x10};   // canal do fader
@@ -119,8 +122,9 @@ void VuMeter::setLevel(float rms) {
     float clamped = std::clamp(rms, 0.0f, 1.0f);
     float db = (clamped < 1e-6f) ? -60.0f : 20.0f * std::log10(clamped);
     db = std::max(db, -60.0f);
-    if (std::fabs(db - m_db) < 0.05f) return;
-    m_db = db;
+
+    // Pico SEMPRE atualiza (antes do early-return): com nível estável a
+    // decadência não rodava e o pico/CLIP travavam no valor antigo.
     if (db >= m_peakDb - 0.02f) {
         m_peakDb = db;
         m_peakTimer.restart();
@@ -128,6 +132,20 @@ void VuMeter::setLevel(float rms) {
         // Decadência do pico: ~6 dB/s (como o filmcraft).
         m_peakDb = std::max(-60.0f, m_peakDb - 6.0f * 0.033f);
     }
+
+    // Chip de leitura no strip (nível em dB, ou CLIP em vermelho) — só
+    // emite quando o texto muda.
+    const bool clipNow = m_peakDb >= -0.1f;
+    const QString txt = clipNow ? QStringLiteral("CLIP")
+                       : (db <= -59.5f ? QStringLiteral("-∞")
+                                       : QStringLiteral("%1 dB").arg(db, 0, 'f', 1));
+    if (txt != m_lastReadout) {
+        m_lastReadout = txt;
+        emit readoutChanged(txt, clipNow);
+    }
+
+    if (std::fabs(db - m_db) < 0.05f) { update(); return; }
+    m_db = db;
     update();
 }
 
@@ -152,49 +170,28 @@ void VuMeter::paintEvent(QPaintEvent*) {
                 + (MixerTheme::meterGreenB.blueF() - MixerTheme::meterGreenA.blueF()) * k);
     };
 
-    // Clip light (4px no topo).
-    QColor clipCol = (m_peakDb >= -0.1f) ? MixerTheme::danger : MixerTheme::darkSeg;
-    p.fillRect(QRect(r.x(), r.y(), w, 4), clipCol);
-
-    // Fundo da barra.
-    const QRect bar(r.x(), r.y() + 6, w, r.height() - 6);
+    // Barra cheia (o chip de leitura dB/CLIP mora no strip — readoutChanged;
+    // a antiga luz de clip de4px no topo foi substituída pelo chip "CLIP").
+    const QRect bar = r;
     p.fillRect(bar, MixerTheme::vuBg);
 
-    // Escala SEMPRE acesa (estilo Vegas/Premiere — pedido2026-12-09:
-    // "mixer ainda precisa melhorar a aparência"): o degradê completo em
-    // tom apagado arma o meter em repouso; o sinal ativo pinta por cima
-    // em brilho total. Sem isto o mixer parecia desligado em edição.
-    {
-        const int n = 30;
-        for (int i = 0; i < n; ++i) {
-            const float f0 = float(i) / n;
-            const float f1 = float(i + 1) / n;
-            const int y1 = bar.bottom() - int(f0 * bar.height());
-            const int y0 = bar.bottom() - int(f1 * bar.height());
-            if (y0 >= y1) continue;
-            QColor c = ramp(f1);
-            c.setAlpha(56);
-            p.fillRect(QRect(r.x(), y0, w, y1 - y0), c);
-        }
-    }
-
-    // Barra contínua com gradiente (Premiere: verde → amarelo → vermelho).
+    // Escala em SEGMENTOS (LED de hardware — mockup2026-12-09): blocos com
+    // gap; abaixo do sinal em cor cheia, acima em tom apagado (escala
+    // sempre acesa, como no resto do mixer).
+    const int seg = 6, gap = 2;
     const float level = meterNormDb(m_db);
-    const float bh = bar.height() * level;
-    if (bh > 0.0f) {
-        const int n = 30;
-        for (int i = 0; i < n; ++i) {
-            const float f0 = float(i) / n;
-            const float f1 = float(i + 1) / n;
-            if (f0 * bar.height() > bh) break;
-            const int y1 = bar.bottom() - int(f0 * bar.height());
-            const int y0 = bar.bottom() - qMin(int(f1 * bar.height()), int(bh));
-            if (y0 >= y1) continue;
-            p.fillRect(QRect(r.x(), y0, w, y1 - y0), ramp(f1));
-        }
+    for (int i = 0; ; ++i) {
+        const int y0 = bar.bottom() - (i + 1) * seg - i * gap + 1;
+        if (y0 < bar.top() - seg) break;
+        const float midF =
+            float(i * (seg + gap) + seg * 0.5f) / float(bar.height());
+        QColor c = ramp(midF);
+        if (midF > level) c.setAlpha(56);
+        const int y0c = std::max(y0, int(bar.top()));
+        p.fillRect(QRect(r.x(), y0c, w, (y0 + seg) - y0c), c);
     }
 
-    // Linha de pico (amarela; vermelha quando perto do clip).
+    // Linha de pico (hold; vermelha perto do clip).
     const float peakY = bar.bottom() - bar.height() * meterNormDb(m_peakDb);
     if (m_peakDb > -60.0f) {
         p.setPen(m_peakDb > -0.5f ? MixerTheme::danger : MixerTheme::meterYellow);
@@ -212,7 +209,7 @@ void MeterScale::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, false);
     p.setFont(smallFont());
-    p.setPen(MixerTheme::textDim);
+    p.setPen(MixerTheme::scaleText);
 
     const int H = height();
     const double top = 6.0;
@@ -251,33 +248,50 @@ void PanKnob::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QPointF c(width() / 2.0, 14.0);
-    const double radius = 13.0;
+    const double radius = 12.0;
+    const QRectF arcRect(c.x() - radius, c.y() - radius, radius * 2, radius * 2);
 
-    // Anel.
-    const QColor ring = m_dragging ? MixerTheme::accent : MixerTheme::knobRing;
-    p.setPen(QPen(ring, 2.0));
-    p.setBrush(Qt::NoBrush);
-    p.drawEllipse(c, radius, radius);
+    // Trilha circular com gap embaixo (270° — estilo mockup/plugin).
+    p.setPen(QPen(MixerTheme::darkSeg, 3.0, Qt::SolidLine, Qt::RoundCap));
+    p.drawArc(arcRect, -45 * 16, 270 * 16);
 
-    // Ponteiro do centro até a borda. Pan 0 aponta para cima; L → -135°.
-    const double ang = m_pan * 135.0 * M_PI / 180.0;
-    const QPointF p2(c.x() + radius * std::sin(ang), c.y() - radius * std::cos(ang));
-    p.setPen(QPen(ring, 2.0, Qt::SolidLine, Qt::RoundCap));
-    p.drawLine(c, p2);
+    // Arco ativo do topo até a posição do pan (+ direita, - esquerda).
+    if (std::fabs(m_pan) > 0.005) {
+        p.setPen(QPen(MixerTheme::accent, 3.0, Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(arcRect, 90 * 16, int(-m_pan * 135.0 * 16.0));
+    }
+
+    // Ponteiro radial (pan0 = topo; +135° =4:30, casando com o arco).
+    const double rad = qDegreesToRadians(90.0 - m_pan * 135.0);
+    const QColor ptr = m_dragging ? MixerTheme::accent : MixerTheme::capIdle;
+    p.setPen(QPen(ptr, 2.0, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(c, QPointF(c.x() + std::cos(rad) * radius * 0.8,
+                          c.y() - std::sin(rad) * radius * 0.8));
 
     // Ponto central.
     p.setBrush(MixerTheme::capFill);
     p.setPen(Qt::NoPen);
-    p.drawEllipse(c, 2.4, 2.4);
+    p.drawEllipse(c, 2.2, 2.2);
 
     // Rótulos L / R.
-    p.setPen(MixerTheme::textDim);
+    p.setPen(MixerTheme::scaleText);
     p.setFont(smallFont());
     p.drawText(QRectF(0, 26, 16, 12), Qt::AlignCenter, QStringLiteral("L"));
     p.drawText(QRectF(width() - 16, 26, 16, 12), Qt::AlignCenter, QStringLiteral("R"));
 
-    // Valor numérico (percentual), como o filmcraft.
-    p.drawText(QRectF(0, 36, width(), 8), Qt::AlignCenter, QString::number(qRound(m_pan * 100)));
+    // Valor SEMPRE visível (mockup2026-12-09): centro = "C" neutro
+    // (sem falso "0 dB" ao lado da escala); fora do centro = L15/R15 em
+    // accent — mesma hierarquia do fader.
+    const int pc = qRound(std::fabs(m_pan) * 100.0);
+    if (pc < 2) {
+        p.setPen(MixerTheme::textDim);
+        p.drawText(QRectF(0, 36, width(), 8), Qt::AlignCenter, QStringLiteral("C"));
+    } else {
+        p.setPen(MixerTheme::accent);
+        const QString t = (m_pan < 0 ? QStringLiteral("L") : QStringLiteral("R"))
+                          + QString::number(pc);
+        p.drawText(QRectF(0, 36, width(), 8), Qt::AlignCenter, t);
+    }
 }
 
 void PanKnob::mousePressEvent(QMouseEvent* e) {
@@ -293,7 +307,9 @@ void PanKnob::mouseMoveEvent(QMouseEvent* e) {
     // Incremental (dx - dy), como o filmcraft.
     const QPoint d = e->pos() - m_lastPos;
     m_lastPos = e->pos();
-    const double np = std::clamp(m_pan + (d.x() - d.y()) * 0.01, -1.0, 1.0);
+    // Shift = fino (5× menos sensível) — arraste diagonal.
+    const double sens = (e->modifiers() & Qt::ShiftModifier) ? 0.002 : 0.01;
+    const double np = std::clamp(m_pan + (d.x() - d.y()) * sens, -1.0, 1.0);
     if (np != m_pan) {
         m_pan = np;
         update();
@@ -371,10 +387,10 @@ void FaderSlider::paintEvent(QPaintEvent*) {
                nullptr);
     for (double db : { -96.0, -60.0, -40.0, -30.0, -20.0, -12.0, -6.0, 0.0, 6.0, 15.0 }) {
         const double yy = dbToYPos(db);
-        p.setPen(MixerTheme::textDim);
+        p.setPen(MixerTheme::scaleText);
         const QString label = (db <= -96.0) ? QStringLiteral("-∞") : QString::number(int(db));
         p.drawText(QRectF(0, yy - 5, kScaleRight, 10), Qt::AlignRight | Qt::AlignVCenter, label);
-        p.setPen(MixerTheme::textDim);
+        p.setPen(MixerTheme::scaleText);
         p.drawLine(kTick0, int(yy), kTick1, int(yy));
     }
 
@@ -465,26 +481,50 @@ void FaderSlider::wheelEvent(QWheelEvent* e) {
 // MixerStrip — canal individual
 // ══════════════════════════════════════════════════════════════════════
 
+// Valor do fader em CAIXA (mockup2026-12-09): tom neutro em0dB
+// (referência), accent quando alterado — hierarquia de leitura.
+static QString volLabelStyle(bool altered) {
+    return QStringLiteral(
+               "color:%1; font-size:9px; background:%2; border:1px solid %3;"
+               " border-radius:4px; padding:2px 0px;")
+        .arg(altered ? MixerTheme::accent.name() : MixerTheme::textMain.name(),
+             MixerTheme::grooveBg.name(), MixerTheme::separator.name());
+}
+
+// Chip de leitura do sinal (nível em dB; CLIP em vermelho).
+static QString levelChipStyle(bool clip) {
+    return QStringLiteral(
+               "color:%1; font-size:9px; background:%2; border:1px solid %3;"
+               " border-radius:3px; padding:1px 6px;")
+        .arg(clip ? QStringLiteral("#ffffff") : MixerTheme::scaleText.name(),
+             clip ? MixerTheme::danger.name() : MixerTheme::grooveBg.name(),
+             clip ? MixerTheme::danger.name() : MixerTheme::separator.name());
+}
+
 MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
-                       bool isMaster, QWidget* parent)
+                       bool isMaster, const QColor& bandColor,
+                       QWidget* parent)
     : QWidget(parent), m_trackIndex(trackIndex), m_isAudio(isAudio),
-      m_isMaster(isMaster)
+      m_isMaster(isMaster),
+      m_bandColor(isMaster ? MixerTheme::scaleText : bandColor)
 {
-    // Fundo flat + separador à direita; botões discretos quando inativos.
+    // Reformulação em CARD (mockup2026-12-09): fundo, borda arredondada e
+    // banda de cor são PINTADOS no paintEvent (cantos não recortam filhos
+    // via QSS). Aqui ficam só os botões — idle discreto, ativo aceso.
     setStyleSheet(QStringLiteral(
-        "MixerStrip { background-color: %1; border-right: 1px solid %2; }"
-        "QPushButton { background-color: transparent; color: %3;"
-        "  border: 1px solid %4; border-radius: 2px; font-size:9px;"
+        "QPushButton { background-color: transparent; color: %1;"
+        "  border: 1px solid %2; border-radius: 2px; font-size:9px;"
         "  font-weight: bold; padding: 0; }"
-    ).arg(MixerTheme::stripBg.name(), MixerTheme::separator.name(),
-          MixerTheme::textMain.name(), MixerTheme::btnBorder.name()));
-    // Faixas: largura do filmcraft (~98px) para áudio/master que têm escala;
-    // de vídeo, mais estreitas (sem escala de meter).
-    setFixedWidth(isMaster || isAudio ? 100 : 74);
+    ).arg(MixerTheme::textDim.name(), MixerTheme::btnBorder.name()));
+    // Largura do filmcraft; vídeo (sem escala) é mais estreito.
+    setFixedWidth(isMaster || isAudio ? 110 : 74);
 
     auto* lay = new QVBoxLayout(this);
-    lay->setContentsMargins(3, 3, 3, 3);
+    // topo6: a banda de cor (5px) é pintada pelo paintEvent.
+    lay->setContentsMargins(3, 6, 3, 3);
     lay->setSpacing(2);
+
+    // (A banda de cor é pintada no paintEvent — m_bandColor.)
 
     // Nome da faixa.
     auto* nameLabel = new QLabel(isMaster ? tr("Mix") : name);
@@ -515,7 +555,8 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
         });
     }
 
-    // Botões M / S / R (só em faixas) — acima do fader, como no filmcraft.
+    // Botões M / S / R em LINHA (volta da coluna — mockup: com cards mais
+    // altos, a linha horizontal sobra espaço e o topo fica simétrico).
     if (!isMaster) {
         auto* btnRow = new QHBoxLayout;
         btnRow->setSpacing(2);
@@ -570,6 +611,18 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
         });
     }
 
+    // Chip de leitura do sinal (nível em dB ou CLIP) — alinhado à direita,
+    // acima do fader/meter (mockup). Alimentado por VuMeter::readoutChanged.
+    {
+        auto* chipRow = new QHBoxLayout;
+        chipRow->setContentsMargins(0, 2, 0, 0);
+        chipRow->addStretch(1);
+        m_levelLabel = new QLabel(QStringLiteral("-∞"));
+        m_levelLabel->setStyleSheet(levelChipStyle(false));
+        chipRow->addWidget(m_levelLabel);
+        lay->addLayout(chipRow);
+    }
+
     // Fader à esquerda, VU + escala à direita.
     auto* meterFaderRow = new QHBoxLayout;
     meterFaderRow->setSpacing(2);
@@ -582,21 +635,30 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
 
     m_meter = new VuMeter;
     m_meter->setFixedWidth(11);
-    meterFaderRow->addWidget(m_meter, 0, Qt::AlignVCenter);
+    // Meter e escala em altura TOTAL (antes AlignVCenter = flutuavam no
+    // meio com buraco embaixo — pedido: estender a faixa até o -60).
+    meterFaderRow->addWidget(m_meter);
 
     m_meterScale = (isAudio || isMaster) ? new MeterScale : nullptr;
     if (m_meterScale) {
         m_meterScale->setFixedWidth(24);
-        meterFaderRow->addWidget(m_meterScale, 0, Qt::AlignVCenter);
+        meterFaderRow->addWidget(m_meterScale);
     }
 
     lay->addLayout(meterFaderRow, 1);
 
-    // Label de volume em dB.
+    // Chip de leitura → label (nível em dB / CLIP em vermelho).
+    connect(m_meter, &VuMeter::readoutChanged, this,
+            [this](const QString& t, bool clip) {
+                if (!m_levelLabel) return;
+                m_levelLabel->setText(t);
+                m_levelLabel->setStyleSheet(levelChipStyle(clip));
+            });
+
+    // Label de volume em dB (caixa com o valor do fader).
     m_volLabel = new QLabel(QStringLiteral("0.0 dB"));
     m_volLabel->setAlignment(Qt::AlignCenter);
-    m_volLabel->setStyleSheet(QStringLiteral("color: %1; font-size:9px;")
-                                  .arg(MixerTheme::textDim.name()));
+    m_volLabel->setStyleSheet(volLabelStyle(false));
     m_volLabel->setMaximumHeight(13);
     lay->addWidget(m_volLabel);
 
@@ -607,6 +669,7 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
         const double db = volToDb(vol);
         m_volLabel->setText(QStringLiteral("%1 dB")
                                 .arg(db > -90.0 ? QString::number(db, 'f', 1) : QStringLiteral("-∞")));
+        m_volLabel->setStyleSheet(volLabelStyle(std::fabs(db) > 0.05));
         emit volumeChanged(m_trackIndex, m_isAudio, vol);
     });
 
@@ -623,6 +686,31 @@ MixerStrip::MixerStrip(const QString& name, int trackIndex, bool isAudio,
     m_volLabel->setText(QStringLiteral("%1 dB").arg(initDb, 0, 'f', 1));
 }
 
+void MixerStrip::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+
+    // Card arredondado (mockup2026-12-09): fundo e borda pintados aqui
+    // (QSS não recorta cantos de filhos — a banda precisa deste clip).
+    p.setPen(QPen(MixerTheme::separator, 1));
+    p.setBrush(m_isMaster ? MixerTheme::masterBg : MixerTheme::stripBg);
+    p.drawRoundedRect(r, 6, 6);
+
+    // Banda de cor da faixa no topo, recortada nos cantos do card
+    // (regra da cor §4.1 — identidade de relance, estilo Vegas).
+    if (m_bandColor.isValid()) {
+        QPainterPath clip;
+        clip.addRoundedRect(r, 6, 6);
+        p.save();
+        p.setClipPath(clip);
+        p.setPen(Qt::NoPen);
+        p.setBrush(m_bandColor);
+        p.drawRect(QRectF(r.left(), r.top(), r.width(), 5));
+        p.restore();
+    }
+}
+
 void MixerStrip::setVolume(double vol) {
     QSignalBlocker block(m_fader);
     m_updating = true;
@@ -630,6 +718,7 @@ void MixerStrip::setVolume(double vol) {
     const double db = volToDb(vol);
     m_volLabel->setText(QStringLiteral("%1 dB")
                             .arg(db > -90.0 ? QString::number(db, 'f', 1) : QStringLiteral("-∞")));
+    m_volLabel->setStyleSheet(volLabelStyle(std::fabs(db) > 0.05));
     m_updating = false;
 }
 
@@ -724,8 +813,8 @@ MixerWidget::MixerWidget(QWidget* parent) : QWidget(parent) {
     auto* container = new QWidget;
     container->setStyleSheet(QStringLiteral("background-color: %1;").arg(MixerTheme::bgDark.name()));
     m_channelsLayout = new QHBoxLayout(container);
-    m_channelsLayout->setContentsMargins(4, 4, 4, 4);
-    m_channelsLayout->setSpacing(4);
+    m_channelsLayout->setContentsMargins(6, 6, 6, 6);
+    m_channelsLayout->setSpacing(6);
     m_channelsLayout->addStretch(1);
     m_scrollArea->setWidget(container);
     mainLay->addWidget(m_scrollArea);
@@ -829,7 +918,8 @@ void MixerWidget::refresh() {
     // então fader/VU/pan delas não fazem sentido aqui.
     for (int i = 0; i < m_project->audioTracks.size(); ++i) {
         const Track& t = m_project->audioTracks[i];
-        auto* strip = new MixerStrip(t.name, i, true);
+        auto* strip = new MixerStrip(t.name, i, true, false,
+                                     trackColorAt(t, i));
         strip->setVolume(t.volume);
         strip->setPan(t.pan);
         strip->setMuted(t.muted);
@@ -839,16 +929,7 @@ void MixerWidget::refresh() {
         addStrip(strip, pos++);
     }
 
-    // Separador visual.
-    auto* sep = new QWidget;
-    sep->setFixedWidth(1);
-    sep->setAutoFillBackground(true);
-    QPalette pal = sep->palette();
-    pal.setColor(QPalette::Window, MixerTheme::separator);
-    sep->setPalette(pal);
-    m_channelsLayout->insertWidget(pos++, sep);
-
-    // Master.
+    // Master (os cards se separam pelo vão do layout — sem separador).
     m_masterStrip = new MixerStrip(QStringLiteral("Master"), -1, false, true);
     m_masterStrip->setVolume(m_project->masterVolume);
     m_masterStrip->setToolTip(tr("Volume geral (master)"));
