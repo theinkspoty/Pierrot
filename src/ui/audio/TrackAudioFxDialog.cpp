@@ -60,6 +60,44 @@ TrackAudioFxDialog::TrackAudioFxDialog(Track* track, QWidget* parent)
         m_reverbSize->setEnabled(on);
     });
 
+    // Reverb LS (plate própria do Pierrot) — coexiste com o Reverb EX.
+    m_lsReverb = new QCheckBox(tr("Reverb LS"), this);
+    m_lsReverb->setChecked(m_track->lsReverb);
+    m_lsMix = makePct(this, (int)llround(m_track->lsReverbMix * 100.0),
+                      tr("Mistura úmida do Reverb LS (0–100%)"));
+    m_lsSize = makePct(this, (int)llround(m_track->lsReverbSize * 100.0),
+                       tr("Tamanho da sala do Reverb LS (0–100%)"));
+    m_lsMix->setEnabled(m_track->lsReverb);
+    m_lsSize->setEnabled(m_track->lsReverb);
+    connect(m_lsReverb, &QCheckBox::toggled, this, [this](bool on) {
+        m_lsMix->setEnabled(on);
+        m_lsSize->setEnabled(on);
+    });
+
+    // Pitch Shift granular (cents; label em semitons).
+    m_pitch = new QCheckBox(tr("Pitch Shift"), this);
+    m_pitch->setChecked(m_track->pitch);
+    m_pitchCents = new QSlider(Qt::Horizontal, this);
+    m_pitchCents->setRange(-1200, 1200);
+    m_pitchCents->setSingleStep(10);
+    m_pitchCents->setValue((int)llround(m_track->pitchCents));
+    m_pitchCents->setEnabled(m_track->pitch);
+    m_pitchLabel = new QLabel(this);
+    m_pitchLabel->setMinimumWidth(56);
+    m_pitchLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    const auto updPitchLabel = [this](int c) {
+        const double st = c / 100.0;
+        QString t = QString::number(st, 'f', st == std::floor(st) ? 0 : 1)
+                  + tr(" st");
+        if (c > 0) t.prepend(QLatin1Char('+'));
+        m_pitchLabel->setText(t);
+    };
+    updPitchLabel(m_pitchCents->value());
+    connect(m_pitchCents, &QSlider::valueChanged, this,
+            [updPitchLabel](int v) { updPitchLabel(v); });
+    connect(m_pitch, &QCheckBox::toggled, m_pitchCents, &QSlider::setEnabled);
+    auto* pitchRow = makeRow(m_pitchCents, m_pitchLabel);
+
     auto* form = new QFormLayout;
     form->addRow(tr("Graves (120 Hz):"), lowRow);
     form->addRow(tr("Médios (1 kHz):"), midRow);
@@ -70,6 +108,11 @@ TrackAudioFxDialog::TrackAudioFxDialog(Track* track, QWidget* parent)
     form->addRow(m_reverb);
     form->addRow(tr("Mix (úmido):"), m_reverbMix);
     form->addRow(tr("Sala:"), m_reverbSize);
+    form->addRow(m_lsReverb);
+    form->addRow(tr("Mix (úmido):"), m_lsMix);
+    form->addRow(tr("Sala:"), m_lsSize);
+    form->addRow(m_pitch);
+    form->addRow(tr("Tom:"), pitchRow);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
@@ -91,5 +134,12 @@ void TrackAudioFxDialog::accept() {
     m_track->reverbMix = m_reverbMix->value() / 100.0;
     m_track->reverbSize = m_reverbSize->value() / 100.0;
     if (!m_track->reverb) m_track->reverbMix = 0.35;
+    m_track->lsReverb = m_lsReverb->isChecked();
+    m_track->lsReverbMix = m_lsMix->value() / 100.0;
+    m_track->lsReverbSize = m_lsSize->value() / 100.0;
+    m_track->pitch = m_pitch->isChecked();
+    m_track->pitchCents = m_pitchCents->value();
+    if (!m_track->lsReverb) m_track->lsReverbMix = 0.30;
+    if (!m_track->pitch) m_track->pitchCents = 0.0;
     QDialog::accept();
 }

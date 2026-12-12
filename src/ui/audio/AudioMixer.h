@@ -23,6 +23,7 @@
 #include "colombina/ffmpeg/AudioConformCache.h"
 #include "colombina/models/Project.h"
 #include "ui/audio/AudioFxDsp.h"
+#include "ui/audio/LynxDsp.h"
 #include "ui/monitor/PreviewDebug.h"
 
 // Mixer de áudio: soma o PCM de todos os clipes ativos em `t` (clipe de vídeo
@@ -51,6 +52,12 @@ public:
         bool reverb = false;
         double reverbMix = 0.35;
         double reverbSize = 0.5;
+        // Reverb LS + Pitch (estágio LynxDsp, depois do AudioFx).
+        bool lsReverb = false;
+        double lsReverbMix = 0.30;
+        double lsReverbSize = 0.5;
+        bool pitch = false;
+        double pitchCents = 0.0;
         int trackIndex = -1;   // índice da faixa (dentro de video/audio)
         bool isAudioTrack = false;
         double pan = 0.0;      // -1..+1, 0=centro
@@ -74,6 +81,11 @@ public:
         bool trackFxReverb = false;
         double trackFxReverbMix = 0.35;
         double trackFxReverbSize = 0.5;
+        bool trackFxLsReverb = false;
+        double trackFxLsReverbMix = 0.30;
+        double trackFxLsReverbSize = 0.5;
+        bool trackFxPitch = false;
+        double trackFxPitchCents = 0.0;
     };
 
     explicit AudioMixer(QObject* parent = nullptr) : QIODevice(parent) {
@@ -146,6 +158,7 @@ public:
             s->readEnd = (qint64)std::llround(w.mediaStart * sr)
                        + (qint64)std::llround((s->srcOutEnd - clipStartSr) * s->step);
             s->fx.resetState();
+            s->lynxFx.resetState();
         };
         auto applyParams = [&](Source* s, const SourceInfo& w) {
             s->vol = w.vol;
@@ -160,6 +173,8 @@ public:
             s->fx.configure(w.eqLow, w.eqMid, w.eqHigh, w.denoise,
                             w.denoiseAmount, w.invertPhase, w.normalize,
                             w.reverb, w.reverbMix, w.reverbSize);
+            s->lynxFx.configure(w.lsReverb, w.lsReverbMix, w.lsReverbSize,
+                                w.pitch, w.pitchCents);
         };
         const bool jumping = reseek;
 
@@ -230,6 +245,11 @@ public:
                               w.trackFxDenoise, w.trackFxDenoiseAmount,
                               w.trackFxInvertPhase, false,
                               w.trackFxReverb, w.trackFxReverbMix, w.trackFxReverbSize);
+                LynxAudioFx& tlfx =
+                    m_trackLynxFx[qMakePair(w.isAudioTrack, w.trackIndex)];
+                tlfx.configure(w.trackFxLsReverb, w.trackFxLsReverbMix,
+                               w.trackFxLsReverbSize, w.trackFxPitch,
+                               w.trackFxPitchCents);
                 m_trackGraphicEq[qMakePair(w.isAudioTrack, w.trackIndex)]
                     .setGains(w.trackGraphicEq);
                 m_trackParametricEq[qMakePair(w.isAudioTrack, w.trackIndex)]
@@ -505,6 +525,8 @@ public:
                 conform.request(s->cache, readSec, reqLen, 0.0);
 
             s->fx.process(srcBuf.data(), nFrames);
+            // Estágio LS: pitch granular → Reverb LS (depois do AudioFx).
+            s->lynxFx.process(srcBuf.data(), nFrames);
 
             // Registra a última amostra deste trecho se ele termina no meio
             // do chunk (será a "costura"): o próximo contribuinte compara com
@@ -658,6 +680,10 @@ public:
                     auto pit = m_trackParametricEq.find(key);
                     if (pit != m_trackParametricEq.cend())
                         pit.value().process(buses[bi].data(), totalSamples / 2);
+                    // Reverb LS + pitch da faixa (estágio LynxDsp, por último).
+                    auto lit = m_trackLynxFx.find(key);
+                    if (lit != m_trackLynxFx.cend())
+                        lit.value().process(buses[bi].data(), totalSamples / 2);
                 }
                 const int16_t* bus = buses[bi].constData();
                 for (int i = 0; i < totalSamples; ++i) {
@@ -726,6 +752,7 @@ private:
         double step = 1.0;      // frames de mídia por frame de saída (=speed)
         double vol = 1.0;
         AudioFx fx;
+        LynxAudioFx lynxFx; // Reverb LS + pitch (clipe)
         int trackIndex = -1;
         bool isAudioTrack = false;
         double pan = 0.0;
@@ -738,6 +765,8 @@ private:
     // Cadeia FX por faixa de áudio (chave = {isAudioTrack, trackIndex});
     // aplicada ao barramento da faixa no readData antes de somar no master.
     QHash<QPair<bool,int>, AudioFx> m_trackFx;
+    // Reverb LS + pitch por faixa de áudio (estágio LynxDsp).
+    QHash<QPair<bool,int>, LynxAudioFx> m_trackLynxFx;
     // Equalizador gráfico de 10 bandas por faixa de áudio (aplicado ao
     // barramento da faixa, após os efeitos de faixa) e no master.
     QHash<QPair<bool,int>, GraphicEq> m_trackGraphicEq;

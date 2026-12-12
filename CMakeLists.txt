@@ -241,6 +241,7 @@ set(PIERROT_APP_SOURCES
     src/ui/panels/FileBrowserWidget.cpp
     src/ui/audio/MixerWidget.cpp
     src/ui/audio/AudioFxDsp.cpp
+    src/ui/audio/LynxDsp.cpp
     src/ui/audio/AudioMixer.cpp
     src/ui/audio/EqualizerWidget.cpp
     src/ui/audio/EqCurveView.cpp
@@ -288,6 +289,7 @@ set(PIERROT_APP_HEADERS
     src/ui/audio/TrackAudioFxDialog.h
     src/ui/audio/AudioFxHelpers.h
     src/ui/audio/AudioFxDsp.h
+    src/ui/audio/LynxDsp.h
     src/ui/audio/AudioMixer.h
     src/ui/dialogs/TextEditorDialog.h
     src/ui/motion/LazziDock.h
@@ -813,6 +815,20 @@ target_link_libraries(tst_audiofx_dsp PRIVATE
 )
 add_test(NAME tst_audiofx_dsp COMMAND tst_audiofx_dsp)
 
+# tst_lynxdsp: Reverb LS + Pitch Shift granular (LynxDsp) — cauda, tom,
+# pass-through, hash de estado e estabilidade S16.
+add_executable(tst_lynxdsp
+    tests/tst_lynxdsp.cpp
+    src/ui/audio/LynxDsp.cpp
+)
+target_include_directories(tst_lynxdsp PRIVATE src)
+target_link_libraries(tst_lynxdsp PRIVATE
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+    ${PIERROT_QT_GUI}
+)
+add_test(NAME tst_lynxdsp COMMAND tst_lynxdsp)
+
 # tst_encoder: ciclo encode→mux→decode do motor de encode (agora em
 # colombina/ffmpeg). Gera quadros RGBA, codifica num MP4 (libx264) e decodifica
 # de volta; pula se o FFmpeg não tiver o encoder. Linka a lib `colombina`.
@@ -871,6 +887,7 @@ add_test(NAME tst_audio_conform COMMAND tst_audio_conform)
 # existem e os dados já estão no chunk).
 add_executable(tst_audiomixer
     tests/tst_audiomixer.cpp
+    src/ui/audio/LynxDsp.cpp
     src/colombina/ffmpeg/AudioConformCache.cpp
     src/laartman/Decoder.cpp
     src/laartman/core/FFmpegDecoder.cpp

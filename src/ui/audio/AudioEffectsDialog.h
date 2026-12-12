@@ -32,4 +32,10 @@ private:
     QLabel* m_denoiseAmtLabel = nullptr;
     QCheckBox* m_normalize = nullptr;
     QCheckBox* m_invert = nullptr;
+    QCheckBox* m_lsReverb = nullptr;
+    QSlider* m_lsMix = nullptr;
+    QSlider* m_lsSize = nullptr;
+    QCheckBox* m_pitch = nullptr;
+    QSlider* m_pitchCents = nullptr;
+    QLabel* m_pitchLabel = nullptr;
 };

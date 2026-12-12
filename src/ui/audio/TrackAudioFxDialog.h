@@ -35,4 +35,10 @@ private:
     QCheckBox* m_reverb = nullptr;
     QSlider* m_reverbMix = nullptr;
     QSlider* m_reverbSize = nullptr;
+    QCheckBox* m_lsReverb = nullptr;
+    QSlider* m_lsMix = nullptr;
+    QSlider* m_lsSize = nullptr;
+    QCheckBox* m_pitch = nullptr;
+    QSlider* m_pitchCents = nullptr;
+    QLabel* m_pitchLabel = nullptr;
 };

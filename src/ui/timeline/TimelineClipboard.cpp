@@ -355,7 +355,8 @@ void TimelineWidget::pasteAttributes() {
         "cropL", "cropR", "cropT", "cropB" });
     if (!chkAudioFx->isChecked()) drop({
         "eqLow", "eqMid", "eqHigh", "denoise", "denoiseAmount",
-        "normalize", "invertPhase", "reverb", "reverbMix", "reverbSize" });
+        "normalize", "invertPhase", "reverb", "reverbMix", "reverbSize",
+        "lsReverb", "lsReverbMix", "lsReverbSize", "pitch", "pitchCents" });
     if (!chkProperties->isChecked()) drop({
         "volume", "opacity", "fadeIn", "fadeOut", "speed" });
     // Keyframes seguem o grupo de origem: só entram se "Keyframes" estiver

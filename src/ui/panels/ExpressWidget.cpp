@@ -139,6 +139,8 @@ void ExpressWidget::rebuildTabs()
         || m_currentClip->eqHigh != 0.0)
         createBuiltInTab("pierrot_audio_eq");
     if (m_currentClip->reverb)         createBuiltInTab("pierrot_audio_reverb");
+    if (m_currentClip->lsReverb)       createBuiltInTab("pierrot_audio_ls");
+    if (m_currentClip->pitch)          createBuiltInTab("pierrot_audio_pitch");
 
     // Abas de plugins OFX.
     for (const OfxPluginInstance& fx : m_currentClip->ofxFx)
@@ -231,6 +233,15 @@ bool ExpressWidget::applyEffectToClip(Clip* clip, const QString& effectId)
         clip->reverb = true;
         clip->reverbMix = 0.35;
         clip->reverbSize = 0.5;
+        changed = true;
+    } else if (effectId == "pierrot_audio_ls" && !clip->lsReverb) {
+        clip->lsReverb = true;
+        clip->lsReverbMix = 0.30;
+        clip->lsReverbSize = 0.5;
+        changed = true;
+    } else if (effectId == "pierrot_audio_pitch" && !clip->pitch) {
+        clip->pitch = true;
+        clip->pitchCents = 0.0;
         changed = true;
     } else if (effectId.startsWith(QStringLiteral("trans:"))
                || effectId.startsWith(QStringLiteral("text:"))
@@ -379,6 +390,10 @@ bool ExpressWidget::removeEffectFromClip(Clip* clip, const QString& effectId)
         }
     } else if (effectId == "pierrot_audio_reverb") {
         if (clip->reverb) { clip->reverb = false; changed = true; }
+    } else if (effectId == "pierrot_audio_ls") {
+        if (clip->lsReverb) { clip->lsReverb = false; changed = true; }
+    } else if (effectId == "pierrot_audio_pitch") {
+        if (clip->pitch) { clip->pitch = false; changed = true; }
     } else if (effectId.startsWith(QStringLiteral("frei0r:"))) {
         const QString name = effectId.mid(QStringLiteral("frei0r:").size());
         for (int i = 0; i < clip->frei0rFx.size(); ++i) {
@@ -466,6 +481,8 @@ static const QHash<QString, QString>& effectDisplayNames()
         { QStringLiteral("pierrot_filmgrain"),  QStringLiteral("Grão de Filme") },
         { QStringLiteral("pierrot_audio_eq"),   QStringLiteral("EQ Express") },
         { QStringLiteral("pierrot_audio_reverb"), QStringLiteral("Reverb EX") },
+        { QStringLiteral("pierrot_audio_ls"),    QStringLiteral("Reverb LS") },
+        { QStringLiteral("pierrot_audio_pitch"), QStringLiteral("Pitch Shift") },
     };
     return names;
 }
@@ -800,6 +817,41 @@ void ExpressWidget::createBuiltInTab(const QString& effectId)
         makeSlider(tr("Limiar (só claros):"), 0, 100, c ? (int)llround(c->ghostThreshold) : 40,
             [this](int v) { applyBuiltInValue("ghostThreshold", v); });
     }
+    else if (effectId == "pierrot_interlace") {
+        auto* chk = new QCheckBox(tr("Ativar Interlacing480i"));
+        chk->setChecked(c && c->interlaceEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("interlaceEnabled", v); });
+        form->addRow(chk);
+
+        auto* sl = new QSlider(Qt::Horizontal);
+        sl->setRange(0, 100);
+        sl->setValue(c ? (int)llround(c->interlaceAmount) : 100);
+        auto* lbl = new QLabel(QString::number(sl->value()));
+        connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString::number(v)); });
+        connect(sl, &QSlider::valueChanged, this, [this](int v) { applyBuiltInValue("interlaceAmount", v); });
+        auto* row = new QHBoxLayout;
+        row->addWidget(sl, 1);
+        row->addWidget(lbl);
+        form->addRow(tr("Força do campo:"), row);
+    }
+    else if (effectId == "pierrot_lowres") {
+        auto* chk = new QCheckBox(tr("Ativar Resolução PS1"));
+        chk->setChecked(c && c->lowResEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("lowResEnabled", v); });
+        form->addRow(chk);
+
+        auto* sl = new QSlider(Qt::Horizontal);
+        sl->setRange(160, 640);
+        sl->setSingleStep(16);
+        sl->setValue(c ? c->lowResWidth : 320);
+        auto* lbl = new QLabel(QString("%1 px").arg(sl->value()));
+        connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString("%1 px").arg(v)); });
+        connect(sl, &QSlider::valueChanged, this, [this](int v) { applyBuiltInValue("lowResWidth", v); });
+        auto* row = new QHBoxLayout;
+        row->addWidget(sl, 1);
+        row->addWidget(lbl);
+        form->addRow(tr("Largura alvo:"), row);
+    }
     else if (effectId == "pierrot_motion") {
         auto* chk = new QCheckBox(tr("Ativar MotiOn"));
         chk->setChecked(c && c->motionEnabled);
@@ -882,6 +934,47 @@ void ExpressWidget::createBuiltInTab(const QString& effectId)
             [this](int v) { applyBuiltInValue("reverbMix", v / 100.0); });
         makeSlider(tr("Tamanho da sala:"), 0, 100, c ? (int)llround(c->reverbSize * 100.0) : 50,
             [this](int v) { applyBuiltInValue("reverbSize", v / 100.0); });
+    }
+    else if (effectId == "pierrot_audio_ls") {
+        auto* chk = new QCheckBox(tr("Ativar Reverb LS"));
+        chk->setChecked(c && c->lsReverb);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("lsReverb", v); });
+        form->addRow(chk);
+
+        auto makeSlider = [&](const QString& label, int min, int max, int val,
+                              std::function<void(int)> slot) {
+            auto* sl = new QSlider(Qt::Horizontal);
+            sl->setRange(min, max);
+            sl->setValue(val);
+            auto* lbl = new QLabel(QString("%1%").arg(sl->value()));
+            connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString("%1%").arg(v)); });
+            connect(sl, &QSlider::valueChanged, this, [slot](int v) { slot(v); });
+            auto* row = new QHBoxLayout;
+            row->addWidget(sl, 1);
+            row->addWidget(lbl);
+            form->addRow(label, row);
+        };
+        makeSlider(tr("Mix (úmido):"), 0, 100, c ? (int)llround(c->lsReverbMix * 100.0) : 30,
+            [this](int v) { applyBuiltInValue("lsReverbMix", v / 100.0); });
+        makeSlider(tr("Tamanho da sala:"), 0, 100, c ? (int)llround(c->lsReverbSize * 100.0) : 50,
+            [this](int v) { applyBuiltInValue("lsReverbSize", v / 100.0); });
+    }
+    else if (effectId == "pierrot_audio_pitch") {
+        auto* chk = new QCheckBox(tr("Ativar Pitch Shift"));
+        chk->setChecked(c && c->pitch);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("pitch", v); });
+        form->addRow(chk);
+
+        auto* sl = new QSlider(Qt::Horizontal);
+        sl->setRange(-12, 12); // semitons (o motor guarda em cents)
+        sl->setValue(c ? (int)llround(c->pitchCents / 100.0) : 0);
+        auto* lbl = new QLabel(QString("%1 st").arg(sl->value()));
+        connect(sl, &QSlider::valueChanged, lbl, [lbl](int v) { lbl->setText(QString("%1 st").arg(v)); });
+        connect(sl, &QSlider::valueChanged, this, [this](int v) { applyBuiltInValue("pitchCents", v * 100.0); });
+        auto* row = new QHBoxLayout;
+        row->addWidget(sl, 1);
+        row->addWidget(lbl);
+        form->addRow(tr("Tom:"), row);
     }
 
     auto* scroll = new QScrollArea;
@@ -1419,6 +1512,8 @@ void ExpressWidget::applyBuiltInValue(const QString& key, double value)
     else if (key == "gbAmount") m_currentClip->gbAmount = value;
     else if (key == "ghostStrength") m_currentClip->ghostStrength = value;
     else if (key == "ghostThreshold") m_currentClip->ghostThreshold = value;
+    else if (key == "interlaceAmount") m_currentClip->interlaceAmount = value;
+    else if (key == "lowResWidth") m_currentClip->lowResWidth = qBound(160, (int)value, 640);
     else if (key == "lainkaAntialias") m_currentClip->lainkaAntialias = qBound(0, (int)value, 2);
     else if (key == "motionAmount") m_currentClip->motionAmount = value;
     else if (key == "motionAngle") m_currentClip->motionAngle = value;
@@ -1428,6 +1523,9 @@ void ExpressWidget::applyBuiltInValue(const QString& key, double value)
     else if (key == "eqHigh")    m_currentClip->eqHigh = std::clamp(value, -12.0, 12.0);
     else if (key == "reverbMix") m_currentClip->reverbMix = std::clamp(value, 0.0, 1.0);
     else if (key == "reverbSize") m_currentClip->reverbSize = std::clamp(value, 0.0, 1.0);
+    else if (key == "lsReverbMix") m_currentClip->lsReverbMix = std::clamp(value, 0.0, 1.0);
+    else if (key == "lsReverbSize") m_currentClip->lsReverbSize = std::clamp(value, 0.0, 1.0);
+    else if (key == "pitchCents") m_currentClip->pitchCents = std::clamp(value, -1200.0, 1200.0);
     emit modified();
 }
 
@@ -1444,12 +1542,22 @@ void ExpressWidget::applyBuiltInBool(const QString& key, bool value)
     else if (key == "vhsOsd") m_currentClip->vhsOsd = value;
     else if (key == "gbEnabled") m_currentClip->gbEnabled = value;
     else if (key == "ghostEnabled") m_currentClip->ghostEnabled = value;
+    else if (key == "interlaceEnabled") m_currentClip->interlaceEnabled = value;
+    else if (key == "lowResEnabled") m_currentClip->lowResEnabled = value;
     else if (key == "lainkaEnabled") m_currentClip->lainkaEnabled = value;
     else if (key == "motionEnabled") m_currentClip->motionEnabled = value;
     else if (key == "reverb") {
         m_currentClip->reverb = value;
         if (value && m_currentClip->reverbMix <= 0.0) m_currentClip->reverbMix = 0.35;
         if (value && m_currentClip->reverbSize <= 0.0) m_currentClip->reverbSize = 0.5;
+    }
+    else if (key == "lsReverb") {
+        m_currentClip->lsReverb = value;
+        if (value && m_currentClip->lsReverbMix <= 0.0) m_currentClip->lsReverbMix = 0.30;
+        if (value && m_currentClip->lsReverbSize <= 0.0) m_currentClip->lsReverbSize = 0.5;
+    }
+    else if (key == "pitch") {
+        m_currentClip->pitch = value;
     }
     else if (key == "eqExpress") {
         if (value) {

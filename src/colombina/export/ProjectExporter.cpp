@@ -12,6 +12,7 @@
 #include "laartman/Decoder.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 #include "colombina/fx/ColorGrade.h"
+#include "colombina/audio/ReverbIr.h"
 
 #include <QColor>
 #include <QFile>
@@ -38,6 +39,47 @@
 #include <limits>
 
 #include "ProjectExporterPriv.h"
+
+// ── Reverb EX por CONVOLUÇÃO (caminho A — Relatorio-Reverb-Plano) ────────
+// Gera o MESMO IR do preview (ReverbIr — determinístico) e escreve em WAV
+// float32 estéreo pra alimentar o afir do ffmpeg: paridade por construção.
+// Nome canônico por (rate, size) → reutiliza entre exports.
+static QString reverbIrWavPath(int rate, double size) {
+    const int size100 = (int)std::llround(std::clamp(size, 0.0, 1.0) * 100.0);
+    const QString dir = QDir::temp().filePath(QStringLiteral("pierrot-ir"));
+    QDir().mkpath(dir);
+    return QDir(dir).filePath(QStringLiteral("ir_%1_%2.wav").arg(rate).arg(size100));
+}
+
+static bool writeReverbIrWav(const QString& path, int rate, double size) {
+    const ReverbIr::Preset& p = ReverbIr::defaultPreset();
+    const QVector<float> l = ReverbIr::generateFor(rate, p, size, 1u);
+    const QVector<float> r = ReverbIr::generateFor(rate, p, size, 2u);
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    const auto w32 = [&f](quint32 v) {
+        const char b[4] = {char(v & 0xFF), char((v >> 8) & 0xFF),
+                           char((v >> 16) & 0xFF), char((v >> 24) & 0xFF)};
+        f.write(b, 4);
+    };
+    const auto w16 = [&f](quint16 v) {
+        const char b[2] = {char(v & 0xFF), char((v >> 8) & 0xFF)};
+        f.write(b, 2);
+    };
+    const quint32 dataBytes = quint32(l.size()) * 8u; //2ch × float32
+    f.write("RIFF", 4); w32(36u + dataBytes); f.write("WAVE", 4);
+    f.write("fmt ", 4); w32(16);
+    w16(3); // WAVE_FORMAT_IEEE_FLOAT
+    w16(2); // estéreo (L/R decorrelacionados, seeds1 e2)
+    w32(quint32(rate)); w32(quint32(rate) * 8u);
+    w16(8); w16(32);
+    f.write("data", 4); w32(dataBytes);
+    for (int i = 0; i < l.size(); ++i) {
+        const float v[2] = {l[i], r[i]};
+        f.write(reinterpret_cast<const char*>(v), 8);
+    }
+    return f.size() == qint64(44) + dataBytes;
+}
 
 QStringList ProjectExporter::buildCommand(const Project& project,
                                           const ExportSettings& s, QString* error,
@@ -1205,6 +1247,23 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     }
 
     // ---- Audio graph ----
+    // IRs do Reverb EX (caminho A): um input -i por tamanho de sala único —
+    // o MESMO IR que o preview convolui (ReverbIr), em WAV float32. Contados
+    // do próprio args (todos os inputs de mídia já entraram na fase acima).
+    int irNext = 0;
+    for (int i = 0; i < args.size(); ++i)
+        if (args[i] == QLatin1String("-i")) ++irNext;
+    QHash<int, int> irInputIdx; // size×100 → índice do input -i
+    auto ensureIr = [&](double size) -> int {
+        const int key = (int)std::llround(std::clamp(size, 0.0, 1.0) * 100.0);
+        const auto it = irInputIdx.constFind(key);
+        if (it != irInputIdx.constEnd()) return it.value();
+        const QString path = reverbIrWavPath((int)project.audioRate, key / 100.0);
+        writeReverbIrWav(path, (int)project.audioRate, key / 100.0);
+        args << "-i" << path;
+        irInputIdx.insert(key, irNext);
+        return irNext++;
+    };
     QString aout;
     if (!aclips.isEmpty()) {
         // Os rótulos por clipe vão por faixa em tAlbl, para o FX por faixa.
@@ -1360,31 +1419,64 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // preview); aqui ficava o ponto antigo (depois do ganho).
             if (c->invertPhase)
                 fc.last().append(QStringLiteral(",aeval=-val(0)|-val(1)"));
-            // Reverb EX: mistura do sinal seco com um eco multi-tap que simula
-            // reverb (filtro aecho do ffmpeg, com dry/wet via asplit+amix).
+            // Reverb EX por CONVOLUÇÃO (caminho A): afir com o MESMO IR do
+            // preview (ReverbIr) — irnorm=-1 = IR cru (energia unitária, sem
+            // normalização do ffmpeg) e dry/wet linear = a mesma fórmula
+            // out = dry*(1−w) + conv(IR, dry)*w do ReverbConv.
+            QString postFxLbl = lbl;
             if (c->reverb && c->reverbMix > 0.01) {
-                const QString d = QStringLiteral("%1_d").arg(lbl);
-                const QString w = QStringLiteral("%1_w").arg(lbl);
-                const QString dm = QStringLiteral("%1_dm").arg(lbl);
-                const QString rv = QStringLiteral("%1_rv").arg(lbl);
-                const QString mx = QStringLiteral("%1_mx").arg(lbl);
-                const double sc = 0.6 + 0.4 * std::clamp(c->reverbSize, 0.0, 1.0);
                 const double mix = std::clamp(c->reverbMix, 0.0, 1.0);
-                fc.last().append(QStringLiteral(",asplit=2[%1][%2]").arg(d).arg(w));
+                const int irI = ensureIr(c->reverbSize);
+                const QString out = QStringLiteral("%1_rv").arg(postFxLbl);
+                fc.last().append(QStringLiteral("[%1]").arg(postFxLbl));
+                fc << QStringLiteral("[%1][%2:a]afir=dry=%3:wet=%4:irnorm=-1[%5]")
+                        .arg(postFxLbl)
+                        .arg(irI)
+                        .arg(num(1.0 - mix), num(mix))
+                        .arg(out);
+                postFxLbl = out;
+            } else {
+                fc.last().append(QStringLiteral("[%1]").arg(lbl));
+            }
+            // Pitch Shift (asetrate+atempo: muda o tom sem mudar a duração;
+            // ±1200 cents ⇒ atempo dentro de 0.5–2.0, sem encadear).
+            if (c->pitch && std::fabs(c->pitchCents) > 0.5) {
+                const double cents = std::clamp(c->pitchCents, -1200.0, 1200.0);
+                const double ratio = std::pow(2.0, cents / 1200.0);
+                const QString pout = QStringLiteral("%1_po").arg(postFxLbl);
+                fc << QStringLiteral("[%1]asetrate=%2,aresample=%3,atempo=%4[%5]")
+                        .arg(postFxLbl)
+                        .arg(num(project.audioRate * ratio))
+                        .arg(num(project.audioRate))
+                        .arg(num(1.0 / ratio))
+                        .arg(pout);
+                postFxLbl = pout;
+            }
+            // Reverb LS: aecho com taps mais densos que o EX (character de
+            // plate), seco/úmido idem. Ordem espelha o preview (EX → LS).
+            if (c->lsReverb && c->lsReverbMix > 0.01) {
+                const QString d = QStringLiteral("%1_lsd").arg(postFxLbl);
+                const QString w = QStringLiteral("%1_lsw").arg(postFxLbl);
+                const QString dm = QStringLiteral("%1_lsdm").arg(postFxLbl);
+                const QString rv = QStringLiteral("%1_lsrv").arg(postFxLbl);
+                const QString mx = QStringLiteral("%1_lsmx").arg(postFxLbl);
+                const double sc = 0.55 + 0.45 * std::clamp(c->lsReverbSize, 0.0, 1.0);
+                const double mix = std::clamp(c->lsReverbMix, 0.0, 1.0);
+                fc << QStringLiteral("[%1]asplit=2[%2][%3]")
+                        .arg(postFxLbl, d, w);
                 fc << QStringLiteral("[%1]volume=%2[%3]")
                         .arg(d, num(1.0 - mix), dm);
-                fc << QStringLiteral("[%1]aecho=0.9:0.9:50|100|180:%2|%3|%4,volume=%5[%6]")
+                fc << QStringLiteral("[%1]aecho=0.85:0.88:33|71|127|191:%2|%3|%4|%5,volume=%6[%7]")
                         .arg(w)
-                        .arg(num(0.30 * sc), num(0.22 * sc), num(0.14 * sc))
+                        .arg(num(0.34 * sc), num(0.27 * sc),
+                             num(0.21 * sc), num(0.15 * sc))
                         .arg(num(mix), rv);
                 fc << QStringLiteral("[%1][%2]amix=inputs=2:duration=first:"
                                      "normalize=0:dropout_transition=0[%3]")
                         .arg(dm, rv, mx);
-                tAlbl[ar.tr] << mx;
-            } else {
-                fc.last().append(QStringLiteral("[%1]").arg(lbl));
-                tAlbl[ar.tr] << lbl;
+                postFxLbl = mx;
             }
+            tAlbl[ar.tr] << postFxLbl;
         }
         // FX por faixa (estilo Vegas): cada faixa de áudio é resumida num
         // barramento, onde recebe os efeitos de faixa (denoise → EQ → inversão
@@ -1438,27 +1530,54 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 fc << QStringLiteral("[%1],%2[%3]")
                         .arg(bus, fx.join(QLatin1Char(',')), preLbl);
             }
+            QString postFx = preLbl;
             if (tr.reverb && tr.reverbMix > 0.01) {
-                const QString d = QStringLiteral("tb%1d").arg(tIdx);
-                const QString w = QStringLiteral("tb%1w").arg(tIdx);
-                const QString dm = QStringLiteral("tb%1dm").arg(tIdx);
-                const QString rv = QStringLiteral("tb%1rv").arg(tIdx);
-                const QString mx = QStringLiteral("tb%1mx").arg(tIdx);
-                const double sc = 0.6 + 0.4 * std::clamp(tr.reverbSize, 0.0, 1.0);
+                // Mesma convolução do clipe (caminho A) — IR por tamanho.
                 const double mix = std::clamp(tr.reverbMix, 0.0, 1.0);
-                fc << QStringLiteral("[%1]asplit=2[%2][%3]").arg(preLbl, d, w);
+                const int irI = ensureIr(tr.reverbSize);
+                const QString out = QStringLiteral("tb%1rv").arg(tIdx);
+                fc << QStringLiteral("[%1][%2:a]afir=dry=%3:wet=%4:irnorm=-1[%5]")
+                        .arg(preLbl)
+                        .arg(irI)
+                        .arg(num(1.0 - mix), num(mix))
+                        .arg(out);
+                postFx = out;
+            }
+            // Pitch Shift da faixa (mesma receita do clipe).
+            if (tr.pitch && std::fabs(tr.pitchCents) > 0.5) {
+                const double cents = std::clamp(tr.pitchCents, -1200.0, 1200.0);
+                const double ratio = std::pow(2.0, cents / 1200.0);
+                const QString pout = QStringLiteral("tbp%1").arg(tIdx);
+                fc << QStringLiteral("[%1]asetrate=%2,aresample=%3,atempo=%4[%5]")
+                        .arg(postFx)
+                        .arg(num(project.audioRate * ratio))
+                        .arg(num(project.audioRate))
+                        .arg(num(1.0 / ratio))
+                        .arg(pout);
+                postFx = pout;
+            }
+            // Reverb LS da faixa (taps mais densos que o EX).
+            if (tr.lsReverb && tr.lsReverbMix > 0.01) {
+                const QString d = QStringLiteral("tbl%1d").arg(tIdx);
+                const QString w = QStringLiteral("tbl%1w").arg(tIdx);
+                const QString dm = QStringLiteral("tbl%1dm").arg(tIdx);
+                const QString rv = QStringLiteral("tbl%1rv").arg(tIdx);
+                const QString mx = QStringLiteral("tbl%1mx").arg(tIdx);
+                const double sc = 0.55 + 0.45 * std::clamp(tr.lsReverbSize, 0.0, 1.0);
+                const double mix = std::clamp(tr.lsReverbMix, 0.0, 1.0);
+                fc << QStringLiteral("[%1]asplit=2[%2][%3]").arg(postFx, d, w);
                 fc << QStringLiteral("[%1]volume=%2[%3]").arg(d, num(1.0 - mix), dm);
-                fc << QStringLiteral("[%1]aecho=0.9:0.9:50|100|180:%2|%3|%4,volume=%5[%6]")
+                fc << QStringLiteral("[%1]aecho=0.85:0.88:33|71|127|191:%2|%3|%4|%5,volume=%6[%7]")
                         .arg(w)
-                        .arg(num(0.30 * sc), num(0.22 * sc), num(0.14 * sc))
+                        .arg(num(0.34 * sc), num(0.27 * sc),
+                             num(0.21 * sc), num(0.15 * sc))
                         .arg(num(mix), rv);
                 fc << QStringLiteral("[%1][%2]amix=inputs=2:duration=first:"
                                      "normalize=0:dropout_transition=0[%3]")
                         .arg(dm, rv, mx);
-                tlbl << mx;
-            } else {
-                tlbl << preLbl;
+                postFx = mx;
             }
+            tlbl << postFx;
             ++tIdx;
         }
         if (tlbl.size() == 1) {
