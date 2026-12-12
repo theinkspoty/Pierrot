@@ -59,9 +59,9 @@ namespace MixerTheme {
 
 // Lei de taper do fader (filmcraft): mais curso em torno da unidade.
 // par (dB, posição 0..1).
-static const double kTaperDb[]  = { -96, -60, -40, -30, -20, -12, -6, 0, 6, 15 };
+static const double kTaperDb[]  = { -96, -60, -40, -30, -20, -12, -6, 0, 6, 12 };
 static const double kTaperPos[] = { 0.0, 0.05, 0.14, 0.24, 0.38, 0.52, 0.64, 0.76, 0.88, 1.0 };
-static const double kFaderMaxDb = 6.0; // topo do fader (+6 dB = vol 2.0)
+static const double kFaderMaxDb = 12.0; // topo do fader (+12 dB = vol ≈4.0 — folga p/ áudios baixos)
 
 double dbToPos(double db) {
     if (db <= kTaperDb[0]) return 0.0;
@@ -340,7 +340,7 @@ void PanKnob::wheelEvent(QWheelEvent* e) {
 
 // ══════════════════════════════════════════════════════════════════════
 // FaderSlider — fader de volume estilo Premiere (escala dB + cap)
-// API: 0..200 = volume x100 (compatível com o antigo QSlider).
+// API: 0..400 = volume x100 (topo +12 dB; compatível com o antigo QSlider).
 // ══════════════════════════════════════════════════════════════════════
 
 FaderSlider::FaderSlider(QWidget* parent) : QWidget(parent) {
@@ -348,7 +348,7 @@ FaderSlider::FaderSlider(QWidget* parent) : QWidget(parent) {
 }
 
 void FaderSlider::setValue(int v) {
-    const int nv = std::clamp(v, 0, 200);
+    const int nv = std::clamp(v, 0, 400);
     if (nv == m_value) return;
     m_value = nv;
     update();
@@ -385,7 +385,7 @@ void FaderSlider::paintEvent(QPaintEvent*) {
     p.setFont(smallFont());
     p.drawText(QRectF(0, 0, kScaleRight, 10), Qt::AlignRight | Qt::AlignVCenter, QStringLiteral("dB"),
                nullptr);
-    for (double db : { -96.0, -60.0, -40.0, -30.0, -20.0, -12.0, -6.0, 0.0, 6.0, 15.0 }) {
+    for (double db : { -96.0, -60.0, -40.0, -30.0, -20.0, -12.0, -6.0, 0.0, 6.0, 12.0 }) {
         const double yy = dbToYPos(db);
         p.setPen(MixerTheme::scaleText);
         const QString label = (db <= -96.0) ? QStringLiteral("-∞") : QString::number(int(db));
@@ -420,7 +420,7 @@ void FaderSlider::mousePressEvent(QMouseEvent* e) {
         m_drag = true;
         // Salta o cap para o cursor (como o Premiere).
         const double db = yPosToDb(e->pos().y());
-        const double vol = std::clamp(dbToVol(db), 0.0, 2.0);
+        const double vol = std::clamp(dbToVol(db), 0.0, 4.0);
         const int nv = qRound(vol * 100.0);
         if (nv != m_value) {
             m_value = nv;
@@ -435,7 +435,7 @@ void FaderSlider::mousePressEvent(QMouseEvent* e) {
 void FaderSlider::mouseMoveEvent(QMouseEvent* e) {
     if (!m_drag) return;
     const double db = yPosToDb(e->pos().y());
-    const double vol = std::clamp(dbToVol(db), 0.0, 2.0);
+    const double vol = std::clamp(dbToVol(db), 0.0, 4.0);
     const int nv = qRound(vol * 100.0);
     if (nv != m_value) {
         m_value = nv;
@@ -725,7 +725,7 @@ void MixerStrip::paintEvent(QPaintEvent*) {
 void MixerStrip::setVolume(double vol) {
     QSignalBlocker block(m_fader);
     m_updating = true;
-    m_fader->setValue(qRound(std::clamp(vol, 0.0, 2.0) * 100.0));
+    m_fader->setValue(qRound(std::clamp(vol, 0.0, 4.0) * 100.0));
     const double db = volToDb(vol);
     m_volLabel->setText(QStringLiteral("%1 dB")
                             .arg(db > -90.0 ? QString::number(db, 'f', 1) : QStringLiteral("-∞")));

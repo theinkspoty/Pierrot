@@ -347,7 +347,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
                         (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
                         0.0, 1.0);
                     Track& mut = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
-                    if (saudio) mut.volume = std::clamp(dbToVol(posToDb(frac)), 0.0, 2.0);
+                    if (saudio) mut.volume = std::clamp(dbToVol(posToDb(frac)), 0.0, 4.0);
                     else mut.opacity = frac;
                     setTrackSel(srow, saudio);
                     refreshView();
@@ -605,6 +605,14 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
             } else {
                 m_dragMode = MoveClip;
             }
+            // Ímã ligado = timeline magnética: arrastar o clipe leva os clipes
+            // à frente junto (ripple-move), sem abrir buraco no meio — a mesma
+            // família do "auto-juntar" que o ímã já controla no cortar/excluir.
+            // Vale pra qualquer caminho MoveClip normal (ferramenta M, clique
+            // no meio com Selecionar, fallback do Rolling); o ToolRipple já
+            // ligou a flag acima e continua valendo com o ímã desligado.
+            if (m_dragMode == MoveClip && m_snap)
+                m_rippleMove = true;
             if (trackLocked(clip)) m_dragMode = None; // faixa travada: só seleciona
             m_dragClip = clip->id;
             m_dragUndoPushed = false;

@@ -344,7 +344,7 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
             } else if (m_hdrSliderAudio) {
                 // Mesmo taper do fader do Mixer (0dB =76% do trilho) —
                 // §7 do polimento: o slider do header fala a mesma escala.
-                const double v = std::clamp(dbToVol(posToDb(frac)), 0.0, 2.0);
+                const double v = std::clamp(dbToVol(posToDb(frac)), 0.0, 4.0);
                 if (std::fabs(tr.volume - v) > 1e-4) {
                     tr.volume = v;
                     refreshView();
@@ -515,7 +515,7 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                     // gesto já foi capturado, então nenhum hit-test deve
                     // interromper o mouseMove. As funções são const, logo não
                     // tinham efeito colateral além do return.
-                    if (!m_rippleMove && rowFromY(e->pos().y(), row, audio)) {
+                    if (rowFromY(e->pos().y(), row, audio)) {
                         // Só o clipe sob o mouse acompanha na vertical (muda de
                         // faixa se o tipo bater). Os demais membros do grupo
                         // mantêm suas faixas — só a posição no tempo anda junto.
@@ -531,8 +531,23 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                                 && curAudio == audio && curRow != row) {
                                 Track& dst = curAudio ? m_project->audioTracks[row]
                                                       : m_project->videoTracks[row];
-                                if (!dst.locked)
+                                if (!dst.locked) {
                                     moveClipToTrack(m_dragClip, row, curAudio);
+                                    // Ripple não acompanha troca de faixa: devolve
+                                    // os seguidores ao lugar e o resto do arraste
+                                    // segue simples. (Com o ímã ligado o ripple
+                                    // passou a valer em todo arraste — sem este
+                                    // cancel, a troca de faixa ficava bloqueada.)
+                                    if (m_rippleMove) {
+                                        for (auto it = m_rippleMoveOrig.constBegin();
+                                             it != m_rippleMoveOrig.constEnd(); ++it) {
+                                            if (Clip* fc = findClipById(it.key()))
+                                                fc->pos = it.value();
+                                        }
+                                        m_rippleMove = false;
+                                        m_rippleMoveOrig.clear();
+                                    }
+                                }
                             }
                         }
                     }
