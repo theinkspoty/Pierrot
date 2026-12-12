@@ -563,6 +563,14 @@ struct Clip {
     double ghostStrength = 55.0;   // quanto o quadro anterior vaza0..100
     double ghostThreshold = 40.0;  // só áreas claras persistem0..100
 
+    // Interlacing480i — campos alternados (Ideia #32, Dreamcast)
+    bool interlaceEnabled = false;
+    double interlaceAmount = 100.0; // força do campo anterior0..100
+
+    // Resolução baixa + upscale nearest — look PS1 (Ideia #30)
+    bool lowResEnabled = false;
+    int lowResWidth = 320;          // largura alvo em px (160..640)
+
     // Glow — brilho suave (halo nas áreas claras)
     bool glowEnabled = false;
     double glowRadius = 30.0;      // 0..100
@@ -629,6 +637,12 @@ struct Clip {
     bool reverb = false;
     double reverbMix = 0.35;
     double reverbSize = 0.5;
+    // Reverb LS (plate própria) e Pitch Shift granular — estágio LynxDsp.
+    bool lsReverb = false;
+    double lsReverbMix = 0.30;
+    double lsReverbSize = 0.5;
+    bool pitch = false;
+    double pitchCents = 0.0; // −1200..+1200 (±1 oitava)
 
     // ── Efeitos OFX (plugins de terceiros) ──────────────────────────────
     QVector<OfxPluginInstance> ofxFx;  // stack de efeitos OFX (ordem = ordem de aplicação)
@@ -716,7 +730,7 @@ struct Clip {
     bool hasAudioFx() const {
         return std::fabs(eqLow) > 0.01 || std::fabs(eqMid) > 0.01
             || std::fabs(eqHigh) > 0.01 || denoise || normalize || invertPhase
-            || reverb;
+            || reverb || lsReverb || pitch;
     }
 
     // ── Multicâmera ──────────────────────────────────────────────────────
@@ -879,9 +893,16 @@ struct Track {
     bool reverb = false;
     double reverbMix = 0.35;
     double reverbSize = 0.5;
+    // Reverb LS (plate própria) e Pitch Shift granular — estágio LynxDsp.
+    bool lsReverb = false;
+    double lsReverbMix = 0.30;
+    double lsReverbSize = 0.5;
+    bool pitch = false;
+    double pitchCents = 0.0; // −1200..+1200 (±1 oitava)
     bool hasAudioFx() const {
         return std::fabs(eqLow) > 0.01 || std::fabs(eqMid) > 0.01
-            || std::fabs(eqHigh) > 0.01 || denoise || invertPhase || reverb;
+            || std::fabs(eqHigh) > 0.01 || denoise || invertPhase || reverb
+            || lsReverb || pitch;
     }
     bool hasGraphicEq() const {
         for (double g : graphicEq)

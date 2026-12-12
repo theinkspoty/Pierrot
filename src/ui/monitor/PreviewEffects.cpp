@@ -346,17 +346,18 @@ QMutex PreviewWidget::s_ghostMtx;
 void PreviewWidget::applyBasicEffectsOn(QImage& img, const Clip& c, double rel) {
     if (img.isNull()) return;
 
-    // Fantasma de fósforo: consome o quadro bruto ANTERIOR do mesmo
-    // clipe (rel contínuo = sem trilha velha em seek/corte) e guarda o
-    // atual bruto pros próximos. Cópia compartilhada (copy-on-write):
-    // guardar depois não invalida o ponteiro passado ao NativeFx.
-    // O cache é estático (chamado também pela FrameWorker) e roda em
-    // várias threads — leitura/escrita sob s_ghostMtx; a cópia local
-    // (ghostPrevCopy) mantém o ponteiro válido depois do unlock.
+    // Fantasma de fósforo / interlacing480i: consomem o quadro bruto
+    // ANTERIOR do mesmo clipe (rel contíguo = sem trilha velha em
+    // seek/corte) e guardam o atual bruto pros próximos. Cópia
+    // compartilhada (copy-on-write): guardar depois não invalida o
+    // ponteiro passado ao NativeFx.
     const QImage* ghostPrev = nullptr;
     QImage ghostRaw, ghostPrevCopy;
-    if (c.ghostEnabled && !c.id.isEmpty()) {
+    if ((c.ghostEnabled || c.interlaceEnabled) && !c.id.isEmpty()) {
         ghostRaw = img;
+        // Cache estático (applyBasicEffectsOn roda também na FrameWorker,
+        // várias threads): leitura sob s_ghostMtx; a cópia local mantém o
+        // ponteiro válido depois do unlock.
         QMutexLocker lock(&s_ghostMtx);
         const auto it = m_ghostPrev.constFind(c.id);
         if (it != m_ghostPrev.constEnd() && !it->img.isNull()
@@ -373,7 +374,7 @@ void PreviewWidget::applyBasicEffectsOn(QImage& img, const Clip& c, double rel) 
     // chroma: a máscara corta o resultado final do efeito.
     NativeFx::applyClipFx(img, c, rel, ghostPrev);
 
-    if (c.ghostEnabled && !c.id.isEmpty()) {
+    if ((c.ghostEnabled || c.interlaceEnabled) && !c.id.isEmpty()) {
         QMutexLocker lock(&s_ghostMtx);
         if (m_ghostPrev.size() > 64) m_ghostPrev.clear();
         m_ghostPrev[c.id] = {rel, ghostRaw};

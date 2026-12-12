@@ -195,17 +195,19 @@ QString LainkaRenderer::renderClip(const Project& project,
         // Efeitos nativos (Wave/TV/Glow/Flicker/Partículas) — mesma ordem
         // do preview; `t` = tempo de TIMELINE (f/fps) = rel do preview
         // (NativeFx é a única implementação dos dois lados).
-        // Fantasma: guarda o bruto e passa o anterior do MESMO clipe.
+        // Fantasma/interlacing: guarda o bruto e passa o anterior do
+        // MESMO clipe (corte zera — id muda).
         const QImage* ghostPrevPtr = nullptr;
         QImage ghostRaw;
-        if (clip->ghostEnabled) {
+        const bool needPrev = clip->ghostEnabled || clip->interlaceEnabled;
+        if (needPrev) {
             ghostRaw = frame;
             if (ghostPrevId == clip->id && ghostPrev.size() == frame.size())
                 ghostPrevPtr = &ghostPrev;
         }
         NativeFx::applyClipFx(frame, *clip, (double)f / outputFps,
                               ghostPrevPtr);
-        if (clip->ghostEnabled) {
+        if (needPrev) {
             ghostPrev = ghostRaw;
             ghostPrevId = clip->id;
         }

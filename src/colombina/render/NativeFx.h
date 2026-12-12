@@ -34,7 +34,8 @@ namespace NativeFx {
 inline bool hasFx(const Clip& c) {
     return c.waveEnabled || c.tvEnabled || c.glowEnabled
         || c.flickerEnabled || c.particlesEnabled || c.vhsEnabled
-        || c.gbEnabled || c.ghostEnabled;
+        || c.gbEnabled || c.ghostEnabled || c.interlaceEnabled
+        || c.lowResEnabled;
 }
 
 // PRNG determinístico: semente = hash(id do clipe) ⊕ frame(ms) ⊕ salt.
@@ -232,6 +233,68 @@ inline void gb(QImage& img, int palette, double amount) {
             }
         }
     }
+}
+
+// ── Interlacing480i — campos alternados (Ideia #32, Dreamcast) ─────────
+// Metade das linhas vem do quadro ANTERIOR (paridade de campo girando a
+// cada quadro): em movimento, os dentes de pente (comb) nas bordas — a
+// assinatura480i. Estático = prev ≈ atual = sem artefato (físico do
+// tubo). Sem histórico (1º quadro/seek): repete a linha vizinha = campo
+// único (meia-resolução vertical). Paridade ~30 campos/s nos DOIS lados
+// (preview e export recebem o MESMO t → campo idêntico).
+inline void interlace(QImage& img, const QImage* prev, double amount,
+                      double t) {
+    const int w = img.width(), h = img.height();
+    const double k = std::clamp(amount / 100.0, 0.0, 1.0);
+    if (h < 4 || w < 2 || k <= 0.0) return;
+    // +1e-6: floor(0.9999…) viraria campo errado na fronteira.
+    const int phase = int(std::floor(t * 30.0 + 1e-6)) & 1;
+
+    QImage prevConv;
+    const bool havePrev = prev && prev->size() == img.size();
+    if (havePrev)
+        prevConv = prev->format() == QImage::Format_ARGB32
+            ? *prev : prev->convertToFormat(QImage::Format_ARGB32);
+
+    for (int y = 0; y < h; ++y) {
+        if (((y & 1) == phase)) {
+            // Linha do campo anterior: mistura com a atual (k).
+            QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+            const QRgb* src = havePrev
+                ? reinterpret_cast<const QRgb*>(prevConv.constScanLine(y))
+                : nullptr;
+            // Sem histórico: vizinha NÃO é deste campo (paridade oposta,
+            // intocada) — copiar dela = campo único.
+            if (!src) {
+                const int yn = y > 0 ? y - 1 : y + 1;
+                src = reinterpret_cast<const QRgb*>(img.constScanLine(yn));
+            }
+            for (int x = 0; x < w; ++x) {
+                const QRgb s = src[x];
+                if (!havePrev) { row[x] = s; continue; }
+                const QRgb c = row[x];
+                row[x] = qRgba(int(qRed(c) + (qRed(s) - qRed(c)) * k),
+                               int(qGreen(c) + (qGreen(s) - qGreen(c)) * k),
+                               int(qBlue(c) + (qBlue(s) - qBlue(c)) * k),
+                               qAlpha(c));
+            }
+        }
+        // Linha do campo atual: fica como está.
+    }
+}
+
+// ── Resolução baixa + upscale NEAREST (Ideia #30 — look PS1) ────────────
+// Reduz para `targetW` px de largura (altura na proporção do frame) e
+// amplia com vizinho mais próximo: os blocos grandes e as bordas em
+// escada são o look pedregoso do PS1. FastTransformation = point sampling
+// nos dois sentidos (sem suavizar — é o ponto). Determinístico.
+inline void lowRes(QImage& img, int targetW) {
+    const int w = img.width(), h = img.height();
+    if (targetW < 16 || w < 32 || h < 32 || targetW >= w) return;
+    const int th = std::max(8, int(std::lround(double(h) * targetW / w)));
+    const QImage small = img.scaled(targetW, th, Qt::IgnoreAspectRatio,
+                                    Qt::FastTransformation);
+    img = small.scaled(w, h, Qt::IgnoreAspectRatio, Qt::FastTransformation);
 }
 
 // ── Fantasma de fósforo — persistência do tubo (Ideia #36) ─────────────
@@ -611,10 +674,17 @@ inline void applyClipFx(QImage& img, const Clip& c, double t,
     if (!hasFx(c) || img.isNull()) return;
     if (img.format() != QImage::Format_ARGB32)
         img = img.convertToFormat(QImage::Format_ARGB32);
-    // Fantasma PRIMEIRO: o quadro anterior bruto vaza no atual bruto —
-    // os demais efeitos (e a fita) degradam a trilha junto.
+    // Intercalação PRIMEIRO (o sinal chega em campos) e fantasma em
+    // seguida (o tubo persiste) — ambos consomem `prev`; os demais
+    // efeitos (e a fita) degradam o resultado junto.
+    if (c.interlaceEnabled)
+        interlace(img, prev, c.interlaceAmount, t);
     if (c.ghostEnabled && prev)
         ghost(img, *prev, c.ghostStrength, c.ghostThreshold);
+    // Resolução baixa (PS1) depois dos efeitos que consomem `prev` bruto e
+    // antes das degradações: pixela primeiro, GB/VHS/grão em cima.
+    if (c.lowResEnabled)
+        lowRes(img, c.lowResWidth);
     if (c.waveEnabled)
         wave(img, c.waveAmplitude, c.waveWavelength, c.waveSpeed,
              c.waveVertical, t);

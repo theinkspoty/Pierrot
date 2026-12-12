@@ -194,6 +194,10 @@ inline QJsonObject toJson(const Clip& c) {
     o["ghostEnabled"] = c.ghostEnabled;
     o["ghostStrength"] = c.ghostStrength;
     o["ghostThreshold"] = c.ghostThreshold;
+    o["interlaceEnabled"] = c.interlaceEnabled;
+    o["interlaceAmount"] = c.interlaceAmount;
+    o["lowResEnabled"] = c.lowResEnabled;
+    o["lowResWidth"] = c.lowResWidth;
     o["glowEnabled"] = c.glowEnabled;
     o["glowRadius"] = c.glowRadius;
     o["glowStrength"] = c.glowStrength;
@@ -245,6 +249,11 @@ inline QJsonObject toJson(const Clip& c) {
     o["reverb"] = c.reverb;
     o["reverbMix"] = c.reverbMix;
     o["reverbSize"] = c.reverbSize;
+    o["lsReverb"] = c.lsReverb;
+    o["lsReverbMix"] = c.lsReverbMix;
+    o["lsReverbSize"] = c.lsReverbSize;
+    o["pitch"] = c.pitch;
+    o["pitchCents"] = c.pitchCents;
 
     QJsonArray ofxArr;
     for (const OfxPluginInstance& fx : c.ofxFx) {
@@ -422,6 +431,10 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("ghostEnabled")) c.ghostEnabled = b("ghostEnabled", c.ghostEnabled);
     if (key("ghostStrength")) c.ghostStrength = d("ghostStrength", c.ghostStrength);
     if (key("ghostThreshold")) c.ghostThreshold = d("ghostThreshold", c.ghostThreshold);
+    if (key("interlaceEnabled")) c.interlaceEnabled = b("interlaceEnabled", c.interlaceEnabled);
+    if (key("interlaceAmount")) c.interlaceAmount = d("interlaceAmount", c.interlaceAmount);
+    if (key("lowResEnabled")) c.lowResEnabled = b("lowResEnabled", c.lowResEnabled);
+    if (key("lowResWidth")) c.lowResWidth = qBound(64, o["lowResWidth"].toInt(c.lowResWidth), 1280);
     if (key("glowEnabled")) c.glowEnabled = b("glowEnabled", c.glowEnabled);
     if (key("glowRadius")) c.glowRadius = d("glowRadius", c.glowRadius);
     if (key("glowStrength")) c.glowStrength = d("glowStrength", c.glowStrength);
@@ -472,6 +485,11 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("reverb")) c.reverb = b("reverb", c.reverb);
     if (key("reverbMix")) c.reverbMix = d("reverbMix", c.reverbMix);
     if (key("reverbSize")) c.reverbSize = d("reverbSize", c.reverbSize);
+    if (key("lsReverb")) c.lsReverb = b("lsReverb", c.lsReverb);
+    if (key("lsReverbMix")) c.lsReverbMix = d("lsReverbMix", c.lsReverbMix);
+    if (key("lsReverbSize")) c.lsReverbSize = d("lsReverbSize", c.lsReverbSize);
+    if (key("pitch")) c.pitch = b("pitch", c.pitch);
+    if (key("pitchCents")) c.pitchCents = d("pitchCents", c.pitchCents);
 
     if (key("ofxFx")) {
         c.ofxFx.clear();

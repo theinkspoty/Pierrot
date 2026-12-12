@@ -437,6 +437,13 @@ void EffectsWidget::buildTree() {
     addEffectItem(stylize, tr("Fantasma de Fósforo"), QStringLiteral("pierrot_ghost"),
                   tr("Persistência do tubo: o quadro anterior vaza nas "
                      "áreas claras — rastro que acompanha o movimento"));
+    addEffectItem(stylize, tr("Interlacing480i"), QStringLiteral("pierrot_interlace"),
+                  tr("Campos alternados estilo Dreamcast: metade das "
+                     "linhas vem do quadro anterior — dentes de pente "
+                     "em movimento"));
+    addEffectItem(stylize, tr("Resolução PS1"), QStringLiteral("pierrot_lowres"),
+                  tr("Baixa resolução + ampliação por vizinho mais próximo "
+                     "— blocos e escadas do PS1 (160–640 px)"));
 
     auto* videoTr = addFolder(videoTree, nullptr, tr("Video Transitions"));
     auto* dissolve = addFolder(videoTree, videoTr, tr("Dissolve"));
@@ -478,6 +485,11 @@ void EffectsWidget::buildTree() {
                   tr("Equalizador de 3 bandas (graves/médios/agudos)"));
     addEffectItem(audioFx, tr("Reverb EX"), QStringLiteral("pierrot_audio_reverb"),
                   tr("Reverb simples (Schroeder) no áudio do clipe"));
+    addEffectItem(audioFx, tr("Reverb LS"), QStringLiteral("pierrot_audio_ls"),
+                  tr("Plate própria do Pierrot: mix + tamanho da sala "
+                     "(coexiste com o Reverb EX)"));
+    addEffectItem(audioFx, tr("Pitch Shift"), QStringLiteral("pierrot_audio_pitch"),
+                  tr("Muda o tom sem mudar a duração (±12 semitons)"));
 
     auto* audioTr = addFolder(audioTree, nullptr, tr("Audio Transitions"));
     addEffectItem(audioTr, tr("Constant Power"), QStringLiteral("trans:constantpower"),

@@ -299,7 +299,7 @@ private:
     double m_lainkaQuantizedTime = -1.0; // tempo quantizado para efeitos LAINKA
     QImage m_lainkaPrevFrame; // para onion skin (ghosting)
 
-    // ── Fantasma de fósforo (Ideia #36) ─────────────────────────────────
+    // ── Fantasma de fósforo / Interlacing480i (Ideias #36/#32) ─────────
     // Quadro BRUTO anterior POR CLIPE: applyBasicEffectsOn (o único
     // ponto do preview que roda os nativos) guarda e consome. `t` =
     // rel do clipe — continuidade temporal mata trilha de seek/corte.
