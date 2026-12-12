@@ -1,7 +1,8 @@
 # Relatório/Plano: recriação do Reverb (profissional, estilo Vegas)
 
-**Data:** 2026-12-08 · **Status:** ESTUDO CONCLUÍDO — decisão de caminho
-pendente (A ou B). Nenhum código alterado.
+**Data:** 2026-12-08 · **Status:** **CAMINHO A IMPLEMENTADO (2026-12-11)** —
+preview por convolução + export via `afir` com o mesmo IR; aguardando build de
+validação. Caminho B (bake) segue em pé como evolução futura.
 **Pedido:** "recriar o reverb de um jeito melhor e profissional — está cru e
 não funciona como no Vegas".
 
@@ -109,3 +110,37 @@ quiser paridade TOTAL dos outros FX.
 - Cauda cortada (v1 mantém; v2 estende — pedido futuro "cauda natural");
 - CPU preview (particionada é barata; medir);
 - Rust: atualizar os dois lados ou remover o caminho Rust do reverb.
+
+##6. Implementação do caminho A (2026-12-11)
+
+**Entregue:**
+- **Preview**: `ReverbConv` (aninhada em `AudioFxDsp.h`) — overlap-save
+  uniforme (FFT1024/bloco512) com a FFT radix-2 própria; IR por canal
+  (seeds1/2 = estéreo decorrelacionado) via `ReverbIr::generateFor`;
+  `configure()` com guarda de hash (regenera só na troca de `reverbSize`);
+  dry/wet **linear** aplicado DEPOIS da cadeia (ordem: eq→denoise→AGC→
+  reverb, idêntica à anterior). Substitui o `SimpleReverb` (Schroeder).
+- **Export**: IR gerado pela MESMA função → WAV float32 estéreo em
+  `$TMP/pierrot-ir/ir_<rate>_<size>.wav` (reutilizável) → input `-i`
+  extra → **`[cur][ir:a]afir=dry=<1−mix>:wet=<mix>:irnorm=-1`**.
+  `irnorm=-1` = sem normalização do ffmpeg (IR cru, energia unitária —
+  confirmado no fonte do afir: `ir_gain()` devolve1 quando `ir_norm<0`);
+  `gtype` é deprecated e nem é consultado. Um IR por tamanho de sala
+  distinto (cache `size×100 → índice`), clipe e faixa.
+- **Teste**: `tst_audiofx_dsp::reverbConvTailAndDeterminism` (mix=0 =
+  passthrough; impulso → cauda >0; reset → idêntico).
+
+**Desvios/pendências:**
+- O plano previa manter `asplit/amix`; usei o `dry/wet` **nativo do afir**
+  (fórmula idêntica à do preview, graph mais limpo).
+- **Presets (dropdown dos7 perfis) NÃO na UI ainda** — v1 usa
+  `defaultPreset()` ("Sala") + slider Tamanho (size→RT60). Trocar de
+  preset = adicionar campo `reverbPreset` (serialização + diálogos).
+- **Rust**: `PIERROT_ENABLE_RUST=OFF` (padrão) → preview roda o C++
+  (ReverbConv ativo). Se ligar o Rust, o reverb de lá continua Schroeder
+  (port pendente: `lib.rs:544-583`) — documentado como dívida.
+- **LS (Reverb EX par do agente)** segue plate-preview × aecho-export
+  (divergência própria, anotada aqui).
+- Paridade DSP×afir em RMS e snapshot do graph no `tst_exporter`: futuros.
+- **CPU**: IR de RT60 até3s =281 partições ×2 canais — medir no preview
+  (particionada é O(L) por bloco; se engasgar, capar RT60 ou otimizar).

@@ -132,6 +132,50 @@ private slots:
                                     .arg(i).arg(inv[i]).arg(ref[i])));
     }
 
+    // Reverb EX por CONVOLUÇÃO (caminho A): mix=0 = passthrough; mix cheio
+    // num impulso gera CAUDA (energia do IR depois do estímulo) e o
+    // resultado é determinístico (reset + reprocessar = idêntico).
+    void reverbConvTailAndDeterminism() {
+        // Porta fechada (mix=0): o buffer não pode mudar.
+        AudioFxFallback fx;
+        fx.configure(0.0, 0.0, 0.0, /*denoise=*/false, 12.0,
+                     /*invertPhase=*/false, /*normalize=*/false,
+                     /*reverb=*/true, /*reverbMix=*/0.0, 0.5);
+        fx.resetState();
+        auto buf = makeSine(1024, 440.0, 48000.0, 0.25);
+        const auto ref = buf;
+        fx.process(buf.data(), 1024);
+        for (size_t i = 0; i < ref.size(); ++i)
+            QVERIFY2(std::abs((int)buf[i] - (int)ref[i]) <= 1,
+                     qPrintable(QStringLiteral("i=%1 buf=%2 ref=%3")
+                                    .arg(i).arg(buf[i]).arg(ref[i])));
+
+        // mix=1: impulso de20000 no início → a cauda do IR chega nos
+        // últimos samples (2048 frames =42 ms; RT60 do tamanho0,5 ≈1,6 s).
+        AudioFxFallback fx2;
+        fx2.configure(0.0, 0.0, 0.0, false, 12.0, false, false,
+                      /*reverb=*/true, /*reverbMix=*/1.0, 0.5);
+        fx2.resetState();
+        std::vector<int16_t> imp(2048 * 2, 0);
+        imp[0] = imp[1] = 20000;
+        fx2.process(imp.data(), 2048);
+        double tail = 0.0;
+        for (size_t i = 1024 * 2; i < imp.size(); ++i)
+            tail += (double)imp[i] * (double)imp[i];
+        QVERIFY2(tail > 1.0,
+                 qPrintable(QStringLiteral("cauda=%1 (esperado >0)").arg(tail)));
+
+        // Determinismo: reset + reprocessar o MESMO impulso = idêntico.
+        std::vector<int16_t> imp2(2048 * 2, 0);
+        imp2[0] = imp2[1] = 20000;
+        fx2.resetState();
+        fx2.process(imp2.data(), 2048);
+        for (size_t i = 0; i < imp.size(); ++i)
+            QVERIFY2(imp[i] == imp2[i],
+                     qPrintable(QStringLiteral("i=%1 a=%2 b=%3")
+                                    .arg(i).arg(imp[i]).arg(imp2[i])));
+    }
+
     // O DSP nunca pode estourar o domínio: seno quente (0,95) com +12 dB na
     // banda do meio satura em ±1.0 ANTES da quantização. Se o clamp faltasse,
     // 0,95×4 ≈ 3,8 viraria wrap no S16 e a metade positiva da onda apareceria
