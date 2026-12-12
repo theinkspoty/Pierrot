@@ -8,6 +8,7 @@
 #include "ui/core/Theme.h"
 #include "colombina/export/LainkaRenderer.h"
 #include "colombina/export/OfxExportRenderer.h"
+#include "colombina/export/Capstano.h"
 #include "colombina/ofx/OfxPluginManager.h"
 #include "colombina/ofx/OfxHost.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
@@ -23,7 +24,6 @@
 #include <QPushButton>
 #include <QLabel>
 #include <QFileDialog>
-#include <QProcess>
 #include <QFormLayout>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -216,15 +216,15 @@ ExportDialog::ExportDialog(Project* project, QWidget* parent, Mode mode)
 ExportDialog::~ExportDialog() {
     OfxHostImpl::setAbort(true);
     deleteTempFiles();
-    if (m_process && m_process->state() != QProcess::NotRunning) {
-        m_process->kill();
+    // O Capstano (filho) é destruído depois deste corpo e mata o ffmpeg
+    // no próprio destrutor — aqui só registramos que foi cancelamento.
+    if (m_capstano && m_capstano->ocupado())
         log(tr("Exportação cancelada pelo encerramento da janela."));
-    }
 }
 
 void ExportDialog::requestCancel() {
     if (m_mode == Configure) { reject(); return; }
-    if (!m_process || m_process->state() == QProcess::NotRunning) {
+    if (!m_capstano || !m_capstano->ocupado()) {
         OfxHostImpl::setAbort(true);
         reject();
         return;
@@ -234,9 +234,8 @@ void ExportDialog::requestCancel() {
         tr("A renderização está em andamento. Deseja cancelar?"),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (ans == QMessageBox::Yes) {
-        m_process->kill();
-        m_process->deleteLater();
-        m_process = nullptr;
+        m_cancelando = true; // terminou() vai chegar depois: não abre caixa de erro
+        m_capstano->parar(); // parada controlada (TERM → KILL)
         deleteTempFiles();
         m_startBtn->setEnabled(true);
         m_progress->setValue(0);
@@ -302,7 +301,10 @@ ExportSettings ExportDialog::askSettings(Project* project, QWidget* parent) {
 
 void ExportDialog::startExport() {
     if (m_mode == Configure) return;
-    if (m_process) { log(tr("Já há uma exportação em andamento.")); return; }
+    if (m_capstano && m_capstano->ocupado()) {
+        log(tr("Já há uma exportação em andamento."));
+        return;
+    }
 
     const ExportSettings s = currentSettings();
     if (s.outputPath.isEmpty()) { log(tr("Informe o caminho de saída.")); return; }
@@ -473,19 +475,23 @@ void ExportDialog::startExport() {
     m_total = work.duration();
     m_progress->setValue(0);
 
-    m_process = new QProcess(this);
-    m_process->setProcessChannelMode(QProcess::MergedChannels);
-    connect(m_process, &QProcess::readyReadStandardOutput,
-            this, &ExportDialog::onReadyRead);
-    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-            this, [this](int code, QProcess::ExitStatus) { onFinished(code); });
+    // Capstano: dono ÚNICO do ffmpeg. Criado uma vez e reutilizado —
+    // substitui o QProcess que antes nascia aqui a cada exportação.
+    if (!m_capstano) {
+        m_capstano = new Capstano(this);
+        connect(m_capstano, &Capstano::linha, this, &ExportDialog::log);
+        connect(m_capstano, &Capstano::progresso, this,
+                [this](int pct, double) { m_progress->setValue(pct); });
+        connect(m_capstano, &Capstano::terminou, this, &ExportDialog::onFinished);
+    }
 
     log(tr("ffmpeg %1").arg(args.join(' ')));
-    m_process->start("ffmpeg", args);
-    if (!m_process->waitForStarted(3000)) {
-        log(tr("Não foi possível iniciar o ffmpeg. Instale o ffmpeg e tente novamente."));
-        m_process->deleteLater();
-        m_process = nullptr;
+    Capstano::Pedido pedido;
+    pedido.args = args;
+    pedido.duracaoSeg = m_total;
+    if (!m_capstano->iniciar(pedido)) {
+        // iniciar() já emite `linha` com o motivo; aqui só limpa o que
+        // o pré-render criou (comportamento idêntico ao anterior).
         deleteTempFiles();
         return;
     }
@@ -493,33 +499,15 @@ void ExportDialog::startExport() {
     log(tr("Exportando…"));
 }
 
-void ExportDialog::onReadyRead() {
-    if (!m_process) return;
-    const QString text = QString::fromUtf8(m_process->readAll());
-    static const QRegularExpression re("time=(\\d+):(\\d+):(\\d+\\.?\\d*)");
-    const QRegularExpressionMatch m = re.match(text);
-    if (m.hasMatch() && m_total > 0) {
-        const double secs = m.captured(1).toDouble() * 3600.0
-                          + m.captured(2).toDouble() * 60.0
-                          + m.captured(3).toDouble();
-        m_progress->setValue((int)(secs / m_total * 100.0));
-    }
-    // Grava a saída do ffmpeg no log (sem as linhas de progresso, para não
-    // poluir). Assim o arquivo do log mostra o erro exato de uma falha.
-    const QStringList lines = text.split('\n');
-    for (const QString& ln : lines) {
-        if (ln.contains(QStringLiteral("time=")) && ln.contains(QStringLiteral("frame=")))
-            continue;
-        if (!ln.trimmed().isEmpty()) log(ln);
-    }
-}
-
-void ExportDialog::onFinished(int exitCode) {
+// O parse de progresso e o filtro das linhas de status vivem no Capstano
+// (dono único do ffmpeg) — antes estava escrito AQUI e de novo na
+// RenderQueueDialog::onReadyRead, idêntico nos dois.
+void ExportDialog::onFinished(int exitCode, bool controlada) {
     deleteTempFiles();
     m_startBtn->setEnabled(true);
-    if (m_process) {
-        m_process->deleteLater();
-        m_process = nullptr;
+    if (m_cancelando) {
+        m_cancelando = false;
+        return; // cancelamento já tratado em requestCancel()
     }
     if (exitCode == 0) {
         m_progress->setValue(100);
@@ -527,7 +515,10 @@ void ExportDialog::onFinished(int exitCode) {
         QMessageBox::information(this, tr("Exportar"),
                                  tr("Vídeo exportado com sucesso."));
     } else {
-        log(tr("Exportação falhou (código %1).").arg(exitCode));
+        log(controlada
+                ? tr("Exportação interrompida por limite de memória (código %1).")
+                      .arg(exitCode)
+                : tr("Exportação falhou (código %1).").arg(exitCode));
         QMessageBox::warning(this, tr("Exportar"),
                              tr("Falha na exportação. Veja o log acima."));
     }

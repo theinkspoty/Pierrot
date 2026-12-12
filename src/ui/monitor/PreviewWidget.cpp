@@ -335,6 +335,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // descarrega a barra de transporte.
     auto* infoBar = new QWidget(this);
     infoBar->setObjectName(QStringLiteral("pmInfoBar"));
+    m_infoBar = infoBar;
     infoBar->setFixedHeight(20);
     auto* infoLay = new QHBoxLayout(infoBar);
     infoLay->setContentsMargins(8, 0, 8, 0);
@@ -634,10 +635,23 @@ PreviewWidget::AudioLevels PreviewWidget::audioLevels() const {
 }
 
 void PreviewWidget::resizeEvent(QResizeEvent*) {
-    // O vídeo ocupa o miolo entre a aba do topo e a barra de rodapé (onde o
-    // Premiere põe o transporte).
+    updateVideoRect();
+}
+
+// Área do vídeo = miolo REAL do layout: topBar em cima; embaixo, scrubBar +
+// transporte + infoBar. Antes só o transporte era descontado (scrub e info
+// nasceram depois) e o retângulo avançava ~40px atrás das barras opacas —
+// em janela ALTA a escala era limitada por uma altura inflada e o baixo do
+// vídeo ficava cortado "dependendo do tamanho" (em janela larga a largura
+// limitava primeiro e o corte não aparecia). Recalculado no resize E no
+// paint (pós-layout): os heights das barras só estão certos depois do
+// layout rodar.
+void PreviewWidget::updateVideoRect() {
     const int top = m_topBar ? m_topBar->height() : 24;
-    const int bottom = m_bottomBar ? m_bottomBar->height() : 0;
+    int bottom = 0;
+    if (m_scrubBar) bottom += m_scrubBar->height();
+    if (m_bottomBar) bottom += m_bottomBar->height();
+    if (m_infoBar) bottom += m_infoBar->height();
     m_videoRect = QRect(0, top, width(), std::max(0, height() - top - bottom));
 }
 

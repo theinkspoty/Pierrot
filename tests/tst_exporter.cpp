@@ -16,6 +16,8 @@
 
 #include "colombina/export/ProjectExporter.h"
 #include "colombina/export/LainkaRenderer.h"
+#include "colombina/export/Capstano.h"
+#include "colombina/export/Segmentos.h"
 #include "colombina/render/Transition.h"
 
 class TestExporter : public QObject {
@@ -33,6 +35,12 @@ private slots:
     void videoCutWindowRoundsOutward();
     void keyframeBoundaryRoundsOutwardClass();
     void lainkaBakesTextClip();
+    void smallGraphStaysInSingleFilterComplex();
+    void largeGraphSplitsAcrossFilterComplexArgs();
+    void capstanoNaoIniciaSemBinario();
+    void janelarRecortaEDesloca();
+    void janelarParteDuasBordas();
+    void cortarParticionaPorContagem();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -483,6 +491,352 @@ void TestExporter::lainkaBakesTextClip() {
     QVERIFY2(!out.isEmpty(), qPrintable(error));
     QVERIFY2(QFileInfo::exists(out), qPrintable(out));
     QFile::remove(out);
+}
+
+// Graph de exportação cabeço num ÚNICO argumento do Linux
+// (MAX_ARG_STRLEN = 131072): o exec falhava com E2BIG e o QProcess NEM
+// NASCE — sintoma "não foi possível iniciar o ffmpeg" (parecia falta do
+// binário). O ffmpeg ACUMULA -filter_complex (opt_filter_complex faz
+// GROW_ARRAY em filtergraphs[] e resolve os rótulos entre todos, do n4.4
+// ao master), então o buildCommand reparte as cadeias em pedaços de até
+// 96KB, um por argumento — sem arquivo temporário e sem -filter_complex_script,
+// que o FFmpeg 9 REMOVEU (era deprecated desde o 8).
+//
+// Projeto pequeno: NÃO fatia — um só -filter_complex, como sempre.
+void TestExporter::smallGraphStaysInSingleFilterComplex() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 4.0;
+    p.media.append(m);
+
+    Clip c;
+    c.id = QStringLiteral("v1");
+    c.mediaId = QStringLiteral("m1");
+    c.pos = 0.0; c.dur = 1.0; c.in = 0.0;
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.format = ExportSettings::MP4;
+    s.width = 1920; s.height = 1080; s.fps = 30;
+
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+
+    int n = 0;
+    for (const QString& a : cmd)
+        if (a == QLatin1String("-filter_complex")) ++n;
+    QCOMPARE(n, 1);
+}
+
+// Projecto com graph grande demais p/ UM argumento: precisa fatiar em VÁRIOS
+// -filter_complex e cada pedaço tem que respeitar o limite — senão o export
+// do projeto real (276 clipes, graph de 209KB) morre com E2BIG.
+void TestExporter::largeGraphSplitsAcrossFilterComplexArgs() {
+    constexpr int kHardArgLimit = 131072; // MAX_ARG_STRLEN do Linux
+
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    p.addTrack(true);
+    MediaItem mv;
+    mv.id = QStringLiteral("mv");
+    mv.filePath = QStringLiteral("/fake/v.mp4");
+    mv.hasVideo = true;
+    mv.width = 1920; mv.height = 1080; mv.fps = 30.0;
+    mv.duration = 4.0;
+    p.media.append(mv);
+    MediaItem ma;
+    ma.id = QStringLiteral("ma");
+    ma.filePath = QStringLiteral("/fake/a.wav");
+    ma.hasAudio = true;
+    ma.audioStreams = 1;
+    ma.duration = 4.0;
+    p.media.append(ma);
+
+    // Suficiente p/ estourar 96KB mesmo com a cadeia mais curta possível.
+    // `in` fixo em 0 (todo clipe lê do início) — sem validação de corte.
+    for (int i = 0; i < 1200; ++i) {
+        Clip v;
+        v.id = QStringLiteral("v%1").arg(i);
+        v.mediaId = QStringLiteral("mv");
+        v.pos = i * 1.0; v.dur = 1.0; v.in = 0.0;
+        p.videoTracks[0].clips.append(v);
+    }
+    for (int i = 0; i < 400; ++i) {
+        Clip a;
+        a.id = QStringLiteral("a%1").arg(i);
+        a.mediaId = QStringLiteral("ma");
+        a.pos = i * 1.0; a.dur = 1.0; a.in = 0.0;
+        p.audioTracks[0].clips.append(a);
+    }
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.format = ExportSettings::MP4;
+    s.width = 1920; s.height = 1080; s.fps = 30;
+
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+
+    QStringList graphs;
+    for (int i = 0; i < cmd.size(); ++i) {
+        // Nenhum argumento pode passar do limite do Linux (MAX_ARG_STRLEN);
+        // a margem de 96KB é o alvo do pedaço, com folga p/ os 131072 reais.
+        QVERIFY2(cmd.at(i).toUtf8().size() <= kHardArgLimit,
+                 qPrintable(QStringLiteral("argumento de %1 bytes: %2")
+                                .arg(cmd.at(i).toUtf8().size())
+                                .arg(cmd.at(i).left(120))));
+        if (cmd.at(i) == QLatin1String("-filter_complex")) {
+            QVERIFY2(i + 1 < cmd.size(), "sem valor para -filter_complex");
+            graphs << cmd.at(++i);
+        }
+    }
+
+    QVERIFY2(graphs.size() > 1,
+             qPrintable(QStringLiteral("graph grande não foi fatiado (%1 pedaço, "
+                                       "%2 bytes de graph)")
+                            .arg(graphs.size())
+                            .arg(graphs.join(QLatin1Char(';')).toUtf8().size())));
+
+    for (const QString& g : graphs) {
+        QVERIFY2(!g.isEmpty(), "pedaço vazio de graph");
+        // Fronteira entre cadeias: toda cadeia começa com o rótulo de
+        // entrada e termina com o de saída — nunca cortar no meio.
+        QVERIFY2(g.startsWith(QLatin1Char('[')),
+                 qPrintable(QStringLiteral("pedaço não começa em cadeia: %1")
+                                .arg(g.left(80))));
+        QVERIFY2(g.endsWith(QLatin1Char(']')),
+                 qPrintable(QStringLiteral("pedaço termina no meio de cadeia: %1")
+                                .arg(g.right(80))));
+        QVERIFY2(!g.contains(QStringLiteral(";;")),
+                 qPrintable(QStringLiteral("cadeia vazia no meio: %1")
+                                .arg(g.left(160))));
+        QVERIFY2(!g.startsWith(QLatin1Char(';')) && !g.endsWith(QLatin1Char(';')),
+                 "ponto-e-vírgula sobrando nas pontas do pedaço");
+    }
+
+    // Os rótulos finais do -map precisam existir em algum pedaço: é a prova
+    // de que o fatiamento não levou rótulo junto com a fronteira.
+    const QString joined = graphs.join(QLatin1Char(';'));
+    QVERIFY2(joined.contains(QStringLiteral("[vout]")),
+             "rótulo [vout] sumiu do graph fatiado");
+    for (int i = 0; i + 1 < cmd.size(); ++i) {
+        if (cmd.at(i) != QLatin1String("-map"))
+            continue;
+        const QString& lbl = cmd.at(i + 1);
+        if (!lbl.startsWith(QLatin1Char('[')))
+            continue;
+        QVERIFY2(joined.contains(lbl),
+                 qPrintable(QStringLiteral("rótulo %1 do -map ausente do graph")
+                                .arg(lbl)));
+    }
+}
+
+// F1 — Capstano (dono único do ffmpeg): o caminho de FALHA, que é
+// determinístico e NÃO roda o ffmpeg CLI (regra do cabeçalho). O caminho
+// de sucesso é exercitado de verdade na validação da segmentação (F2),
+// que precisa do ffmpeg real e de mídia real.
+void TestExporter::capstanoNaoIniciaSemBinario() {
+    Capstano cap;
+    QVERIFY(!cap.ocupado());
+
+    int linhas = 0;
+    QString motivo;
+    QObject::connect(&cap, &Capstano::linha, &cap,
+                     [&linhas, &motivo](const QString& t) { ++linhas; motivo = t; });
+
+    Capstano::Pedido p;
+    p.binario = QStringLiteral("/caminho/que/nao/existe/pierrot-ffmpeg");
+    p.args = QStringList() << QStringLiteral("-version");
+    p.duracaoSeg = 1.0;
+
+    QVERIFY(!cap.iniciar(p));   // não começou
+    QVERIFY(!cap.ocupado());    // fica livre para a próxima tentativa
+    QCOMPARE(linhas, 1);        // o motivo foi emitido (vai pro log da UI)
+    QVERIFY(!motivo.isEmpty());
+    // …e também fica em ultimoLog(), que é o que o Unificar mostra na
+    // caixa de erro (sem isto a caixa sairia vazia).
+    QVERIFY(cap.ultimoLog().contains(motivo.left(12)));
+}
+
+// ── S3/F2 — construtor de segmentos (Relatorio-Segmentacao-Plano §10) ──────
+// Tudo determinístico, sem ffmpeg: janelar() é aritmética de campos e
+// cortarPorContagem() é varredura de janelas.
+
+// Janela [2,12): o clipe A atravessa o INÍCIO, B atravessa o FIM, C está
+// fora. Os absolutos (keys de faixa e de câmera do Mesa) deslocam por −t0.
+void TestExporter::janelarRecortaEDesloca() {
+    Project p;
+    p.addTrack(false);
+
+    Clip a;
+    a.id = QStringLiteral("a");
+    a.pos = 0.0;
+    a.dur = 10.0;
+    a.in = 0.0;
+    a.speed = 1.0;
+    a.fadeIn = 2.0;
+    a.fadeOut = 3.0;
+    a.kfTx.append(Keyframe{1.0, 10.0});
+    Clip b;
+    b.id = QStringLiteral("b");
+    b.pos = 5.0;
+    b.dur = 10.0;
+    b.fadeIn = 1.0;
+    b.fadeOut = 1.0;
+    Clip c;
+    c.id = QStringLiteral("c");
+    c.pos = 20.0;
+    c.dur = 5.0;
+    p.videoTracks[0].clips.push_back(a);
+    p.videoTracks[0].clips.push_back(b);
+    p.videoTracks[0].clips.push_back(c);
+    p.videoTracks[0].kfVolume.append(Keyframe{5.0, 1.5});
+
+    MesaComposition m;
+    m.trackIds.append(p.videoTracks[0].id);
+    m.kfCamZoom.append(Keyframe{10.0, 2.0});
+    p.mesas.push_back(m);
+
+    const Project q = segmentos::janelar(p, 2.0, 12.0);
+
+    // fora da janela sai; sobram os2 que atravessam
+    QCOMPARE(q.videoTracks[0].clips.size(), 2);
+
+    // A: início cortado em δ=2 → pos'=0, fonte avança, fadeIn zerado,
+    // keys deslocados por −δ; o FIM não é cortado → fadeOut intacto.
+    const Clip& pa = q.videoTracks[0].clips[0];
+    QCOMPARE(pa.id, QStringLiteral("a"));
+    QCOMPARE(pa.pos, 0.0);
+    QCOMPARE(pa.dur, 8.0);                    // 10 − δ
+    QCOMPARE(pa.in, 2.0);                     // in + δ·speed
+    QCOMPARE(pa.fadeIn, 0.0);
+    QCOMPARE(pa.fadeOut, 3.0);
+    QCOMPARE(pa.kfTx.size(), 1);
+    QCOMPARE(pa.kfTx[0].time, -1.0);          // 1.0 − δ
+
+    // B: fim cortado em t1=12 → pos'=3, fadeOut zerado; início intacto.
+    const Clip& pb = q.videoTracks[0].clips[1];
+    QCOMPARE(pb.id, QStringLiteral("b"));
+    QCOMPARE(pb.pos, 3.0);                    // 5 − t0
+    QCOMPARE(pb.dur, 7.0);                    // 12 − 5
+    QCOMPARE(pb.fadeIn, 1.0);
+    QCOMPARE(pb.fadeOut, 0.0);
+
+    // Absolutos → −t0 (keys de faixa e da câmera do Mesa).
+    QCOMPARE(q.videoTracks[0].kfVolume[0].time, 3.0); // 5 − 2
+    QCOMPARE(q.mesas[0].kfCamZoom[0].time, 8.0);      // 10 − 2
+
+    // duration() exato da janela: é o que o canvas lavfi usa e o que o
+    // concat soma — sem isto o segmento sai curto e a emenda tem buraco.
+    QCOMPARE(q.duration(), 10.0);             // t1 − t0
+}
+
+// Janela estritamente DENTRO do clipe: as duas bordas cortam, os dois
+// fades zeram e in' usa a fonte em δ com speed>1 (clipSrcTime, não δ puro).
+void TestExporter::janelarParteDuasBordas() {
+    Project p;
+    p.addTrack(false);
+
+    Clip x;
+    x.id = QStringLiteral("x");
+    x.pos = 0.0;
+    x.dur = 20.0;
+    x.in = 1.0;
+    x.speed = 2.0;
+    x.fadeIn = 4.0;
+    x.fadeOut = 4.0;
+    x.kfScale.append(Keyframe{2.0, 1.5});
+    p.videoTracks[0].clips.push_back(x);
+
+    const Project q = segmentos::janelar(p, 5.0, 10.0);
+
+    QCOMPARE(q.videoTracks[0].clips.size(), 1);
+    const Clip& px = q.videoTracks[0].clips[0];
+    QCOMPARE(px.pos, 0.0);
+    QCOMPARE(px.dur, 5.0);
+    QCOMPARE(px.in, 11.0);                    // in + δ·speed = 1 + 5×2
+    QCOMPARE(px.fadeIn, 0.0);                 // início cortado
+    QCOMPARE(px.fadeOut, 0.0);                // fim cortado
+    QCOMPARE(px.kfScale.size(), 1);
+    QCOMPARE(px.kfScale[0].time, -3.0);       // 2.0 − δ(5)
+    QCOMPARE(q.duration(), 5.0);
+}
+
+// cortarPorContagem: particiona [0,duration) em janelas contíguas, com a
+// cadeia ≤ N — e cai só em FINS de clipe (duration() do sub-projeto
+// fecha exato). Força quando nem o primeiro fim cabe (empilhamento).
+void TestExporter::cortarParticionaPorContagem() {
+    //3 clipes sequenciais, N=1 → uma janela por clipe, costuradas.
+    Project p;
+    p.addTrack(false);
+    for (int i = 0; i < 3; ++i) {
+        Clip c;
+        c.id = QString::number(i);
+        c.pos = i * 10.0;
+        c.dur = 10.0;
+        p.videoTracks[0].clips.push_back(c);
+    }
+    const auto j = segmentos::cortarPorContagem(p, 1);
+    QCOMPARE(j.size(), 3);
+    QCOMPARE(j[0].t0, 0.0);
+    QCOMPARE(j[0].t1, 10.0);
+    QCOMPARE(j[1].t0, 10.0);
+    QCOMPARE(j[1].t1, 20.0);
+    QCOMPARE(j[2].t0, 20.0);
+    QCOMPARE(j[2].t1, 30.0);
+
+    //3 sobrepostos com N=2: o primeiro fim (10) já tem3 na cadeia →
+    // força a primeira janela; a segunda fica com os2 que sobram.
+    Project s;
+    s.addTrack(false);
+    const double posicoes[3] = {0.0, 2.0, 4.0};
+    // durações iguais → FINS em 10/12/14 (o primeiro fim já tem3 na
+    // cadeia com N=2; os marcos seguintes cabem com2).
+    const double duracoes[3] = {10.0, 10.0, 10.0};
+    for (int i = 0; i < 3; ++i) {
+        Clip c;
+        c.id = QString::number(i);
+        c.pos = posicoes[i];
+        c.dur = duracoes[i];
+        s.videoTracks[0].clips.push_back(c);
+    }
+    const auto k = segmentos::cortarPorContagem(s, 2);
+    QCOMPARE(k.size(), 2);
+    QCOMPARE(k[0].t0, 0.0);
+    QCOMPARE(k[0].t1, 10.0);                  // forçada (3 > 2)
+    QCOMPARE(k[1].t0, 10.0);
+    QCOMPARE(k[1].t1, 14.0);                  // b + c = 2 ≤ N
+
+    //25 clipes empilhados em [0,5) com N=20: não há fronteira temporal
+    // que separe → janela única forçada (K pode passar de N, §10).
+    Project e;
+    e.addTrack(false);
+    for (int i = 0; i < 25; ++i) {
+        Clip c;
+        c.id = QString::number(i);
+        c.pos = 0.0;
+        c.dur = 5.0;
+        e.videoTracks[0].clips.push_back(c);
+    }
+    const auto f = segmentos::cortarPorContagem(e, 20);
+    QCOMPARE(f.size(), 1);
+    QCOMPARE(f[0].t0, 0.0);
+    QCOMPARE(f[0].t1, 5.0);
+
+    // N inválido ou projeto sem duração → vazio.
+    QVERIFY(segmentos::cortarPorContagem(p, 0).isEmpty());
+    Project vazio;
+    QVERIFY(segmentos::cortarPorContagem(vazio, 20).isEmpty());
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

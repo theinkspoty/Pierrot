@@ -17,7 +17,7 @@ class QProgressBar;
 class QPlainTextEdit;
 class QPushButton;
 class QCheckBox;
-class QProcess;
+class Capstano;
 class OfxPluginManager;
 class Frei0rPluginManager;
 
@@ -38,8 +38,8 @@ private slots:
     void browseOutput();
     void startExport();
     void requestCancel();
-    void onReadyRead();
-    void onFinished(int exitCode);
+    // Fim de um render: controlada=true quando parado pelo teto de memória.
+    void onFinished(int exitCode, bool controlada);
 private:
     ExportSettings currentSettings() const;
     void log(const QString& line);
@@ -57,7 +57,10 @@ private:
     QProgressBar* m_progress = nullptr;
     QPlainTextEdit* m_logEdit = nullptr;
     QPushButton* m_startBtn = nullptr;
-    QProcess* m_process = nullptr;
+    // Dono ÚNICO do ffmpeg (ver Capstano.h) — substitui o QProcess que
+    // antes vivia aqui, na Fila e no Unificar, triplicado.
+    Capstano* m_capstano = nullptr;
+    bool m_cancelando = false; // pedido pelo usuário: não mostrar caixa de erro
     double m_total = 0.0;
     QString m_logFile;
     // Arquivos temporários de pré-renderiação (LAINKA/OFX) criados durante o

@@ -162,6 +162,25 @@ QIcon makeGridThumb(const QImage& src, double dur, const QSize& sz) {
     return QIcon(pm);
 }
 
+// Capa de álbum: quadrada na origem. Recorta ao CENTRO até o aspecto do
+// alvo (sem distorcer) — semântica "cover" do coverThumb do WelcomeWindow.
+// Sem isto o KeepAspectRatio do makeGridThumb deixaria barras lateriais e a
+// capa pareceria um selo no meio do card em vez da arte preenchendo.
+QImage coverFill(const QImage& src, const QSize& sz) {
+    if (src.isNull() || sz.isEmpty()) return src;
+    const double target = double(sz.width()) / sz.height();
+    const double have = double(src.width()) / src.height();
+    if (have > target) { // mais largo: corta os lados
+        const int w = qRound(src.height() * target);
+        return src.copy((src.width() - w) / 2, 0, w, src.height());
+    }
+    if (have < target) { // mais alto (capa quadrada): corta topo/baixo
+        const int h = qRound(src.width() / target);
+        return src.copy(0, (src.height() - h) / 2, src.width(), h);
+    }
+    return src;
+}
+
 // Miniatura que segue o cursor durante o arrasto (uma ou várias mídias).
 QPixmap makePoolDragPixmap(const QPixmap& icon, const QString& text, int count) {
     QPixmap pm = icon;
@@ -827,6 +846,8 @@ MediaPoolWidget::MediaPoolWidget(QWidget* parent) : QWidget(parent) {
             &MediaPoolWidget::showPoolContextMenu);
     connect(&MediaCache::instance(), &MediaCache::thumbnailReady,
             this, &MediaPoolWidget::onThumbReady);
+    connect(&MediaCache::instance(), &MediaCache::coverReady,
+            this, &MediaPoolWidget::onCoverReady);
 
     // Barra inferior estilo Premiere: busca à esquerda; ações e o par
     // Lista/Ícones à direita.
@@ -928,6 +949,7 @@ void MediaPoolWidget::refresh() {
     // Agrupa os pedidos de thumb por arquivo: um único lote por caminho em vez
     // de uma decodificação isolada por item (bem mais rápido ao importar N vídeos).
     QHash<QString, QList<double>> wantByFile;
+    QStringList wantCover; // áudios pedindo capa embutida (um por arquivo)
     for (const MediaItem& m : m_project->media) {
         if (!m_filter.isEmpty() && !m.name.contains(m_filter, Qt::CaseInsensitive))
             continue;
@@ -972,13 +994,34 @@ void MediaPoolWidget::refresh() {
                 }
             }
         } else {
-            thumb = m_audioIcon;
+            // Áudio: capa embutida (attached pic) quando o arquivo tiver;
+            // sem capa cai no ícone genérico de sempre. Mesmo caminho
+            // assíncrono das thumbs de vídeo (requestCover → coverReady).
+            if (m_thumbs.contains(m.id)) {
+                thumb = m_thumbs.value(m.id);
+            } else {
+                thumb = m_audioIcon;
+                MediaCache& cache = MediaCache::instance();
+                const QImage cover = cache.cover(m.filePath);
+                if (!cover.isNull()) {
+                    setThumb(m.id, cover);
+                    thumb = cover;
+                } else if (!wantCover.contains(m.filePath)) {
+                    wantCover.append(m.filePath);
+                }
+            }
         }
         if (thumb.isNull()) thumb = m_videoPlaceholder;
+        // Capa de áudio: recorta ao centro até o aspecto do card antes de
+        // emoldurar. Vídeo e gerador já vêm no aspecto certo e não cortam
+        // (letterbox de vídeo vertical é intencional).
+        const bool cropCover = !m.hasVideo && !m.isSolid;
+        const QImage gridSrc = cropCover ? coverFill(thumb, kGridThumbSize) : thumb;
+        const QImage nameSrc = cropCover ? coverFill(thumb, QSize(44, 25)) : thumb;
 
         // Visualização em ÍCONES (grade).
         auto* it = new QListWidgetItem();
-        it->setIcon(makeGridThumb(thumb, m.duration, kGridThumbSize));
+        it->setIcon(makeGridThumb(gridSrc, m.duration, kGridThumbSize));
         it->setText(fullText);
         it->setData(Qt::UserRole, m.id);
         it->setToolTip(tooltip);
@@ -1003,6 +1046,11 @@ void MediaPoolWidget::refresh() {
     updateStatusLabel();
     for (auto it = wantByFile.constBegin(); it != wantByFile.constEnd(); ++it)
         MediaCache::instance().requestThumbs(it.key(), it.value());
+    // Capas embutidas: um pedido por ARQUIVO (vários itens podem apontar
+    // para o mesmo mp3). O cache marca falha quando não há capa, então
+    // refazer a lista não re-pede o que já sabemos que não existe.
+    for (const QString& f : wantCover)
+        MediaCache::instance().requestCover(f);
 }
 
 void MediaPoolWidget::updateStatusLabel() {
@@ -1060,6 +1108,20 @@ void MediaPoolWidget::onThumbReady(const QString& filePath, double seconds) {
     }
 }
 
+// Capa embutida pronta: só nos itens de ÁUDIO do arquivo. Um vídeo com
+// capa embutida continua com a thumb de vídeo (o probe já ignora a capa
+// lá) — aqui não dá para confundir.
+void MediaPoolWidget::onCoverReady(const QString& filePath) {
+    if (!m_project) return;
+    const QImage img = MediaCache::instance().cover(filePath);
+    if (img.isNull()) return; // sem capa: fica o ícone genérico
+    for (const MediaItem& m : m_project->media) {
+        if (!m.hasVideo && !m.isSolid && m.filePath == filePath
+            && !m_thumbs.contains(m.id))
+            setThumb(m.id, img);
+    }
+}
+
 void MediaPoolWidget::setThumb(const QString& mediaId, const QImage& img) {
     if (img.isNull()) return;
     m_thumbs.insert(mediaId, img);
@@ -1069,11 +1131,13 @@ void MediaPoolWidget::setThumb(const QString& mediaId, const QImage& img) {
             if (m.id == mediaId) { mi = &m; break; }
     const double dur = mi ? mi->duration : 0.0;
     const bool isVideo = mi ? mi->hasVideo : true;
-    // Atualiza a miniatura na grade (ícones) e na coluna Nome (lista).
-    const QIcon gridIc = isVideo
-        ? makeGridThumb(img, dur, kGridThumbSize)
-        : QIcon(QPixmap::fromImage(img));
-    const QIcon nameIc = makeNameIcon(img, QSize(44, 25));
+    // Vídeo e capa de áudio usam o MESMO card da grade (arredondado, com
+    // duração). A capa é quadrada → recorta ao centro antes de emoldurar,
+    // senão o KeepAspectRatio deixaria barras lateriais.
+    const QImage gridSrc = isVideo ? img : coverFill(img, kGridThumbSize);
+    const QImage nameSrc = isVideo ? img : coverFill(img, QSize(44, 25));
+    const QIcon gridIc = makeGridThumb(gridSrc, dur, kGridThumbSize);
+    const QIcon nameIc = makeNameIcon(nameSrc, QSize(44, 25));
     for (int i = 0; i < m_list->count(); ++i) {
         QListWidgetItem* it = m_list->item(i);
         if (it && it->data(Qt::UserRole).toString() == mediaId)

@@ -258,10 +258,14 @@ private:
     QToolButton* m_loopBtn = nullptr;
     QToolButton* m_fullscreenBtn = nullptr;
     MonitorScrubBar* m_scrubBar = nullptr; // faixa sob o vídeo (arrastável)
+    QWidget* m_infoBar = nullptr;  // linha de info (formato/qualidade, rodapé)
     QLabel* m_programLabel = nullptr; // "Program: <nome da sequência>"
     QLabel* m_formatLabel = nullptr;  // "1920×1080 · 30p" (linha de info)
     QIcon m_playIcon;
     QIcon m_pauseIcon;
+    // Recalcula m_videoRect do miolo REAL do layout (no resize e de novo
+    // no paint, pós-layout) — ver a definição em PreviewWidget.cpp.
+    void updateVideoRect();
     QRect m_videoRect;
     // Último canvas (retângulo do quadro no monitor) computado pelo
     // renderFrame — a margem de segurança é desenhada no paintEvent por cima

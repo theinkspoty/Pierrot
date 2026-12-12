@@ -54,6 +54,12 @@ double thumbKey(double seconds) {
     return std::round(seconds * 10.0) / 10.0;
 }
 
+// Bucket sentinela da capa embutida (attached pic): não é um instante da
+// timeline, então fica fora da faixa [0, duração) dos buckets reais (todos
+// ≥ 0) e não colide com nenhum. Reusa TODO o maquinário das thumbs — disco,
+// pendentes, falhas, LRU, epoch — em vez de duplicar tudo de novo.
+constexpr double kCoverBucket = -1.0;
+
 QString thumbDiskDir() {
     return QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
            + QStringLiteral("/thumbs");
@@ -224,6 +230,32 @@ void CacheWorker::generateThumbs(const QString& filePath, const QList<double>& s
     QFileInfo src(filePath);
     const qint64 srcMtime = src.lastModified().toMSecsSinceEpoch();
     const qint64 srcSize = src.size();
+
+    // Capa embutida (bucket sentinela): o pedido não é um instante da
+    // timeline — é o attached_pic do container (JPEG/PNG pronto, sem decode
+    // de vídeo). Ramo AQUI, antes de abrir o decoder: num arquivo de áudio
+    // não existe stream de vídeo para decodificar.
+    if (seconds.contains(kCoverBucket)) {
+        const QString path = thumbDiskPath(filePath, kCoverBucket, srcMtime, srcSize);
+        QImage img;
+        if (QFile::exists(path)) {
+            img.load(path);
+            if (img.isNull()) QFile::remove(path);
+        }
+        if (img.isNull()) {
+            img = FFmpegDecoder::embeddedCover(filePath);
+            if (!img.isNull()) {
+                if (img.width() > kThumbMaxWidth)
+                    img = img.scaledToWidth(kThumbMaxWidth, Qt::SmoothTransformation);
+                saveThumbToDisk(img, path);
+            }
+        }
+        // Nula (sem capa) também emite: o MediaCache marca falha e não
+        // re-pede — a Central fica no ícone genérico sem gastar I/O.
+        emit thumbReady(filePath, kCoverBucket, img);
+        return;
+    }
+
     const bool isImage = isImageFile(filePath);
 
     // Imagem estática: todas as thumbnails são a mesma imagem carregada via
@@ -382,6 +414,16 @@ void MediaCache::requestThumb(const QString& filePath, double seconds) {
     if (!wasBusy) emit busyChanged(true);
 }
 
+QImage MediaCache::cover(const QString& filePath) const {
+    return thumb(filePath, kCoverBucket);
+}
+
+void MediaCache::requestCover(const QString& filePath) {
+    // Mesmo caminho das thumbs (pendente/falhou/adiado/epoch/disco) sob o
+    // bucket sentinela — ver kCoverBucket.
+    requestThumb(filePath, kCoverBucket);
+}
+
 void MediaCache::requestThumbs(const QString& filePath, const QList<double>& seconds) {
     if (!m_thumbsWorker) return;
     // Filtra apenas os instantes ainda não disponíveis/pendentes e envia um
@@ -503,7 +545,12 @@ void MediaCache::onThumbReady(const QString& filePath, double seconds, const QIm
     m_thumbsOrder.removeOne(key);
     m_thumbsOrder.append(key);
     evictThumbs();
-    emit thumbnailReady(filePath, thumbKey(seconds));
+    // Bucket sentinela = capa embutida: sinal próprio, senão a Central
+    // (que só olha thumbnailReady p/ itens com vídeo) ignoraria o resultado.
+    if (key.second == kCoverBucket)
+        emit coverReady(filePath);
+    else
+        emit thumbnailReady(filePath, thumbKey(seconds));
     if (!busy()) emit busyChanged(false);
 }
 

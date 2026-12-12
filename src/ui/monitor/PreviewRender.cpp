@@ -109,6 +109,7 @@ QPainter::CompositionMode blendModeToQt(const QString& mode) {
 using namespace LainkaFx;
 
 void PreviewWidget::paintEvent(QPaintEvent*) {
+    updateVideoRect(); // pós-layout: os heights das barras só valem aqui
     QPainter p(this);
     PreviewProfiler::Scope paintScope(PreviewProfiler::active() ? &profFrame().paintNs : nullptr);
     renderFrame(p);

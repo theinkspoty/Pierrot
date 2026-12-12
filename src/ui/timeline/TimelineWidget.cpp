@@ -68,13 +68,13 @@
 #include <QRadioButton>
 #include <QInputDialog>
 #include <QMessageBox>
-#include <QProcess>
 #include <QProgressDialog>
 #include <QEventLoop>
 #include <QTemporaryDir>
 #include <QSet>
 #include "colombina/export/ProjectExporter.h"
 #include "colombina/export/PreRenderSession.h"
+#include "colombina/export/Capstano.h"
 #include <QPushButton>
 #include <QColorDialog>
 #include <QIcon>
@@ -420,33 +420,40 @@ void TimelineWidget::unifySelectedClips() {
                          tr("Cancelar"), 0, 0, this);
     prog.setWindowModality(Qt::WindowModal);
     prog.show();
-    QProcess proc;
-    proc.setProcessChannelMode(QProcess::MergedChannels);
+
+    // Capstano dono do ffmpeg — o mesmo caminho do Export e da Fila.
+    // `loop` declarado antes de `cap`: a destruição é em ordem inversa,
+    // então o Capstano é destruído primeiro e encerra o processo.
     QEventLoop loop;
-    QObject::connect(&proc, &QProcess::finished, &loop, &QEventLoop::quit);
+    Capstano cap;
+    int codigo = -1;
+    QObject::connect(&cap, &Capstano::terminou, &loop,
+                     [&loop, &codigo](int code, bool) {
+                         codigo = code;
+                         loop.quit();
+                     });
     QObject::connect(&prog, &QProgressDialog::canceled, &loop, &QEventLoop::quit);
-    // Drena o pipe: sem isso o ffmpeg enche o buffer e TRAVA.
-    QObject::connect(&proc, &QProcess::readyReadStandardOutput, [&proc] {
-        proc.readAllStandardOutput();
-    });
-    proc.start(QStringLiteral("ffmpeg"), args);
-    if (!proc.waitForStarted(3000)) {
+
+    Capstano::Pedido pedido;
+    pedido.args = args; // duracaoSeg = 0 → sem barra (a original era indeterminada)
+    if (!cap.iniciar(pedido)) {
         prog.close();
         QMessageBox::warning(this, tr("Unificar clipes"),
-                             tr("Não foi possível iniciar o ffmpeg."));
+                             tr("Não foi possível iniciar o ffmpeg.")
+                                 + QStringLiteral(" [%1]").arg(cap.ultimoLog().trimmed()));
         return;
     }
     loop.exec();
     prog.close();
+
     if (prog.wasCanceled()) {
-        proc.kill();
-        proc.waitForFinished(3000);
+        // Não mata aqui: `cap` é destruído ao sair e o destrutor dele
+        // encerra o processo (kill + espera), como fazia o bloco anterior.
         return;
     }
-    if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
-        const QString log = QString::fromLocal8Bit(proc.readAllStandardOutput());
+    if (codigo != 0) {
         QMessageBox::warning(this, tr("Unificar clipes"),
-                             tr("O ffmpeg falhou:\n%1").arg(log.right(600)));
+                             tr("O ffmpeg falhou:\n%1").arg(cap.ultimoLog().right(600)));
         return;
     }
 

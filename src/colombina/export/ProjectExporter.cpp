@@ -271,8 +271,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     for (const Track& tr : project.videoTracks) {
         QVector<const Clip*> sorted;
         for (const Clip& c : tr.clips) sorted.push_back(&c);
-        std::sort(sorted.begin(), sorted.end(),
-                  [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
+        // stable: o janelar (S3) deixa peças de fronteira com o MESMO pos
+        // (as duas começam em t0 quando a fronteira cai dentro de uma
+        // sobreposição) — o desempate tem que ser a ordem da timeline
+        // (prev antes de cur), senão a transição sai com a spec do clipe
+        // errado. Empate já era possível sem segmentação; janelar torna
+        // comum. A ordem de entrada é tr.clips (cronológica).
+        std::stable_sort(sorted.begin(), sorted.end(),
+                         [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
         for (int i = 1; i < (int)sorted.size(); ++i) {
             const Clip* prev = sorted[i - 1];
             const Clip* cur = sorted[i];
@@ -380,8 +386,11 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     for (const Track& tr : project.audioTracks) {
         QVector<const Clip*> sorted;
         for (const Clip& c : tr.clips) sorted.push_back(&c);
-        std::sort(sorted.begin(), sorted.end(),
-                  [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
+        // stable pelo mesmo motivo do par de transições de vídeo acima:
+        // peças de fronteira do janelar empatam em pos e o par
+        // prev→cur (quem faz crossfade com quem) vem da ordem da timeline.
+        std::stable_sort(sorted.begin(), sorted.end(),
+                         [](const Clip* a, const Clip* b) { return a->pos < b->pos; });
         for (int i = 1; i < (int)sorted.size(); ++i) {
             const double d = sorted[i - 1]->pos + sorted[i - 1]->dur - sorted[i]->pos;
             if (d > 1e-6) {
@@ -755,8 +764,11 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                           .arg(num(sizeFrac));
                 dt += QStringLiteral(":fontcolor=%1").arg(drawColor(st.textColor));
                 if (st.textOutline > 0.0)
-                    dt += QStringLiteral(":borderw=h*%1:bordercolor=%2")
-                              .arg(num(st.textOutline))
+                    // borderw NÃO avalia `h` neste ffmpeg (só fontsize/x/y):
+                    // o drawtext roda já após o scale para W×H, então o valor
+                    // em pixels é fixo no build do graph (= H * fração).
+                    dt += QStringLiteral(":borderw=%1:bordercolor=%2")
+                              .arg(qMax(1, (int)llround(H * st.textOutline)))
                               .arg(drawColor(st.textOutlineColor));
                 if (st.textBackground)
                     dt += QStringLiteral(":box=1:boxcolor=%1:boxborderw=%2")
@@ -1474,7 +1486,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             QString preLbl = bus;
             if (!fx.isEmpty()) {
                 preLbl = QStringLiteral("tbpre%1").arg(tIdx);
-                fc << QStringLiteral("[%1],%2[%3]")
+                // Sem vírgula após o label: "[ta0],filter" vira filtro vazio
+                // ("No such filter: ''") — o certo é "[ta0]filter1,filter2".
+                fc << QStringLiteral("[%1]%2[%3]")
                         .arg(bus, fx.join(QLatin1Char(',')), preLbl);
             }
             QString postFx = preLbl;
@@ -1596,8 +1610,53 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 "[gbase2][gpal]paletteuse=dither=bayer:bayer_scale=5[gvout]");
         }
     }
-    if (!fc.isEmpty())
-        args << "-filter_complex" << fc.join(QLatin1Char(';'));
+    if (!fc.isEmpty()) {
+        // Limite do Linux: MAX_ARG_STRLEN = 131072 bytes POR argumento.
+        // Acima disso o exec falha com E2BIG e o QProcess NEM NASCE — o
+        // sintoma era "não foi possível iniciar o ffmpeg" (parecia falta
+        // do binário). O projeto de 276 clipes gerou graph de 209KB.
+        //
+        // O ffmpeg ACUMULA -filter_complex: cada ocorrência vira um
+        // filtergraph próprio (opt_filter_complex faz GROW_ARRAY em
+        // filtergraphs[]) e os rótulos ([vout], [ampe], [gvout]…) são
+        // resolvidos entre todos — vale desde o n4.4 até o master. Então
+        // basta repartir as cadeias em pedaços de até 96KB, um por
+        // argumento. Saída byte-idêntica a de um graph único, sem
+        // arquivo temporário e sem depender de -filter_complex_script
+        // (que o FFmpeg 9 removeu — era deprecated desde o 8).
+        constexpr int kMaxGraphArg = 96 * 1024;  // alvo do pedaço
+        constexpr int kHardArgLimit = 131072;    // MAX_ARG_STRLEN real
+        QString chunk;
+        int chunkBytes = 0; // em BYTES: o kernel mede o argumento assim
+        const auto flushChunk = [&] {
+            if (chunk.isEmpty())
+                return;
+            args << "-filter_complex" << chunk;
+            chunk.clear();
+            chunkBytes = 0;
+        };
+        for (const QString& chain : fc) {
+            // Fronteira entre cadeias, nunca no meio de uma: o pedaço só
+            // recebe a cadeia inteira.
+            const int chainBytes = chain.toUtf8().size();
+            if (chainBytes > kHardArgLimit)
+                return fail(QStringLiteral(
+                    "Cadeia de filtros de um único clipe ocupa %1 bytes e não "
+                    "cabe num argumento do Linux (limite %2). "
+                    "Reduza o texto/efeitos desse clipe.")
+                               .arg(chainBytes)
+                               .arg(kHardArgLimit));
+            if (!chunk.isEmpty() && chunkBytes + 1 + chainBytes > kMaxGraphArg)
+                flushChunk();
+            if (!chunk.isEmpty()) {
+                chunk += QLatin1Char(';');
+                ++chunkBytes;
+            }
+            chunk += chain;
+            chunkBytes += chainBytes;
+        }
+        flushChunk();
+    }
 
     if (audioOnly) {
         if (aout.isEmpty())

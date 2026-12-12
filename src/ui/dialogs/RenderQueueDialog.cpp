@@ -6,6 +6,7 @@
 #include "ui/dialogs/RenderQueueDialog.h"
 #include "ui/dialogs/ExportDialog.h"
 #include "colombina/CrashReporter.h"
+#include "colombina/export/Capstano.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 
 #include <QListWidget>
@@ -13,11 +14,9 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QLabel>
-#include <QProcess>
 #include <QThread>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
-#include <QRegularExpression>
 #include <QFileInfo>
 #include <QTimer>
 #include <QMessageBox>
@@ -104,7 +103,7 @@ RenderQueueDialog::RenderQueueDialog(Project* project, QWidget* parent)
     connect(m_addBtn, &QPushButton::clicked, this, &RenderQueueDialog::addJob);
     connect(m_rmBtn, &QPushButton::clicked, this, &RenderQueueDialog::removeSelected);
     connect(m_clearBtn, &QPushButton::clicked, this, [this]() {
-        if (m_process || m_buildThread) return; // não limpa durante a execução
+        if ((m_capstano && m_capstano->ocupado()) || m_buildThread) return; // não limpa durante a execução
         m_jobs.clear();
         refreshList();
     });
@@ -114,8 +113,8 @@ RenderQueueDialog::RenderQueueDialog(Project* project, QWidget* parent)
     connect(m_cancelBtn, &QPushButton::clicked, this, [this]() {
         if (m_buildWorker)
             m_buildWorker->cancel(); // abate o pré-render das Mesas
-        else if (m_process && m_process->state() != QProcess::NotRunning)
-            m_process->kill();       // mata o ffmpeg atual
+        else if (m_capstano && m_capstano->ocupado())
+            m_capstano->parar();     // parada controlada do ffmpeg atual
     });
 
     auto* editBtns = new QHBoxLayout;
@@ -138,11 +137,8 @@ RenderQueueDialog::RenderQueueDialog(Project* project, QWidget* parent)
 
 RenderQueueDialog::~RenderQueueDialog() {
     finishBuildThread();
-    if (m_process && m_process->state() != QProcess::NotRunning) {
-        m_process->kill();
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
+    // O Capstano é filho deste objeto e é destruído DEPOIS deste corpo:
+    // o dele já mata o ffmpeg (com espera, sem deixar zumbi).
 }
 
 void RenderQueueDialog::addJob() {
@@ -167,7 +163,7 @@ void RenderQueueDialog::refreshList() {
 }
 
 void RenderQueueDialog::removeSelected() {
-    if (m_process || m_buildThread || m_jobs.isEmpty()) return;
+    if ((m_capstano && m_capstano->ocupado()) || m_buildThread || m_jobs.isEmpty()) return;
     const int row = m_jobsList->currentRow();
     if (row < 0 || row >= m_jobs.size()) return;
     m_jobs.removeAt(row);
@@ -175,7 +171,7 @@ void RenderQueueDialog::removeSelected() {
 }
 
 void RenderQueueDialog::moveSelected(int dir) {
-    if (m_process || m_buildThread || m_jobs.isEmpty()) return;
+    if ((m_capstano && m_capstano->ocupado()) || m_buildThread || m_jobs.isEmpty()) return;
     const int row = m_jobsList->currentRow();
     const int to = row + dir;
     if (row < 0 || to < 0 || to >= m_jobs.size()) return;
@@ -185,7 +181,7 @@ void RenderQueueDialog::moveSelected(int dir) {
 }
 
 void RenderQueueDialog::startQueue() {
-    if (m_process || m_buildThread || m_jobs.isEmpty()) return;
+    if ((m_capstano && m_capstano->ocupado()) || m_buildThread || m_jobs.isEmpty()) return;
     setBusy(true);
     m_current = -1;
     m_progress->setValue(0);
@@ -205,18 +201,22 @@ void RenderQueueDialog::onCommandBuilt(const QStringList& args) {
     finishBuildThread();
     m_progress->setFormat(QString()); // volta ao formato padrão (tempo do ffmpeg)
     m_total = m_projectSnap.duration();
-    m_process = new QProcess(this);
-    m_process->setProcessChannelMode(QProcess::MergedChannels);
-    connect(m_process, &QProcess::readyReadStandardOutput,
-            this, &RenderQueueDialog::onReadyRead);
-    connect(m_process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-            this, &RenderQueueDialog::onJobFinished);
-    m_process->start("ffmpeg", args);
-    if (!m_process->waitForStarted(3000)) {
-        log(tr("  Não foi possível iniciar o ffmpeg."));
-        m_process->deleteLater();
-        m_process = nullptr;
-        startNextJob();
+    // Capstano: dono único do ffmpeg. Criado uma vez e reutilizado —
+    // um processo por vez, que é o que a fila exige.
+    if (!m_capstano) {
+        m_capstano = new Capstano(this);
+        connect(m_capstano, &Capstano::linha, this, &RenderQueueDialog::log);
+        connect(m_capstano, &Capstano::progresso, this,
+                [this](int pct, double) { m_progress->setValue(pct); });
+        connect(m_capstano, &Capstano::terminou, this,
+                &RenderQueueDialog::onJobFinished);
+    }
+    Capstano::Pedido pedido;
+    pedido.args = args;
+    pedido.duracaoSeg = m_total;
+    if (!m_capstano->iniciar(pedido)) {
+        startNextJob(); // iniciar() já registrou o motivo via `linha`
+        return;
     }
 }
 
@@ -262,32 +262,13 @@ void RenderQueueDialog::startNextJob() {
     m_buildThread->start();
 }
 
-void RenderQueueDialog::onReadyRead() {
-    if (!m_process) return;
-    const QString text = QString::fromUtf8(m_process->readAll());
-    static const QRegularExpression re("time=(\\d+):(\\d+):(\\d+\\.?\\d*)");
-    const QRegularExpressionMatch m = re.match(text);
-    if (m.hasMatch() && m_total > 0) {
-        const double secs = m.captured(1).toDouble() * 3600.0
-                          + m.captured(2).toDouble() * 60.0
-                          + m.captured(3).toDouble();
-        m_progress->setValue((int)(secs / m_total * 100.0));
-    }
-    const QStringList lines = text.split('\n');
-    for (const QString& ln : lines) {
-        if (ln.contains(QStringLiteral("time=")) && ln.contains(QStringLiteral("frame=")))
-            continue;
-        if (!ln.trimmed().isEmpty()) log(ln);
-    }
-}
-
-void RenderQueueDialog::onJobFinished(int exitCode, QProcess::ExitStatus) {
-    if (m_process) {
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
+// O parse de progresso e o filtro das linhas de status vivem no Capstano
+// (dono único do ffmpeg) — aqui só recebemos o fim do job.
+void RenderQueueDialog::onJobFinished(int exitCode, bool controlada) {
     if (exitCode == 0)
         log(tr("  ✓ Concluído."));
+    else if (controlada)
+        log(tr("  ✗ Interrompido por limite de memória."));
     else
         log(tr("  ✗ Falhou (código %1).").arg(exitCode));
     QTimer::singleShot(0, this, [this]() { startNextJob(); });

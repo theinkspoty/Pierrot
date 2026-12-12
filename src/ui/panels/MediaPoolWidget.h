@@ -133,6 +133,7 @@ public slots:
     void removeSelected();
     void refreshFromProject();
     void onThumbReady(const QString& filePath, double seconds);
+    void onCoverReady(const QString& filePath);
 signals:
     void mediaAdded(const QString& mediaId);
     void mediaChanged();

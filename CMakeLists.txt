@@ -104,6 +104,8 @@ set(COLOMBINA_SOURCES
     src/colombina/ffmpeg/FrameCache.cpp
     src/colombina/ffmpeg/FFmpegEncoder.cpp
     src/colombina/export/ProjectExporter.cpp
+    src/colombina/export/Capstano.cpp
+    src/colombina/export/Segmentos.cpp
     src/colombina/export/LainkaRenderer.cpp
     src/colombina/export/OfxExportRenderer.cpp
     src/colombina/export/PreRenderSession.cpp
@@ -131,6 +133,8 @@ set(COLOMBINA_HEADERS
     src/colombina/ffmpeg/FFmpegEncoder.h
     src/colombina/export/ProjectExporter.h
     src/colombina/export/ProjectExporterPriv.h
+    src/colombina/export/Capstano.h
+    src/colombina/export/Segmentos.h
     src/colombina/export/LainkaFx.h
     src/colombina/export/LainkaRenderer.h
     src/colombina/export/OfxExportRenderer.h
@@ -525,6 +529,8 @@ add_executable(tst_exporter
     src/colombina/ffmpeg/SourcePool.cpp
     src/colombina/render/MesaRenderer.cpp
     src/colombina/export/ProjectExporter.cpp
+    src/colombina/export/Capstano.cpp
+    src/colombina/export/Segmentos.cpp
     src/colombina/export/LainkaRenderer.cpp
     src/colombina/export/PreRenderSession.cpp
     src/colombina/ffmpeg/ProxyManager.cpp

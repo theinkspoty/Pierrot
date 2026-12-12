@@ -58,6 +58,12 @@ public:
     // estática (-loop 1 -framerate) e o de vídeo em loop (-ignore_loop 0).
     // Falso para PNG/JPEG/BMP/SVG/estáticos (inclusive GIF de um quadro).
     static bool isAnimatedImage(const QString& filePath);
+    // Capa embutida (AV_DISPOSITION_ATTACHED_PIC) de mp3/m4a/flac: o packet
+    // já vem como JPEG/PNG pronto — não é frame de vídeo e não passa pelo
+    // decoder. É a MESMA capa que `probe()` identifica para NÃO tratar como
+    // vídeo (crash de áudio, 11/12); aqui a lemos de propósito. Nula quando
+    // o arquivo não tem capa.
+    static QImage embeddedCover(const QString& filePath);
     // Picos de áudio de um stream específico (índice do stream) ou do melhor
     // stream (streamIndex < 0).
     static FFmpegAudioPeaks audioPeaks(const QString& filePath,

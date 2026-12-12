@@ -6,7 +6,6 @@
 #pragma once
 
 #include <QDialog>
-#include <QProcess>
 #include <QVector>
 #include "colombina/export/ProjectExporter.h"
 
@@ -15,6 +14,7 @@ class QProgressBar;
 class QPlainTextEdit;
 class QPushButton;
 class QThread;
+class Capstano;
 class ExportBuildWorker;
 class Frei0rPluginManager;
 
@@ -35,8 +35,8 @@ private slots:
     void removeSelected();
     void moveSelected(int dir);
     void startQueue();
-    void onReadyRead();
-    void onJobFinished(int exitCode, QProcess::ExitStatus);
+    // Fim de um job: controlada=true quando parado pelo teto de memória.
+    void onJobFinished(int exitCode, bool controlada);
     void onCommandBuilt(const QStringList& args);
     void onBuildFailed(const QString& err);
 private:
@@ -50,7 +50,10 @@ private:
     Project m_projectSnap;               // cópia isolada para a thread de build
     QVector<ExportSettings> m_jobs;
     int m_current = -1;
-    QProcess* m_process = nullptr;
+    // Dono ÚNICO do ffmpeg (Capstano.h). Um processo por vez — é o que a
+    // fila exige — e substitui o QProcess que vivia aqui, duplicado com o
+    // ExportDialog e o Unificar.
+    Capstano* m_capstano = nullptr;
     QThread* m_buildThread = nullptr;
     ExportBuildWorker* m_buildWorker = nullptr;
     QListWidget* m_jobsList = nullptr;
