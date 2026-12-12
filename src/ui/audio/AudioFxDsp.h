@@ -18,7 +18,6 @@
 
 #include "colombina/models/Project.h"
 #include "colombina/audio/EqBiquad.h"
-#include "colombina/audio/ReverbIr.h"
 #ifdef PIERROT_ENABLE_RUST
 #include "ui/audio/AudioFxBridge.h"
 #endif
@@ -164,112 +163,6 @@ public:
             im[i] = -im[i] / n;
         }
     }
-
-    // ── Reverb EX por CONVOLUÇÃO (caminho A — Relatorio-Reverb-Plano) ────
-    // Overlap-ADD em frequência (bloco512, FFT=próx-pot-2(512+IR−1)) sobre
-    // o IR determinístico do ReverbIr — o MESMO IR que o export alimenta no
-    // afir do ffmpeg (paridade por construção). L e R recebem IRs
-    // decorrelacionados (seeds1 e2), como o afir processa.
-    struct ReverbConv {
-        static constexpr int kHop = 512; // amostras novas por passo
-        int fftSize = 0;                 // ≥ kHop + irLen −1 (próx. pot. de2)
-        int irLen = 0;
-        QVector<double> hRe[2], hIm[2]; // FFT do IR completo (por canal)
-        QVector<float> tail[2];         // OLA: irLen−1 amostras por canal
-        QVector<float> dry_, wet_;      // scratch interleaved do process
-        QVector<double> xRe, xIm, yRe, yIm; // workspace (fftSize)
-        bool ready = false;
-
-        static int nextPow2(int v) {
-            int p = 1;
-            while (p < v) p <<= 1;
-            return p;
-        }
-
-        // Gera o IR (preset fixo + RT60 do slider de tamanho) e pré-calcula
-        // a FFT do IR zero-padded. Só roda quando configure() vê troca.
-        void setup(double sampleRate, double size) {
-            const ReverbIr::Preset& p = ReverbIr::defaultPreset();
-            const QVector<float> irs[2] = {
-                ReverbIr::generateFor(sampleRate, p, size, 1u),
-                ReverbIr::generateFor(sampleRate, p, size, 2u),
-            };
-            irLen = irs[0].size();
-            fftSize = nextPow2(kHop + irLen - 1);
-            xRe.resize(fftSize); xIm.resize(fftSize);
-            yRe.resize(fftSize); yIm.resize(fftSize);
-            for (int ch = 0; ch < 2; ++ch) {
-                hRe[ch].fill(0.0, fftSize);
-                hIm[ch].fill(0.0, fftSize);
-                for (int i = 0; i < irLen && i < fftSize; ++i)
-                    hRe[ch][i] = irs[ch][i];
-                // FFT in-place em cópia (hIm já zerado).
-                QVector<double> re = hRe[ch], im = hIm[ch];
-                fftRadix2(re, im);
-                hRe[ch] = re;
-                hIm[ch] = im;
-                tail[ch].fill(0.0f, qMax(0, irLen - 1));
-            }
-            ready = irLen > 0 && fftSize >= kHop;
-        }
-
-        void reset() {
-            for (int ch = 0; ch < 2; ++ch)
-                tail[ch].fill(0.0f, tail[ch].size());
-        }
-
-        // dry/wet in-place no interleaved S16: out = dry*(1−w) + conv(IR, dry)*w.
-        void process(int16_t* buf, int frames, double mix) {
-            if (!ready || frames <= 0) return;
-            const double w = std::clamp(mix, 0.0, 1.0);
-            dry_.resize((qsizetype)frames * 2);
-            wet_.resize((qsizetype)frames * 2);
-            for (int i = 0; i < frames * 2; ++i)
-                dry_[i] = buf[i] / 32768.0f;
-            const int tlen = tail[0].size();
-            for (int ch = 0; ch < 2; ++ch) {
-                int pos = 0;
-                while (pos < frames) {
-                    const int n = qMin(kHop, frames - pos);
-                    // Bloco de entrada zero-padded até fftSize.
-                    xRe.fill(0.0);
-                    xIm.fill(0.0);
-                    for (int i = 0; i < n; ++i)
-                        xRe[i] = dry_[2 * (pos + i) + ch];
-                    fftRadix2(xRe, xIm);
-                    // Y = X ⊙ H (produto complexo).
-                    for (int i = 0; i < fftSize; ++i) {
-                        const double a = xRe[i], b = xIm[i];
-                        const double c = hRe[ch][i], d = hIm[ch][i];
-                        yRe[i] = a * c - b * d;
-                        yIm[i] = a * d + b * c;
-                    }
-                    ifftRadix2(yRe, yIm);
-                    // Overlap-add: emite n amostras = tail + y.
-                    for (int i = 0; i < n; ++i) {
-                        const double dry = dry_[2 * (pos + i) + ch];
-                        const double wet = (double)tail[ch][i] + yRe[i];
-                        wet_[2 * (pos + i) + ch] =
-                            (float)(dry * (1.0 - w) + wet * w);
-                    }
-                    // Desloca a cauda OLA: new[i] = old[i+n] + y[i+n].
-                    for (int i = 0; i < tlen; ++i) {
-                        const int src = i + n;
-                        const double old =
-                            src < tlen ? (double)tail[ch][src] : 0.0;
-                        const double yy =
-                            src < fftSize ? yRe[src] : 0.0;
-                        tail[ch][i] = (float)(old + yy);
-                    }
-                    pos += n;
-                }
-            }
-            for (int i = 0; i < frames * 2; ++i) {
-                buf[i] = (int16_t)std::lround(
-                    std::clamp((double)wet_[i], -1.0, 1.0) * 32767.0);
-            }
-        }
-    };
 
     // Denoise espectral: STFT 512/hop 256 + piso por mediana + gate em dB.
     // Fallback C++ do SpectralDenoise de pierrot_audiofx/src/lib.rs — as duas
@@ -517,7 +410,7 @@ public:
         reverbEnabled = reverb;
         reverbMixAmt = std::clamp(reverbMix, 0.0, 1.0);
         reverbSizeAmt = std::clamp(reverbSize, 0.0, 1.0);
-        rcv.setup(fs, reverbSizeAmt); // regenera o IR + partições
+        rv.setup(reverbSizeAmt);
         resetState();
     }
 
@@ -528,7 +421,7 @@ public:
         dn.reset();
         agcLevel = 0.0;
         agcGain = 1.0;
-        rcv.reset(); // limpa as caudas da convolução
+        rv.setup(reverbSizeAmt); // limpa os buffers do reverb
     }
 
     // Processa `frames` amostras estéreo interleaved S16 no próprio buffer.
@@ -558,15 +451,16 @@ public:
                 const double pk = qMax(std::fabs(l), std::fabs(r));
                 if (pk > 0.95) { const double s = 0.95 / pk; l *= s; r *= s; }
             }
+            if (reverbEnabled && reverbMixAmt > 0.01) {
+                const double dry = 0.5 * (l + r);
+                const double wet = rv.tick((float)dry) * 4.0;
+                const double w = reverbMixAmt;
+                l = l * (1.0 - w) + wet * w;
+                r = r * (1.0 - w) + wet * w;
+            }
             buf[2 * f] = (int16_t)std::lround(std::clamp(l, -1.0, 1.0) * 32767.0);
             buf[2 * f + 1] = (int16_t)std::lround(std::clamp(r, -1.0, 1.0) * 32767.0);
         }
-        // Reverb EX por CONVOLUÇÃO (caminho A): era o último estágio inline
-        // (Schroeder mono) — agora overlap-save por bloco, com o IR
-        // determinístico do ReverbIr (o MESMO que o export usa no afir).
-        // Ordem idêntica: eq → denoise → AGC → reverb.
-        if (reverbEnabled && reverbMixAmt > 0.01)
-            rcv.process(buf, frames, reverbMixAmt);
     }
 
 private:
@@ -579,7 +473,7 @@ private:
     bool reverbEnabled = false;
     double reverbMixAmt = 0.0;
     double reverbSizeAmt = 0.5;
-    ReverbConv rcv; // Reverb EX por convolução (caminho A — IR do ReverbIr)
+    SimpleReverb rv; // DSP do Reverb EX (evita conflito com o parâmetro bool)
     SpectralDenoise dn;
 };
 
