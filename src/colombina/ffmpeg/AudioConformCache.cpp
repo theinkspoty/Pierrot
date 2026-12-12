@@ -400,6 +400,15 @@ void AudioConformCache::workerLoop() {
             DecodeOptions audioOpt;
             audioOpt.audioStream = chosen->stream;
             if (!dec.open(chosen->filePath, audioOpt)) {
+                // Arquivo inabriível (ex.: inexistente nos testes): descarta
+                // o pedido para NÃO re-tentar em busy-loop — sem isto o
+                // worker nunca alcançava o wait que checa m_stop e o dtor
+                // pendurava no join (tst_audiomixer não saía). O mixer
+                // re-pedirá no próximo updateSources se o arquivo voltar.
+                {
+                    QMutexLocker lc(&chosen->mtx);
+                    chosen->wanted.clear();
+                }
                 chosen->release();
                 decRef = Ref(); // não mantém pinado um chunk inaberto
                 continue;
