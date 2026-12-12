@@ -153,3 +153,20 @@ wow&flutter de fita, crunch12-bit.
 partículas → tipos novos, aba Looks → receitas, transições → molde
 atual). Ordem de ataque: VHS → Game Boy → fantasma de fósforo →
 interlacing → PS1 nearest → N64… (fácil→difícil, tudo em fila).
+
+---
+
+## 🎯 Polimento pedido (dono,2026-12-12)
+
+> "a única coisa que me incomodou... foi o **Pantalone**, a parte de
+> **recorte** e algumas coisinhas, mas nada que um pouco de revisão e
+> polimento não resolva" — trabalhou o vídeo do canal com a aurora.
+
+- [ ] **Pantalone** (dock `ui/mesa/PantaloneWidget`): o que incomodou
+      exatamente — mapear durante a revisão (UX/layout/feedback?);
+- [ ] **Recorte** (crop): revisar o fluxo de crop de clipe;
+- [ ] **"Coisinhas"** — dono vai enumerar ao longo da edição; anotar
+      aqui conforme aparecerem (lista viva).
+
+**Ordem:** depois do `comita` da leva grande (crash+Lynx+Express+
+mixer/ímã+caminho A+PS1), este bloco vira a próxima leva de polimento.
