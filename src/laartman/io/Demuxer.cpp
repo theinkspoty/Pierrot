@@ -114,6 +114,10 @@ int Demuxer::readPacket(AVPacket* pkt) {
 
 int Demuxer::seek(int streamIndex, int64_t timestamp, int flags) {
     if (!m_fmt) return -1;
+    // Mesma guarda do PacketReader: av_seek_frame não valida o índice —
+    // fora do intervalo vira leitura fora do vetor + asserção no seek.
+    if (streamIndex < -1 || streamIndex >= (int)m_fmt->nb_streams)
+        streamIndex = -1;
     return av_seek_frame(m_fmt, streamIndex, timestamp, flags);
 }
 

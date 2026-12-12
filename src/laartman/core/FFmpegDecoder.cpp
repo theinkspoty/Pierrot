@@ -315,13 +315,21 @@ QImage FFmpegDecoder::frameAt(double seconds, int maxWidth, const std::atomic<bo
 
     if (needSeek) {
         const qint64 seekT0 = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        // Seek no contexto do vídeo: PacketReader (descarta a fila e
-        // reposiciona o produtor) ou o demuxer compartilhado (fallback).
-        const int seekErr = m_reader
-            ? m_reader->seek(m_stream, target, AVSEEK_FLAG_BACKWARD)
-            : m_demuxer->seek(m_stream, target, AVSEEK_FLAG_BACKWARD);
-        if (seekErr < 0) {
-            qWarning() << "av_seek_frame failed for video:" << seekErr;
+        // Seek redundante na abertura: recém-open (posição desconhecida) com
+        // alvo no início — o reader/demuxer JÁ está no começo do arquivo.
+        // Seekar de novo era o gatilho do SIGABRT ao abrir mídia no Source:
+        // o seek binário do FFmpeg aborta em asserção interna de índice
+        // degenerado (issue upstream #26689) em arquivos como mp3 VBR.
+        const bool seekRedundant = (m_lastPtsSec < 0.0 && targetSec <= 0.05);
+        if (!seekRedundant) {
+            // Seek no contexto do vídeo: PacketReader (descarta a fila e
+            // reposiciona o produtor) ou o demuxer compartilhado (fallback).
+            const int seekErr = m_reader
+                ? m_reader->seek(m_stream, target, AVSEEK_FLAG_BACKWARD)
+                : m_demuxer->seek(m_stream, target, AVSEEK_FLAG_BACKWARD);
+            if (seekErr < 0) {
+                qWarning() << "av_seek_frame failed for video:" << seekErr;
+            }
         }
         // SEMpre flush após seek — inclusive em GIF em loop. A otimização
         // antiga pulava o flush "para preservar o canvas (disposal)", mas sem
