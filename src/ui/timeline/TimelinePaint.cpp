@@ -481,6 +481,11 @@ void TimelineWidget::renderScene(QPainter& p) {
         if (sel) {
             p.fillRect(0, y, 4, rowH, themeColors().accent);
             // Outline só na área de conteúdo (não cobre o cabeçalho).
+            // NoBrush OBRIGATÓRIO: drawRect PREENCHE com o brush vigente —
+            // o último setBrush do drawTrackHeader (botão do Pan) deixa
+            // trackLabelText (#D5D5D5 no tema escuro) e a faixa selecionada
+            // virava BRANCA em vez de só o contorno translúcido.
+            p.setBrush(Qt::NoBrush);
             p.setPen(QPen(themeColors().accent, 1));
             p.drawRect(kHeaderW, y, width() - kHeaderW - 1, rowH - 1);
         }
@@ -515,6 +520,11 @@ void TimelineWidget::renderScene(QPainter& p) {
         if (sel) {
             p.fillRect(0, y, 4, rowH, themeColors().accent);
             // Outline só na área de conteúdo (não cobre o cabeçalho).
+            // NoBrush OBRIGATÓRIO: drawRect PREENCHE com o brush vigente —
+            // o último setBrush do drawTrackHeader (botão do Pan) deixa
+            // trackLabelText (#D5D5D5 no tema escuro) e a faixa selecionada
+            // virava BRANCA em vez de só o contorno translúcido.
+            p.setBrush(Qt::NoBrush);
             p.setPen(QPen(themeColors().accent, 1));
             p.drawRect(kHeaderW, y, width() - kHeaderW - 1, rowH - 1);
         }
@@ -540,6 +550,7 @@ void TimelineWidget::renderScene(QPainter& p) {
             p.fillRect(0, y, width(), rowH, themeColors().trackBg);
             if (sel) {
                 p.fillRect(0, y, 4, rowH, recColor());
+                p.setBrush(Qt::NoBrush); // drawRect só traceja (ver nota do sel de vídeo)
                 p.setPen(QPen(recColor(), 1));
                 p.drawRect(0, y, width() - 1, rowH - 1);
             }

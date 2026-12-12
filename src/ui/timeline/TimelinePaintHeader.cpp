@@ -495,6 +495,10 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
     const int gx0 = kColorStripW + (H - kColorStripW - 18) / 2;
     for (int i = 0; i < 3; ++i)
         p.drawPoint(gx0 + i * 6, gy0 + 2);
+    // Devolve o brush ao chamador: o último setBrush aqui (botão do Pan)
+    // deixava trackLabelText e o drawRect da SELEÇÃO da faixa seguinte
+    // preenchia a linha inteira de branco (bug da "faixa branca").
+    p.setBrush(Qt::NoBrush);
 }
 
 // Cadeado pequeno do cabeçalho, como no Premiere: ícone no tom muted do tema;

@@ -190,6 +190,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
                 if (m) mbMesa->setChecked(m->motionBlur);
             }
             QAction* act = menu.exec(e->globalPos());
+            if (!act) return; // fechou sem escolha — evita nullptr == ato nulo (openMesa)
             if (act == selAll) {
                 selectGroupTracks(gid);
                 refreshView();
@@ -411,6 +412,11 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
             }());
         }
         QAction* act = menu.exec(e->globalPos());
+        // Fechou sem escolha (ESC/clique fora) → exec devolve nullptr.
+        // SEM este guard, `act == velAct` (nulo em clipes de ÁUDIO) virava
+        // nullptr == nullptr e a dock Velocidade abria "do nada" — e o
+        // mesmo valia pra TODO ato condicional da cadeia (unlink, pivot…).
+        if (!act) return;
         if (act == cut) cutAtPlayhead();
         else if (act == del) deleteSelected();
         else if (act == gapDel) deleteSelectedLeaveGap();
@@ -484,6 +490,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
             mmenu.addSeparator();
             QAction* del = mmenu.addAction(tr("Excluir marcador"));
             QAction* mact = mmenu.exec(e->globalPos());
+            if (!mact) return; // fechou sem escolha
             if (mact == del) {
                 emit editStart();
                 m_project->markers.removeAt(mi);
@@ -528,6 +535,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
             delLoopGap = menu.addAction(tr("Excluir tempo da região de loop (deixa espaço)"));
         }
         QAction* act = menu.exec(e->globalPos());
+        if (!act) return; // sem guard, fechar o menu dispararia delLoopRip (nulo sem região)
         if (act == delLoopRip) deleteLoopRipple();
         else if (act == delLoopGap) deleteLoopLeaveGap();
         else {
@@ -643,6 +651,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent* e) {
             delTrack = menu.addAction(tr("Excluir faixa"));
         }
         act = menu.exec(e->globalPos());
+        if (!act) return; // sem guard, fechar o menu dispararia delRec (nulo sem faixa de gravação)
         if (act == addV) addTrack(false);
         else if (act == addA) addTrack(true);
         else if (act == addR) addRecordingTrack();

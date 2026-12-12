@@ -792,6 +792,7 @@ void TimelineWidget::showTrackPresetMenu() {
     norA->setChecked(m_trackPreset == 1);
     grdA->setChecked(m_trackPreset == 2);
     QAction* act = menu.exec(QCursor::pos());
+    if (!act) return; // fechou sem escolha — evita nullptr == ato nulo
     if (act == minA) applyTrackPreset(0);
     else if (act == norA) applyTrackPreset(1);
     else if (act == grdA) applyTrackPreset(2);
