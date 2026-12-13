@@ -449,6 +449,15 @@ private:
     // rede de segurança contra decode que falhou de vez; sem ele o monitor
     // ficava PRETO em todo corte com decode não instantâneo (open frio ~1,3 s).
     QElapsedTimer m_cutGrace;
+    // S4/G3 — estado de transformação/alfa congelado do último paint com
+    // posse (owned). A carência do corte (cutGrace) redesenha o frame
+    // anterior COM este estado em vez de neutro — sem isto o frame segurado
+    // pulava para escala1/centro até o decode do clipe novo chegar (a
+    // piscada observada nos cortes com transformação).
+    bool m_graceValid = false;
+    double m_graceS = 1.0, m_graceSX = 1.0, m_graceSY = 1.0;
+    double m_graceRot = 0.0, m_graceTx = 0.0, m_graceTy = 0.0;
+    double m_graceAlpha = 1.0;
     QString m_graceTopId;
     // true quando o quadro exibido do TOPO veio pronto da thread do worker
     // (já cortado/efeituado): o caminho de "re-crop sem re-decode" não pode

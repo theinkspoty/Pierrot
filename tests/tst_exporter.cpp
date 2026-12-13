@@ -41,6 +41,8 @@ private slots:
     void janelarRecortaEDesloca();
     void janelarParteDuasBordas();
     void cortarParticionaPorContagem();
+    void empilhamentoSegueFaixaAntesDePosicao();
+    void janelasDeTransicaoArredondamParaFora();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -837,6 +839,111 @@ void TestExporter::cortarParticionaPorContagem() {
     QVERIFY(segmentos::cortarPorContagem(p, 0).isEmpty());
     Project vazio;
     QVERIFY(segmentos::cortarPorContagem(vazio, 20).isEmpty());
+}
+
+// S4/M1 — prova do empilhamento (Relatorio-Cortes-Piscada.md): a faixa de
+// topo (índice0, convenção Vegas) começa ANTES da de baixo (índice1). O
+// preview compõe por índice decrescente; o export deve desenhar a faixa de
+// baixo PRIMEIRO e o topo POR ÚLTIMO (por cima). Ordenar apenas por posição
+// inverte quando as posições diferiam — o corte piscava com o clipe de
+// cima. Este teste falha na ordem antiga e passa na corrigida.
+void TestExporter::empilhamentoSegueFaixaAntesDePosicao() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false); // videoTracks[0] = topo
+    p.addTrack(false); // videoTracks[1] = baixo
+
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 20.0;
+    p.media.append(m);
+
+    Clip topo;
+    topo.id = QStringLiteral("topo");
+    topo.mediaId = QStringLiteral("m1");
+    topo.pos = 0.0; topo.dur = 4.0; // começa antes
+    Clip baixo;
+    baixo.id = QStringLiteral("baixo");
+    baixo.mediaId = QStringLiteral("m1");
+    baixo.pos = 2.0; baixo.dur = 8.0; // começa depois, por baixo
+    p.videoTracks[0].clips.push_back(topo);
+    p.videoTracks[1].clips.push_back(baixo);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // A janela de enable de cada camada identifica seu overlay na cadeia
+    // (arredondamento para fora: floor no início, teto no fim — S1).
+    const int iTopo = all.lastIndexOf(QStringLiteral("between(t,0.000,4.000)"));
+    const int iBaixo = all.lastIndexOf(QStringLiteral("between(t,2.000,10.000)"));
+    QVERIFY2(iTopo >= 0 && iBaixo >= 0,
+             qPrintable(QStringLiteral("janelas de enable ausentes: %1")
+                        .arg(all)));
+    // Baixo (índice maior) primeiro na cadeia; topo por último = por cima.
+    QVERIFY2(iTopo > iBaixo,
+             qPrintable(QStringLiteral("ordem invertida — topo em %1, baixo em %2")
+                        .arg(iTopo).arg(iBaixo)));
+}
+
+// G2 — cobertura de classe: TODA janela temporal do export usa piso no
+// início e teto no fim (numFloor3/numCeil3), nunca num() puro. Cenário:
+// corte em2/30 s (=0,06666…, arredonda pra cima em3 casas) com transição
+// blur — que gera DUAS janelas novas: o enable do boxblur e o fade da
+// transição. Se alguém voltar a usar num(),0,067 aparece e este teste
+// vermelha (mesma classe do S1).
+void TestExporter::janelasDeTransicaoArredondamParaFora() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 4.0;
+    p.media.append(m);
+
+    Clip a;
+    a.id = QStringLiteral("va");
+    a.mediaId = QStringLiteral("m1");
+    a.pos = 0.0;
+    a.dur = 3.0 / 30.0; // termina em0,1 —1 frame de sobreposição
+    a.transition.type = QStringLiteral("blur"); // spec de SAÍDA no clipe de trás
+    a.transition.intensity = 1.0;
+    Clip b;
+    b.id = QStringLiteral("vb");
+    b.mediaId = QStringLiteral("m1");
+    b.pos = 2.0 / 30.0; // fronteira que arredonda pra cima (0,06666 → 0,067)
+    b.dur = 1.0;
+    p.videoTracks[0].clips.push_back(a);
+    p.videoTracks[0].clips.push_back(b);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // Janela do enable (clipe B e boxblur da transição) com PISO:0,066.
+    QVERIFY2(all.contains(QStringLiteral("between(t,0.066,")),
+             qPrintable(QStringLiteral("janela sem piso (G2): %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("between(t,0.067,")),
+             qPrintable(QStringLiteral("início arredondado pra cima (G2): %1").arg(all)));
+    // Fade da transição com PISO no início.
+    QVERIFY2(all.contains(QStringLiteral("fade=t=in:st=0.066")),
+             qPrintable(QStringLiteral("fade sem piso (G2): %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("st=0.067")),
+             qPrintable(QStringLiteral("fade arredondado pra cima (G2): %1").arg(all)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

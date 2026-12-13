@@ -56,6 +56,11 @@ struct VideoClipRef {
     const MediaItem* m;
     QString blend;
     double trackOpacity = 1.0; // opacidade da faixa (0..1, estilo Vegas/FCE)
+    // Índice em project.videoTracks:0 = topo, maior = baixo (convenção
+    // Vegas, a mesma do preview). Chave da ordem de empilhamento junto com
+    // a posição — ordenar só por posição invertia faixas com pos diferentes
+    // (S4/M1, Relatorio-Cortes-Piscada.md).
+    int track = 0;
 
     // Banda Mesa (c == nullptr): a composição inteira pré-renderizada por frame
     // pelo MesaRenderer, inserida no Z do topo do grupo. bandPos = pos do clipe
@@ -473,7 +478,11 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                 // Bezier paramétrico e easings (elastic/bounce/back) não têm
                 // expressão ffmpeg fechada. Amostra a curva exata (kfValue)
                 // em N sub-segmentos lineares, reproduzindo o preview.
-                constexpr int N = 12;
+                // N medido (2026-12-13, python): N=12 → desvio máximo
+                // 1,81% da faixa (≈9 px num pan de500 px — visível contra o
+                // preview em double); N=32 → 0,27% (6,7× menor). Custo:
+                // expressão ~2,7× maior — irrelevante para o grafo.
+                constexpr int N = 32;
                 QVector<double> kts(N + 1), kvs(N + 1);
                 for (int s = 0; s <= N; ++s) {
                     kts[s] = ks[i - 1].time + span * s / N;

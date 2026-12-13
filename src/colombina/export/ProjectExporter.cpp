@@ -163,7 +163,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             for (const Clip& c : track.clips) {
                 if (c.isText) {
                     // Clipe independente de texto: vira uma camada gerada.
-                    vclips.push_back({&c, nullptr, track.blendMode, trOp});
+                    vclips.push_back({&c, nullptr, track.blendMode, trOp, tr});
                     textPngs.push_back(QString());
                     mesaBands.push_back(MesaBandRef());
                     velocityPatterns.push_back(QString());
@@ -177,7 +177,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                         const MediaItem* sm = project.findMedia(mcOwned.back().mediaId);
                         if (sm && sm->hasVideo) {
                             vclips.push_back({&mcOwned.back(), sm,
-                                              track.blendMode, trOp});
+                                              track.blendMode, trOp, tr});
                             textPngs.push_back(QString());
                             mesaBands.push_back(MesaBandRef());
                             velocityPatterns.push_back(QString());
@@ -187,7 +187,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 }
                 const MediaItem* m = project.findMedia(c.mediaId);
                 if (m && m->hasVideo) {
-                    vclips.push_back({&c, m, track.blendMode, trOp});
+                    vclips.push_back({&c, m, track.blendMode, trOp, tr});
                     textPngs.push_back(QString());
                     mesaBands.push_back(MesaBandRef());
                     velocityPatterns.push_back(QString());
@@ -205,6 +205,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             v.m = nullptr;
             v.blend = zt.blendMode;
             v.trackOpacity = std::clamp(zt.opacity, 0.0, 1.0);
+            v.track = bp.z; // mesma chave de empilhamento das tracks
             v.bandPos = bp.start;
             v.bandStart = bp.start;
             v.bandEnd = bp.end;
@@ -216,6 +217,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     }
     std::stable_sort(vclips.begin(), vclips.end(),
                      [](const VideoClipRef& a, const VideoClipRef& b) {
+                         // Ordem de empilhamento = ordem do preview (S4/M1):
+                         // faixa de baixo (índice maior) primeiro na cadeia;
+                         // dentro da mesma faixa, a posição decide (entra por
+                         // cima do sai — regra das transições). Ordenar apenas
+                         // por posição colocava clipe de faixa inferior POR
+                         // CIMA de clipe de faixa superior quando as posições
+                         // diferiam — piscava no corte.
+                         if (a.track != b.track) return a.track > b.track;
                          return vclipPos(a) < vclipPos(b);
                      });
     // Mantém textPngs, mesaBands e velocityPatterns alinhados a vclips reordenado.
@@ -225,8 +234,15 @@ QStringList ProjectExporter::buildCommand(const Project& project,
         QVector<QString> reorderedVelocity(velocityPatterns.size());
         QVector<int> order(vclips.size());
         for (int i = 0; i < order.size(); ++i) order[i] = i;
+        // MESMA chave do sort principal — senão textPngs/bandas/velocity
+        // desalinham das camadas (alinhamento por índice).
         std::stable_sort(order.begin(), order.end(),
-                         [&](int a, int b) { return vclipPos(vclips[a]) < vclipPos(vclips[b]); });
+                         [&](int a, int b) {
+                             const VideoClipRef& x = vclips[a];
+                             const VideoClipRef& y = vclips[b];
+                             if (x.track != y.track) return x.track > y.track;
+                             return vclipPos(x) < vclipPos(y);
+                         });
         for (int i = 0; i < (int)vclips.size(); ++i) {
             reordered[i] = textPngs[order[i]];
             reorderedBands[i] = mesaBands[order[i]];
@@ -731,12 +747,15 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                         1, (int)std::llround(transition::blurFraction(otIt->spec.intensity) * W));
                     const double blurEnd = std::max(
                         otIt->start, otIt->start + otIt->duration - 1e-4);
+                    // G2 — limites temporais para fora (piso/teto), como no
+                    // S1: num() arredondava pra cima na fronteira e o frame
+                    // da borda ficava fora da janela.
                     fc.last().append(
                         QStringLiteral(",boxblur=luma_radius=%1:luma_power=1:"
                                        "enable='between(t,%2,%3)'")
                             .arg(radius)
-                            .arg(num(otIt->start))
-                            .arg(num(blurEnd)));
+                            .arg(numFloor3(otIt->start))
+                            .arg(numCeil3(blurEnd)));
                 }
             }
             // Texto (do clipe de texto ou anexado ao vídeo): desenhado AQUI,
@@ -973,12 +992,15 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // viraria um quadrado preto durante o fade. Imagens (PNG/WebP) também
             // podem ter alpha — aplicar :alpha=1 para preservar transparência.
             const QString fadeAlpha = alphaMedia ? QStringLiteral(":alpha=1") : QString();
+            // G2 — fades com limites para fora: piso no início (o primeiro
+            // quadro nunca fica com alpha0 por arredondamento) e teto na
+            // duração (o fade completa dentro da janela).
             if (fadeIn > 0)
                 fc.last().append(QStringLiteral(",fade=t=in:st=%1:d=%2%3")
-                                     .arg(num(pos)).arg(num(fadeIn)).arg(fadeAlpha));
+                                     .arg(numFloor3(pos)).arg(numCeil3(fadeIn)).arg(fadeAlpha));
             if (fadeOut > 0)
                 fc.last().append(QStringLiteral(",fade=t=out:st=%1:d=%2%3")
-                                     .arg(num(end - fadeOut)).arg(num(fadeOut)).arg(fadeAlpha));
+                                     .arg(numFloor3(end - fadeOut)).arg(numCeil3(fadeOut)).arg(fadeAlpha));
             // Transições baseadas em alpha: a frente entra com alpha 0→1 sobre
             // o anterior (que segue por baixo, cobrindo a sobreposição). O
             // `fade` é linear e o avaliador do preview usa a MESMA progressão
@@ -991,7 +1013,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             const bool transFade = hasTrans && !transSlideType;
             if (transFade)
                 fc.last().append(QStringLiteral(",fade=t=in:st=%1:d=%2:alpha=1")
-                                     .arg(num(transStart)).arg(num(transDur)));
+                                     .arg(numFloor3(transStart)).arg(numCeil3(transDur)));
             // Máscaras: aplicadas ANTES dos efeitos de cor/chroma (paridade com
             // o preview, onde applyMasks roda no início de applyBasicEffectsOn).
             {
@@ -1284,8 +1306,11 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             if (gateIt != clipGates.cend()) {
                 QStringList alts;
                 for (const auto& w : gateIt.value())
+                    // G2 — piso/teto como nas janelas de vídeo: alargar o
+                    // gate é inofensivo (o atrim limita o material) —
+                    // arredondar pra dentro cortava amostra real.
                     alts << QStringLiteral("between(t,%1,%2)")
-                                   .arg(num(w.first), num(w.second));
+                                   .arg(numFloor3(w.first), numCeil3(w.second));
                 fc.last().append(QStringLiteral(",volume='if(%1,1,0)':eval=frame")
                                      .arg(alts.join(QLatin1Char('+'))));
             }
