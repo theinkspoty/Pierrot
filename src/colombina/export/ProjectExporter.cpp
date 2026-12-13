@@ -1566,6 +1566,19 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                       .arg(tlbl.size());
             aout = QStringLiteral("[aout]");
         }
+        // Regenera os PTS depois de TODO o mixing (clips → faixa → master).
+        // COM INPUTS REAIS (mp3/mp4 decodificados) o PRIMEIRO frame que sai
+        // de um `amix` chega ao encoder com PTS ausente: o aac calcula
+        // DTS = AV_NOPTS − delay(1021), estoura int64 (vira
+        // 9223372036854774787) e o muxer do mp4 aborta com "non
+        // monotonically increasing dts" → exit 234, segmento perdido.
+        // Medido e reproduzido com a cadeia real (só inputs lavfi nunca
+        // falham). `asetpts=N/SR/TB` regrava a timeline pela posição de
+        // amostra — não depende do PTS de entrada — e é no-op quando não
+        // há nada a consertar (duração e sync intactos; validado nos
+        // cenários mp3+mp4, mp4+mp4 e topo completo).
+        fc << aout + QStringLiteral("asetpts=N/SR/TB[apts]");
+        aout = QStringLiteral("[apts]");
         // Volume master: aplica o masterVolume do projeto no sinal de áudio final.
         if (std::fabs(project.masterVolume - 1.0) > 1e-4) {
             const QString masterLbl = QStringLiteral("amstr");

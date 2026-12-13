@@ -9,6 +9,7 @@
 #include "colombina/export/LainkaRenderer.h"
 #include "colombina/export/OfxExportRenderer.h"
 #include "colombina/export/Capstano.h"
+#include "colombina/export/Segmentos.h"
 #include "colombina/ofx/OfxPluginManager.h"
 #include "colombina/ofx/OfxHost.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
@@ -36,6 +37,18 @@
 #include <QDateTime>
 #include <QMessageBox>
 #include <QHash>
+#include <QStandardPaths>
+#include <QCryptographicHash>
+#include <QVariantAnimation>
+#include <QEasingCurve>
+#include <QLocale>
+
+// N de clipes sobrepostos por segmento — §9 do Relatorio-Segmentacao-Plano:
+// K=20 medido a 30 fps em tempo real @1080p. A PROFUNDIDADE da cadeia (não
+// o relógio) é o custo do render, por isso corta por contagem.
+namespace {
+constexpr int kMaxClipesPorSegmento = 20;
+} // namespace
 
 ExportDialog::ExportDialog(Project* project, QWidget* parent, Mode mode)
     : QDialog(parent), m_project(project), m_mode(mode) {
@@ -168,6 +181,15 @@ ExportDialog::ExportDialog(Project* project, QWidget* parent, Mode mode)
     m_progress->setRange(0, 100);
     m_progress->setValue(0);
 
+    // Barra "viva": o ffmpeg reporta ~1×/s e os saltos direto no value
+    // fazem a barra tremer — interpolamos até o alvo (OutCubic,320 ms),
+    // que é o detalhe que o usuário fica olhando durante o render.
+    m_animBarra = new QVariantAnimation(this);
+    m_animBarra->setDuration(320);
+    m_animBarra->setEasingCurve(QEasingCurve::OutCubic);
+    connect(m_animBarra, &QVariantAnimation::valueChanged, this,
+            [this](const QVariant& v) { m_progress->setValue(v.toInt()); });
+
     m_logEdit = new QPlainTextEdit(this);
     m_logEdit->setReadOnly(true);
     m_logEdit->setMinimumHeight(120);
@@ -238,7 +260,10 @@ void ExportDialog::requestCancel() {
         m_capstano->parar(); // parada controlada (TERM → KILL)
         deleteTempFiles();
         m_startBtn->setEnabled(true);
-        m_progress->setValue(0);
+        m_rotuloSeg.clear();
+        m_velAtual = 0.0;
+        atualizarTextoBarra();
+        definirProgresso(0, true);
         log(tr("Renderização cancelada pelo usuário."));
         reject();
     }
@@ -314,6 +339,13 @@ void ExportDialog::startExport() {
     // apagadas da caixa de texto e nunca gravadas no arquivo (m_logFile ainda
     // não existia) — o usuário via só o comando ffmpeg sem nenhuma pista.
     m_logEdit->clear();
+    m_rotuloSeg.clear(); // texto da barra volta ao "cru" antes de tudo
+    m_velAtual = 0.0;
+    atualizarTextoBarra();
+    // Zera já: entre o fim do pré-render e o primeiro time= do ffmpeg há
+    // minutos de bake (Mesa/texto) com a barra parada — sem este reset
+    // ela herdaria o100% da exportação anterior.
+    definirProgresso(0, true);
     m_logFile = QFileInfo(s.outputPath).dir().filePath(
         QStringLiteral("pierrot-render-%1.log")
             .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")));
@@ -465,6 +497,51 @@ void ExportDialog::startExport() {
         }
     }
 
+    // Capstano: dono ÚNICO do ffmpeg. Criado uma vez e reutilizado —
+    // substitui o QProcess que antes nascia aqui a cada exportação.
+    if (!m_capstano) {
+        m_capstano = new Capstano(this);
+        connect(m_capstano, &Capstano::linha, this, &ExportDialog::log);
+        connect(m_capstano, &Capstano::progresso, this,
+                [this](int pct, double speed) {
+                    m_velAtual = speed;
+                    atualizarTextoBarra();
+                    definirProgresso(pct); // suave (interpola até pct)
+                });
+        connect(m_capstano, &Capstano::terminou, this, &ExportDialog::onFinished);
+    }
+
+    // ── Segmentação (S3/F3) ────────────────────────────────────────────
+    // Só para VÍDEO com concat seguro: áudio puro não tem cadeia de
+    // overlay (nada a dividir) e GIF não concatena com -c copy. Uma
+    // janela só = caminho único de antes, intacto.
+    m_janelas.clear();
+    m_segAtual = -1;
+    m_concatenando = false;
+    const bool segmentavel = !s.audioOnly() && s.format != ExportSettings::GIF;
+    if (segmentavel)
+        m_janelas = segmentos::cortarPorContagem(work, kMaxClipesPorSegmento);
+
+    if (m_janelas.size() > 1) {
+        m_work = work;
+        m_settings = s;
+        if (!prepararDirSegmentos(s)) {
+            log(tr("Erro: não foi possível criar a pasta de segmentos em %1.")
+                    .arg(m_dirSegmentos));
+            deleteTempFiles();
+            return;
+        }
+        m_segAtual = 0;
+        m_startBtn->setEnabled(false);
+        log(tr("Exportação dividida em %1 segmentos — cadeia de no máximo "
+               "%2 clipes por segmento.")
+                .arg(m_janelas.size())
+                .arg(kMaxClipesPorSegmento));
+        iniciarProximoSegmento();
+        return;
+    }
+
+    // ── Caminho único (inalterado) ─────────────────────────────────────
     QString err;
     const QStringList args = ProjectExporter::buildCommand(work, s, &err,
                                                            nullptr, m_frei0rManager);
@@ -473,17 +550,7 @@ void ExportDialog::startExport() {
     if (!err.isEmpty()) { log(tr("Erro: %1").arg(err)); deleteTempFiles(); return; }
 
     m_total = work.duration();
-    m_progress->setValue(0);
-
-    // Capstano: dono ÚNICO do ffmpeg. Criado uma vez e reutilizado —
-    // substitui o QProcess que antes nascia aqui a cada exportação.
-    if (!m_capstano) {
-        m_capstano = new Capstano(this);
-        connect(m_capstano, &Capstano::linha, this, &ExportDialog::log);
-        connect(m_capstano, &Capstano::progresso, this,
-                [this](int pct, double) { m_progress->setValue(pct); });
-        connect(m_capstano, &Capstano::terminou, this, &ExportDialog::onFinished);
-    }
+    definirProgresso(0, true);
 
     log(tr("ffmpeg %1").arg(args.join(' ')));
     Capstano::Pedido pedido;
@@ -503,14 +570,69 @@ void ExportDialog::startExport() {
 // (dono único do ffmpeg) — antes estava escrito AQUI e de novo na
 // RenderQueueDialog::onReadyRead, idêntico nos dois.
 void ExportDialog::onFinished(int exitCode, bool controlada) {
-    deleteTempFiles();
-    m_startBtn->setEnabled(true);
     if (m_cancelando) {
         m_cancelando = false;
+        m_segAtual = -1;      // segmentos já gravados ficam (retomada §9)
+        m_concatenando = false;
         return; // cancelamento já tratado em requestCancel()
     }
+
+    // ── Fim do concat ──────────────────────────────────────────────────
+    if (m_concatenando) {
+        m_concatenando = false;
+        m_startBtn->setEnabled(true);
+        if (exitCode == 0) {
+            limparSegmentos(); // a cópia final já tem tudo: cache some
+            definirProgresso(100, true);
+            log(tr("Exportação concluída com sucesso."));
+            QMessageBox::information(this, tr("Exportar"),
+                                     tr("Vídeo exportado com sucesso."));
+        } else {
+            log(tr("Falha ao concatenar os segmentos (código %1). Eles foram "
+                   "mantidos — exportar de novo retoma de onde parou.")
+                    .arg(exitCode));
+            QMessageBox::warning(this, tr("Exportar"),
+                                 tr("Falha na concatenação. Veja o log acima."));
+        }
+        return;
+    }
+
+    // ── Fim de um segmento ─────────────────────────────────────────────
+    if (m_segAtual >= 0) {
+        const int idx = m_segAtual;
+        if (exitCode != 0) {
+            abortaSegmentos(controlada
+                                ? tr("Segmento %1/%2 interrompido por limite de "
+                                     "memória.")
+                                      .arg(idx + 1).arg(m_janelas.size())
+                                : tr("Segmento %1/%2 falhou (código %3).")
+                                      .arg(idx + 1).arg(m_janelas.size())
+                                      .arg(exitCode));
+            return;
+        }
+        // Gravação ATÔMICA .part → final: existir o arquivo final é a
+        // prova de que o segmento terminou (é o que a retomada consulta).
+        const QString parte = caminhoSegmento(idx, true);
+        const QString final = caminhoSegmento(idx, false);
+        QFile::remove(final);
+        if (!QFile::rename(parte, final)) {
+            abortaSegmentos(tr("Não foi possível gravar o segmento %1 (%2).")
+                                .arg(idx + 1).arg(final));
+            return;
+        }
+        log(tr("Segmento %1/%2 concluído.")
+                .arg(idx + 1).arg(m_janelas.size()));
+        definirProgresso(100); // enche suave antes do próximo resetar
+        ++m_segAtual;
+        iniciarProximoSegmento(); // pula os prontos ou segue pro concat
+        return;
+    }
+
+    // ── Caminho único (inalterado) ─────────────────────────────────────
+    deleteTempFiles();
+    m_startBtn->setEnabled(true);
     if (exitCode == 0) {
-        m_progress->setValue(100);
+        definirProgresso(100);
         log(tr("Exportação concluída com sucesso."));
         QMessageBox::information(this, tr("Exportar"),
                                  tr("Vídeo exportado com sucesso."));
@@ -522,6 +644,197 @@ void ExportDialog::onFinished(int exitCode, bool controlada) {
         QMessageBox::warning(this, tr("Exportar"),
                              tr("Falha na exportação. Veja o log acima."));
     }
+}
+
+// Barra de progresso: o ffmpeg reporta ~1×/s e aplicar o salto direto no
+// value faz a barra "pular" — interpolamos até o alvo (320 ms, OutCubic)
+// para a craw ser contínua. Os resets de fronteira (segmento novo, fim,
+// falha) são diretos, de propósito: o corte limpo é a informação do estado.
+void ExportDialog::definirProgresso(int pct, bool direto) {
+    if (!m_animBarra || direto || pct == m_progress->value()) {
+        if (m_animBarra) m_animBarra->stop();
+        m_progress->setValue(pct);
+        return;
+    }
+    m_animBarra->stop();
+    m_animBarra->setStartValue(m_progress->value());
+    m_animBarra->setEndValue(pct);
+    m_animBarra->start();
+}
+
+// Texto da barra: contexto (segmento/concat) + % + velocidade do encode.
+// "Segmento 2/5 • 42% • 1,3×" — o usuário lê o estado sem olhar o log.
+void ExportDialog::atualizarTextoBarra() {
+    QString t;
+    if (!m_rotuloSeg.isEmpty()) t += m_rotuloSeg + QStringLiteral("  •  ");
+    t += QStringLiteral("%p%");
+    if (m_velAtual > 0.0)
+        t += QStringLiteral("  •  ")
+           + QLocale().toString(m_velAtual, 'f', 1) + QStringLiteral("×");
+    m_progress->setFormat(t);
+}
+
+// ── Execução por segmentos (S3/F3) ────────────────────────────────────────
+// O work/settings pré-renderizados (LAINKA/OFX) vêm do startExport e são
+// reutilizados por todos os segmentos — os bakes só morrem no fim.
+
+QString ExportDialog::caminhoSegmento(int i, bool parte) const {
+    const QString ext = QFileInfo(m_settings.outputPath).suffix();
+    return QDir(m_dirSegmentos).filePath(
+        QStringLiteral("seg-%1%2.%3")
+            .arg(i, 3, 10, QLatin1Char('0'))
+            .arg(parte ? QStringLiteral(".part") : QString())
+            .arg(ext));
+}
+
+bool ExportDialog::segmentoPronto(int i) const {
+    const QFileInfo fi(caminhoSegmento(i, false));
+    return fi.exists() && fi.size() > 0;
+}
+
+bool ExportDialog::prepararDirSegmentos(const ExportSettings& s) {
+    // Pasta por EMPREENDIMENTO: saída + duração + nº de clipes + dimensões
+    // + fps + formato — projeto ou settings diferentes nunca reusam
+    // segmentos de outra tentativa (evita servir mídia velha na retomada).
+    QCryptographicHash h(QCryptographicHash::Md5);
+    h.addData(s.outputPath.toUtf8());
+    h.addData(QByteArray::number(m_work.duration()));
+    int clips = 0;
+    for (const Track& t : m_work.videoTracks) clips += t.clips.size();
+    for (const Track& t : m_work.audioTracks) clips += t.clips.size();
+    h.addData(QByteArray::number(clips));
+    h.addData(QByteArray::number(s.width));
+    h.addData(QByteArray::number(s.height));
+    h.addData(QByteArray::number(s.fps));
+    h.addData(QByteArray::number((int)s.format));
+    const QString fp = QString::fromLatin1(h.result().toHex().left(12));
+
+    QString base = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.cache/Pierrot");
+    m_dirSegmentos = QDir(base).filePath(QStringLiteral("segments/") + fp);
+    return QDir().mkpath(m_dirSegmentos);
+}
+
+void ExportDialog::iniciarProximoSegmento() {
+    // Retomada (§9): segmento já gravado é pulado. A gravação é atômica
+    // (.part → final), então existir o final = terminado.
+    while (m_segAtual < m_janelas.size() && segmentoPronto(m_segAtual)) {
+        log(tr("Segmento %1/%2 já gravado — pulado.")
+                .arg(m_segAtual + 1).arg(m_janelas.size()));
+        ++m_segAtual;
+    }
+    if (m_segAtual >= m_janelas.size()) {
+        concatenar();
+        return;
+    }
+
+    const int idx = m_segAtual;
+    const segmentos::Janela w = m_janelas[idx];
+    QFile::remove(caminhoSegmento(idx, true)); // resto de crash anterior
+
+    // Rótulo e reset ANTES do buildCommand: o bake do Mesa deste segmento
+    // pode demorar minutos — o usuário precisa ver em qual segmento está
+    // (a barra fica em0% com "Segmento i/M" até o ffmpeg reportar time=).
+    m_total = w.t1 - w.t0; // barra de progresso vale p/ este segmento
+    m_rotuloSeg = tr("Segmento %1/%2").arg(idx + 1).arg(m_janelas.size());
+    m_velAtual = 0.0;
+    atualizarTextoBarra();
+    definirProgresso(0, true); // reset limpo na fronteira do segmento
+    log(tr("Segmento %1/%2 (%3 s → %4 s)")
+            .arg(idx + 1).arg(m_janelas.size())
+            .arg(w.t0, 0, 'f', 2).arg(w.t1, 0, 'f', 2));
+
+    // A janela vira projeto novo — janelar() do F2. O buildCommand não
+    // muda: ele deriva gates/trans/delay/bandas do próprio Project.
+    const Project sub = segmentos::janelar(m_work, w.t0, w.t1);
+    ExportSettings s = m_settings;
+    s.outputPath = caminhoSegmento(idx, true);
+
+    QString err;
+    const QStringList args = ProjectExporter::buildCommand(sub, s, &err,
+                                                           nullptr, m_frei0rManager);
+    if (args.isEmpty() && err.isEmpty())
+        err = tr("Falha ao montar o comando do segmento.");
+    if (!err.isEmpty()) {
+        abortaSegmentos(tr("Erro no segmento %1/%2: %3")
+                            .arg(idx + 1).arg(m_janelas.size()).arg(err));
+        return;
+    }
+
+    log(tr("ffmpeg %1").arg(args.join(' ')));
+    Capstano::Pedido pedido;
+    pedido.args = args;
+    pedido.duracaoSeg = m_total;
+    if (!m_capstano->iniciar(pedido)) {
+        abortaSegmentos(tr("Não foi possível iniciar o ffmpeg no segmento %1.")
+                            .arg(idx + 1));
+        return;
+    }
+}
+
+void ExportDialog::concatenar() {
+    // Lista com NOMES RELATIVOS: resolvem contra a própria lista.txt
+    // (mesma pasta) — sem caminho absoluto, sem escape de aspas.
+    const QString lista = QDir(m_dirSegmentos).filePath(QStringLiteral("lista.txt"));
+    QFile f(lista);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        abortaSegmentos(tr("Não foi possível criar a lista de segmentos (%1).")
+                            .arg(lista));
+        return;
+    }
+    const QString ext = QFileInfo(m_settings.outputPath).suffix();
+    for (int i = 0; i < m_janelas.size(); ++i)
+        f.write(QStringLiteral("file 'seg-%1.%2'\n")
+                    .arg(i, 3, 10, QLatin1Char('0')).arg(ext).toUtf8());
+    f.close();
+
+    log(tr("Concatenando %1 segmentos…").arg(m_janelas.size()));
+    m_rotuloSeg = tr("Concatenando…");
+    m_velAtual = 0.0;
+    atualizarTextoBarra();
+    const QStringList args = {
+        QStringLiteral("-y"),          QStringLiteral("-hide_banner"),
+        QStringLiteral("-loglevel"),   QStringLiteral("info"),
+        QStringLiteral("-f"),          QStringLiteral("concat"),
+        QStringLiteral("-safe"),       QStringLiteral("0"),
+        QStringLiteral("-i"),          lista,
+        QStringLiteral("-c"),          QStringLiteral("copy"),
+        m_settings.outputPath};
+    log(tr("ffmpeg %1").arg(args.join(' ')));
+    m_concatenando = true;
+    Capstano::Pedido pedido;
+    pedido.args = args;
+    pedido.duracaoSeg = 0.0; // concat é rápido: sem barra
+    if (!m_capstano->iniciar(pedido)) {
+        m_concatenando = false;
+        m_startBtn->setEnabled(true);
+        return; // iniciar() já logou o motivo via `linha`
+    }
+}
+
+void ExportDialog::abortaSegmentos(const QString& motivo) {
+    // Os SEGMENTOS ficam (§9: não perder horas de render) — só os bakes
+    // e PNGs vão embora. A nova tentativa reentra pela retomada.
+    deleteTempFiles();
+    m_segAtual = -1;
+    m_startBtn->setEnabled(true);
+    m_rotuloSeg.clear();
+    m_velAtual = 0.0;
+    atualizarTextoBarra();
+    definirProgresso(0, true);
+    log(motivo);
+    log(tr("Segmentos já gravados foram mantidos — exportar de novo "
+           "retoma de onde parou."));
+    QMessageBox::warning(this, tr("Exportar"), motivo);
+}
+
+void ExportDialog::limparSegmentos() {
+    if (m_dirSegmentos.isEmpty()) return;
+    const QDir d(m_dirSegmentos);
+    for (const QFileInfo& fi : d.entryInfoList(QDir::Files))
+        QFile::remove(fi.absoluteFilePath());
+    QDir().rmdir(m_dirSegmentos); // só some se esvaziou
+    m_dirSegmentos.clear();
 }
 
 void ExportDialog::log(const QString& line) {

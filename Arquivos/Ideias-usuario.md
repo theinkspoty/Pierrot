@@ -389,3 +389,16 @@ grande. Logs: `~/Vídeos/pierrot-render-20261212-*.log`.
 
 **A investigar:** quem consumiu a memória (ffmpeg × Pierrot), se é o
 número de inputs/lavfi, se é a divisão do graph, e a correção.
+
+---
+
+## Registro de estilo da documentação (2026-12-12, pedido do dono)
+
+- **Tom de manual:** frio, direto, declarativo. Sem emojis, sem primeira
+  e segunda pessoa, sem exclamações, sem metáforas lúdicas.
+- Aplica-se a `documentação/` (camada normativa) e a todos os relatórios
+  novos.
+- Formato: frases curtas; estado por palavra ("Concluído", "Pendente"),
+  não símbolo; números sempre medidos e rastreáveis.
+- Registros históricos de sessão em `Arquivos/Relatorios/` mantêm o
+  formato de diário salvo pedido específico de normalização.

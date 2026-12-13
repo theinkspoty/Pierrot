@@ -1,9 +1,10 @@
 # Plano — S3: Renderização por segmentos (o "Capstano" ganha corpo)
 
-**Status:** F1 ✅ **concluído** (Capstano, build EXIT=0, ctest 24/24) ·
-F2 ✅ **código escrito** (`Segmentos.h/.cpp`: `janelar` + `cortarPorContagem`
-+ 3 testes + `stable_sort` nos pares prev/cur) — **aguardando build** ·
-F3/F4/F5 pendentes
+**Status:** F1+F2 ✅ **commitados** (`5bddf4a`) · F3 ✅ **VALIDADO EM
+CAMPO** (2026-12-12): projeto grande **completo** — `ink ama linux.mp4`,
+921,356 s exatos,618 MiB,14 segmentos + concat, retomada e conserto de
+PTS funcionando · **aguardando comita** (F3 + barra + PTS) · F4/F5
+pendentes
 **Data:** 2026-12-12
 **Depende de:** diagnóstico de memória (9 rodadas de medição)
 **Relaciona:** 🔒 TRAVAR o render · `Relatorio-Capstano-Contrato.md`
@@ -290,10 +291,11 @@ Detalhes de A:
 - **Velocity que atravessa a fronteira** (caso de borda): o bake é local
   `[0, dur)` (`:253`, `-t dur` em `:437`) — a peça B precisa começar em
   `t0−pos` (ajustar o bake ou `-ss` na entrada).
-- **Padrão do Mesa colide entre segmentos**: `pierrot-mesa-%k-%05d.png`
-  (`ProjectExporterPriv.h:164`) tem só o índice `k` — serial hoje (Capstano
-  = 1 processo) até funciona, mas **impede retomada** → sufixo do segmento
-  no nome.
+- **Padrão do Mesa entre segmentos**: `pierrot-mesa-%k-%05d.png`
+  (`ProjectExporterPriv.h:164`) tem só o índice `k` — na F3 isso é
+  inofensivo: execução **serial** (Capstano = 1 processo) e a retomada só
+  reconstrói o segmento que falta (os prontos nem passam pelo build, que
+  é quem escreve os PNGs). Sufixo no nome só se um dia houver paralelismo.
 - **`janelar()` preserva a estrutura de tracks** (só esvazia as de fora):
   `z` é **índice** (`:116`) e `trackIds` depende da identidade — remover
   tracks deslocaria o Z do Mesa.
@@ -321,3 +323,22 @@ Detalhes de A:
 3. **F3**: N × `buildCommand` no Capstano + concat
 4. **F4**: golden test + 3 cenários de fronteira — **inegociável**
 5. **F5**: projeto grande → 🔒 TRAVAR
+
+### D · Correção de campo pós-F3 (2026-12-12 — export real,12/14 verdes)
+
+O segmento13 morreu com **exit234**. Diagnóstico com **reprodução em
+sandbox** (bisect de ~20 variantes, determinístico):
+
+- **Causa:** o *primeiro frame* que sai de um `amix` com **inputs reais**
+  (mp3/mp4 decodificados — nunca acontece com lavfi) chega ao encoder AAC
+  com PTS **ausente**: `DTS = AV_NOPTS −1021` estoura int64 → vira
+  `9223372036854774787` → o muxer aborta em *"non monotonically
+  increasing dts"* → exit234. Dados: mp3+mp4 e mp4+mp4 **falham**;
+  mp3+mp3, real+lavfi e lavfi+lavfi **não**.
+- **Correção:** `asetpts=N/SR/TB` logo **após o mixing** (antes do volume
+  master, `ProjectExporter.cpp`) — a timeline de saída passa a ser
+  regenerada pela posição de amostra (não depende do PTS de entrada) e o
+  passo é **no-op** quando não há defeito: duração e sync intactos
+  (validado nos3 cenários + topo completo).
+- **Retomada funcionou como projetado:**12 segmentos mantidos, refaz só
+ 13/14 + concat.

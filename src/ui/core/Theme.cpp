@@ -872,6 +872,9 @@ QString flatControlStyleSheet(AppTheme theme) {
     const QString accent   = c.accent.name();
     const QString primary  = c.btnPrimary.name();
     const QString primaryTxt = c.btnPrimaryText.name();
+    // Tom mais claro do primário: gradiente vertical do chunk da barra
+    // (o %32 do QProgressBar) — profundidade sem sair da identidade.
+    const QString primaryLight = c.btnPrimary.lighter(125).name();
     const QString hl       = c.highlight.name();
     const QString hltxt    = c.highlightedText.name();
     const QString disabled = c.disabledText.name();
@@ -1106,10 +1109,16 @@ QString flatControlStyleSheet(AppTheme theme) {
         QSplitter::handle:vertical { height: 3px; }
 
         QProgressBar {
-            border: 1px solid %6; border-radius: 2px;
+            border: 1px solid %6; border-radius: 11px;
             background: %3; color: %2; text-align: center;
+            min-height: 22px; max-height: 22px;
+            font-weight: 600; font-size: 11px;
         }
-        QProgressBar::chunk { background: %15; }
+        QProgressBar::chunk {
+            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                                        stop:0 %32, stop:1 %15);
+            border-radius: 10px;
+        }
 
         QDialog, QMessageBox { background: %1; }
 
@@ -1124,7 +1133,7 @@ QString flatControlStyleSheet(AppTheme theme) {
      hl, hltxt, disabled, press, primary,
      input, tooltip, tiptext, btnPrimaryTxt, focus,
      accent, titleTxt, alt, scBg, scH, scHo,
-     fneut, div, tabSel, wChrome, tabTxt);
+     fneut, div, tabSel, wChrome, tabTxt, primaryLight);
 }
 
 QString dialogStyleSheet() {
