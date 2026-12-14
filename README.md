@@ -102,40 +102,75 @@ que eu acho úteis.
 Agradecimentos especiais a **Gumduck**, por ajudar a desenvolver o áudio e
 features.
 
-Inspirações adicionais e o que cada uma ajudou a moldar:
+### Inspirações de produto
 
 - **DaVinci Resolve** — organização por categorias nas configurações e o visual
   de cor/timecode.
 - **Blender** — o HUD de transformação do canvas Mesa.
 
-Estudos que moldaram decisões técnicas:
+### Inspirados em hardware
+
+Os efeitos retrô do pacote **Aurora** emulam aparelhos e padrões reais de
+videogame e televisão — os nomes dos parâmetros são os dos artefatos do
+aparelho:
+
+- **Videofita VHS** (`VHS Simulator`, Ideia #24) — o que um **aparelho de VHS**
+  faz com o sinal: chave de cabeça (*head switch*), *tracking*, *wow & flutter*,
+  *bleed*, *dropout* e OSD — é de lá que vem a cara suja do efeito (os nomes
+  dos controles são os dos artefatos: `vhsHeadSwitch`, `vhsTracking`,
+  `vhsWow`, `vhsBleed`, `vhsDropout`, `vhsOsd`);
+- **Nintendo Game Boy** (Ideia #33) — paleta e resolução do handheld;
+- **PlayStation 1** (Ideia #30) — resolução e filtragem da primeira PlayStation;
+- **Televisão 480i** (`Interlacing`, Ideia #32) — campo entrelaçado do SD/CRT.
+
+### Estudos que moldaram decisões técnicas
 
 - **Kdenlive** — estabilidade: a prioridade é **não perder trabalho** (backup
   rotativo do `.Blanc`, save assíncrono, teste real de export, crash reporter).
 - **Filmcraft** e **Oliver** — reprodução de vídeo: arquitetura do pipeline de
   playback e do monitor (decodificação em processo, threads de render).
 
-O **motor de codecs** do Pierrot, o **Laartman** (`src/laartman/` — `Decoder`,
-`FFmpegDecoder`, `Demuxer`, `PacketReader`, v0.4), vem da preocupação de **não
-travar** (decodificação estável, como no estudo do Kdenlive) e de **não perder
-trabalho** (save/backup a prova de queda), com playback fluido no monitor
-inspirado no Filmcraft e no Oliver. Desde a reestruturação v0.4 o Laartman
-**só decodifica** — pool, prefetch e escolha de qualidade são política do
-Pierrot (Colombina/L4). Cuidado real:
+### Motor de codecs — Laartman
+
+O **Laartman** (`src/laartman/`) é o motor de codecs do Pierrot: `Decoder`,
+`FFmpegDecoder`, `Demuxer` e `PacketReader`, organizados em **camadas L0–L3**,
+com **VAAPI em execução**. Desde a reestruturação v0.4 ele **só decodifica** —
+pool, prefetch e escolha de qualidade são política do Pierrot
+(`Colombina`, L4). O contrato de hoje:
 
 - fachada pública `Decoder` congelada (L3): sem posse/lease/política no header;
-- **contrato de leitura substituível** (`MediaReader`, §8.8) e **desfecho
-  tipado** por quadro — Ok/Eof/Cancelled/Error, sem adivinhar a partir de imagem
-  nula (§8.3);
+- **contrato de leitura substituível** (`MediaReader`) e **desfecho tipado**
+  por quadro — Ok/Eof/Cancelled/Error, sem adivinhar a partir de imagem nula;
 - vídeo com **contexto de demux próprio** + thread de leitura à frente
   (`PacketReader`, buffer limitado) — disco lento não para o decode;
 - áudio independente do vídeo (PTS, sem cadeia de mutex cruzada);
-- VAAPI com auto-cura, detecção VFR, ocultação de erro (último quadro bom);
+- VAAPI com auto-cura, detecção VFR e ocultação de erro (último quadro bom);
 - cancel cooperativo em todo `frame()` (aborta em ~20 ms, progresso preservado);
 - **paridade preview↔export** verificada por teste automático sobre mídia
-  decodificada (§8.7).
+  decodificada.
 
-Ainda estudando para melhorar a reprodução.
+Cobertura medida: `tst_decoder_api`, `tst_packetreader`, `tst_errorconceal` e
+`tst_realmedia` —4 das24 suítes da suíte `ctest`. Pendência conhecida no
+roadmap: **Laartman Express**, a biblioteca separada (IS-PRT-003).
+
+### Execução de renderização — Capstano
+
+O **Capstano** (`src/colombina/export/Capstano.*`) é o **dono único do
+ffmpeg** no Pierrot: um só `QProcess` por aplicação, criado uma vez e
+reutilizado em toda exportação — é ele que executa os comandos montados pelo
+`buildCommand`. Papéis:
+
+- **propriedade do processo**: nenhum outro ponto do código cria ffmpeg;
+  parada e reinício passam por ele;
+- **parada controlada**: watchdog de8 GB com registro no log e cancelamento
+  que **preserva os segmentos já gravados**;
+- **log por segmento**: `Segmento N/15 (início → fim)`,
+  `Segmento N/15 concluído` e o resumo `já gravado — pulado` quando o
+  segmento já existe — é o que permite **retomar** um render interrompido
+  sem reprocessar o que já está pronto (15 segmentos por render no projeto
+  de referência);
+- **interface única de erro**: a saída do ffmpeg vira linhas no log do
+  diálogo de exportação, com o `EXIT=` no fim de cada execução.
 
 ## Licença
 
