@@ -43,6 +43,9 @@ private slots:
     void cortarParticionaPorContagem();
     void empilhamentoSegueFaixaAntesDePosicao();
     void janelasDeTransicaoArredondamParaFora();
+    void cadeiaCobreOTickFinal();
+    void textoUnicoMotorSemDrawtext();
+    void opacidadeAnimadaNoAlfaSemEq();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -944,6 +947,203 @@ void TestExporter::janelasDeTransicaoArredondamParaFora() {
              qPrintable(QStringLiteral("fade sem piso (G2): %1").arg(all)));
     QVERIFY2(!all.contains(QStringLiteral("st=0.067")),
              qPrintable(QStringLiteral("fade arredondado pra cima (G2): %1").arg(all)));
+}
+
+// Reparo do frame preto na emenda (Relatorio-Validacao-Campo): o `fps` do
+// graph só emite o ÚLTIMO tick da janela do clipe se a entrada tiver um
+// quadro DEPOIS dele. Com `-t` e `trim` na duração exata a cadeia entrega
+// N-1 quadros (medido em repro-seg2:35 para uma janela de36) → o overlay não
+// acha o secundário → `eof_action=pass` → canvas preto =1 frame na emenda de
+// cada segmento. Rede: entrada e `trim` estendidos NA MESMA medida (folga
+// 0,1 s), janela `enable` intacta (piso/teto do S1) e áudio sem folga (input
+// próprio, `atrim` com duração exata — a folga é só de vídeo).
+void TestExporter::cadeiaCobreOTickFinal() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false); // vídeo
+    p.addTrack(true);  // áudio
+    MediaItem v;
+    v.id = QStringLiteral("mv");
+    v.filePath = QStringLiteral("/fake/v.mp4");
+    v.hasVideo = true;
+    v.width = 1920; v.height = 1080; v.fps = 30.0;
+    v.duration = 4.0;
+    p.media.append(v);
+    MediaItem a;
+    a.id = QStringLiteral("ma");
+    a.filePath = QStringLiteral("/fake/a.wav");
+    a.hasAudio = true;
+    a.audioStreams = 1;
+    a.duration = 4.0;
+    p.media.append(a);
+
+    // Janela não múltipla de1/30 (35/30 =1,16666…) — o caso medido no
+    // segmento2 do render de validação.
+    Clip vc;
+    vc.id = QStringLiteral("v1");
+    vc.mediaId = QStringLiteral("mv");
+    vc.pos = 0.0; vc.dur = 35.0 / 30.0; vc.in = 0.0;
+    p.videoTracks[0].clips.append(vc);
+    Clip ac;
+    ac.id = QStringLiteral("a1");
+    ac.mediaId = QStringLiteral("ma");
+    ac.pos = 0.0; ac.dur = 35.0 / 30.0; ac.in = 0.0;
+    p.audioTracks[0].clips.append(ac);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // Entrada de vídeo:35/30 +0,1 =1,26666… → "1.267".
+    QVERIFY2(all.contains(QStringLiteral("-ss 0.000 -t 1.267 -i /fake/v.mp4")),
+             qPrintable(QStringLiteral("entrada sem folga: %1").arg(all)));
+    // Cadeia: trim na MESMA medida que a entrada (pareamento obrigatório —
+    // estender só um dos dois deixa a cadeia com fome ou sem corte).
+    QVERIFY2(all.contains(QStringLiteral("trim=duration=1.267")),
+             qPrintable(QStringLiteral("trim sem folga: %1").arg(all)));
+    // Janela enable intacta: piso/teto do S1 não podem ser afetados.
+    QVERIFY2(all.contains(QStringLiteral("between(t,0.000,1.167)")),
+             qPrintable(QStringLiteral("janela alterada: %1").arg(all)));
+    // Áudio sem folga: input próprio com atrim de duração exata.
+    QVERIFY2(all.contains(QStringLiteral("-ss 0.000 -t 1.167 -i /fake/a.wav")),
+             qPrintable(QStringLiteral("áudio ganhou folga: %1").arg(all)));
+    // A folga de vídeo aparece UMA vez só (não vaza para outro input).
+    QVERIFY2(all.count(QStringLiteral("-t 1.267")) == 1,
+             qPrintable(QStringLiteral("folga duplicada: %1").arg(all)));
+}
+
+// Motor único de texto (reparo D2/D1): o texto ANEXADO À MÍDIA era desenhado
+// pelo `drawtext` do ffmpeg — motor DIFERENTE do preview e dos bakes
+// LAINKA/OFX (ambos textrender/Qt). Duas fontes de verdade: o drawtext caía
+// num TTF de fallback quando não achava a família ("saiu sem a fonte") e
+// tinha escapamento próprio para pontuação. Agora o texto vira PNG do Qt
+// (renderTextImage) composto por `overlay` no MESMO ponto da cadeia, antes da
+// transformação/fades — a textura entra por dentro do transform, como entrava.
+// Rede: o comando não pode conter `drawtext`, tem que conter o PNG
+// `pierrot-text-*` como input e o overlay do texto.
+void TestExporter::textoUnicoMotorSemDrawtext() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 4.0;
+    p.media.append(m);
+
+    Clip c;
+    c.id = QStringLiteral("v1");
+    c.mediaId = QStringLiteral("m1");
+    c.pos = 0.0; c.dur = 2.0; c.in = 0.0;
+    // Pontuação deliberada (vírgula, exclamação, interrogação, porcentagem):
+    // no caminho antigo isso passava pelo escapamento do drawtext.
+    c.text.text = QStringLiteral("olá, mundo! e ai? 100%");
+    c.text.textX = 0.5; c.text.textY = 0.5; c.text.textAlign = 0;
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    QVERIFY2(!all.contains(QStringLiteral("drawtext")),
+             qPrintable(QStringLiteral("texto fora do motor único: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("pierrot-text-")),
+             qPrintable(QStringLiteral("sem PNG de texto como input: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("overlay=0:0:eval=frame")),
+             qPrintable(QStringLiteral("sem overlay do texto: %1").arg(all)));
+}
+
+// Opacidade animada no DOMÍNIO DO ALFA e sem custo por pixel (14/12).
+// O caminho antigo emitia `eq=brightness='(curva)-1'` para keys não-lineares:
+// (1) `eq` recebe DOUBLE → a expressão é avaliada UMA vez na inicialização
+//     (t=0) e trava — com base=0 virava brightness=-1 = PRETO OPACO por todo
+//     o clipe, cobrindo o que estava por baixo (D6 "saiu preto"); (2) mesmo
+//     por quadro, `eq` mexe em RGB e não em alfa — escurece em vez de deixar
+//     transparente (D4 "não deixou ver atrás", D1 "texto saiu preto").
+// Rede em três frentes:
+//   (a) curva constante → só colorchannelmixer=aa (custo zero) — e o `mul`
+//       era iniciado em1,0, então o mixer NUNCA era emitido (raiz do D4);
+//   (b) curva segura (nasce em0, ≤2 trocas de direção) → fade=t=in/out
+//       com :alpha=1 (custo zero, avaliado por tempo);
+//   (c) caso raro → geq por quadro com a curva exata de kfExpr.
+// O QUE NÃO PODE VOLTAR: `eq=brightness` (domínio RGB, avaliado uma vez).
+void TestExporter::opacidadeAnimadaNoAlfaSemEq() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 6.0;
+    p.media.append(m);
+
+    // (a)+(b): rampa comum0→1 com KfSmooth (padrão do app) → caminho FADE.
+    Clip c;
+    c.id = QStringLiteral("v1");
+    c.mediaId = QStringLiteral("m1");
+    c.pos = 0.0; c.dur = 2.0; c.in = 0.0;
+    c.opacity = 0.0;
+    Keyframe k0; k0.time = 0.0; k0.value = 0.0; k0.interp = KfSmooth;
+    Keyframe k1; k1.time = 1.0; k1.value = 1.0; k1.interp = KfLinear;
+    c.kfOpacity = {k0, k1};
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    QString all = cmd.join(QLatin1Char(' '));
+
+    QVERIFY2(!all.contains(QStringLiteral("eq=brightness")),
+             qPrintable(QStringLiteral("opacidade ainda por eq/RGB: %1").arg(all)));
+    QVERIFY2(all.contains(QStringLiteral("fade=t=in:st=0.000:d=1.000:alpha=1")),
+             qPrintable(QStringLiteral("rampa comum sem fade de alfa: %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("geq=")),
+             qPrintable(QStringLiteral("rampa comum caiu no geq (CPU): %1").arg(all)));
+    // Pico=1 → sem multiplicador global por cima (senão duplicaria).
+    QVERIFY2(!all.contains(QStringLiteral("colorchannelmixer=aa=")),
+             qPrintable(QStringLiteral("multiplicador indevido: %1").arg(all)));
+
+    // (c): curva com DUAS trocas de direção (sobe-desce-sobe) → o
+    // encadeamento de fade quebraria (depois do fade=t=out o alfa fica0),
+    // então cai no fallback geq com a curva exata — é o ÚNICO caminho que
+    // pode avaliar por pixel.
+    p.videoTracks[0].clips.clear();
+    Clip b;
+    b.id = QStringLiteral("v2");
+    b.mediaId = QStringLiteral("m1");
+    b.pos = 0.0; b.dur = 2.0; b.in = 0.0;
+    b.opacity = 0.0;
+    Keyframe b0; b0.time = 0.0; b0.value = 0.0; b0.interp = KfLinear;
+    Keyframe b1; b1.time = 0.3; b1.value = 1.0; b1.interp = KfLinear;
+    Keyframe b2; b2.time = 0.6; b2.value = 0.4; b2.interp = KfLinear;
+    Keyframe b3; b3.time = 1.0; b3.value = 1.0; b3.interp = KfLinear;
+    b.kfOpacity = {b0, b1, b2, b3};
+    p.videoTracks[0].clips.append(b);
+
+    error.clear();
+    cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    all = cmd.join(QLatin1Char(' '));
+    QVERIFY2(all.contains(QStringLiteral("geq="))
+                 && all.contains(QStringLiteral("alpha(X,Y)")),
+             qPrintable(QStringLiteral("curva complexa sem geq de alfa: %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("eq=brightness")),
+             qPrintable(QStringLiteral("curva complexa voltou ao eq/RGB: %1").arg(all)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

@@ -67,6 +67,18 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     const int W = s.width;
     const int H = s.height;
     const int FPS = s.fps;
+    // Folga de cobertura da cadeia de vídeo. O `fps` do graph só emite o último
+    // tick da janela do clipe se a entrada tiver um quadro DEPOIS dele (medido
+    // em repro-seg2: com `-t`/`trim` na duração exata a cadeia entrega35
+    // quadros para uma janela de36 → o overlay não acha o secundário e
+    // `eof_action=pass` deixa o canvas preto passar =1 frame preto na emenda
+    // do segmento, Relatorio-Validacao-Campo D3). A folga estende a ENTRADA e
+    // o `trim` na mesma medida; o excedente é cortado pelo `enable` da janela
+    // (nenhum tick cai nos <1 ms de folga do teto, S1) e o áudio não é
+    // afetado (input próprio, `atrim` com duração exata).0,1 s cobre fontes
+    // até10 fps — a regra exige pelo menos1 quadro de fonte depois do último
+    // tick, então1/FPS não bastaria em fontes de24 fps.
+    const double chainSlack = 0.1;
     // Só áudio (WAV/MP3): pula o graph de vídeo e os inputs de mídia de
     // vídeo; o mix de áudio (efeitos, fades, master) roda igual.
     const bool audioOnly = s.audioOnly();
@@ -452,14 +464,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // Banda Mesa: sequência de PNGs pré-renderizada (image2). O input
             // começa no PTS 0 = bandStart; o graph reposiciona com setpts.
             args << "-framerate" << num(FPS) << "-start_number" << "1"
-                 << "-t" << num(mb.end - mb.start) << "-i" << mb.pattern;
+                 << "-t" << num(mb.end - mb.start + chainSlack) << "-i" << mb.pattern;
             continue;
         }
         if (!velocityPatterns[i].isEmpty()) {
             // Clipe com velocity envelope: sequência pré-renderizada (image2),
             // cadência já correta — o graph só reposiciona (setpts com speed 1).
             args << "-framerate" << num(FPS) << "-start_number" << "1"
-                 << "-t" << num(v.c->dur) << "-i" << velocityPatterns[i];
+                 << "-t" << num(v.c->dur + chainSlack) << "-i" << velocityPatterns[i];
             continue;
         }
         if (v.m == nullptr) {
@@ -476,12 +488,12 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 img.save(tmp.fileName(), "PNG");
                 textPngs[i] = tmp.fileName();
                 args << "-loop" << "1" << "-framerate" << num(FPS)
-                     << "-t" << num(v.c->dur * v.c->speed) << "-i" << textPngs[i];
+                     << "-t" << num((v.c->dur + chainSlack) * v.c->speed) << "-i" << textPngs[i];
             } else {
                 // Fallback: fonte transparente vazia (nunca deve ocorrer).
                 args << "-f" << "lavfi"
                      << "-i" << QString("color=c=black@0.0:s=%1x%2:r=%3:d=%4")
-                                    .arg(W).arg(H).arg(FPS).arg(num(v.c->dur * v.c->speed));
+                                    .arg(W).arg(H).arg(FPS).arg(num((v.c->dur + chainSlack) * v.c->speed));
             }
         } else if (v.m->isSolid) {
             const int gw = v.m->width > 0 ? v.m->width : W;
@@ -492,7 +504,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                      << "-i" << QString("color=c=%1:s=%2x%3:r=%4:d=%5")
                                     .arg(hexColor(v.m->solidColor))
                                     .arg(gw).arg(gh).arg(FPS)
-                                    .arg(num(v.c->dur * v.c->speed));
+                                    .arg(num((v.c->dur + chainSlack) * v.c->speed));
             } else {
                 // Gradiente/checkerboard/ruído: o preview é estático e no
                 // tamanho próprio do gerador, então exporta um PNG estático
@@ -505,14 +517,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     img.save(tmp.fileName(), "PNG");
                     textPngs[i] = tmp.fileName();
                     args << "-loop" << "1" << "-framerate" << num(FPS)
-                         << "-t" << num(v.c->dur * v.c->speed) << "-i" << textPngs[i];
+                         << "-t" << num((v.c->dur + chainSlack) * v.c->speed) << "-i" << textPngs[i];
                 } else {
                     // Fallback: cor sólida da base.
                     args << "-f" << "lavfi"
                          << "-i" << QString("color=c=%1:s=%2x%3:r=%4:d=%5")
                                         .arg(hexColor(v.m->solidColor))
                                         .arg(gw).arg(gh).arg(FPS)
-                                        .arg(num(v.c->dur * v.c->speed));
+                                        .arg(num((v.c->dur + chainSlack) * v.c->speed));
                 }
             }
         } else if (isImageFile(v.m->filePath)
@@ -520,17 +532,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // Imagem estática (PNG/JPEG/BMP/WebP estático, GIF de um quadro):
             // loop contínuo na taxa do projeto, limitado à duração do clipe.
             args << "-loop" << "1" << "-framerate" << num(FPS)
-                 << "-t" << num(v.c->dur * v.c->speed) << "-i" << v.m->filePath;
+                 << "-t" << num((v.c->dur + chainSlack) * v.c->speed) << "-i" << v.m->filePath;
         } else if (isImageFile(v.m->filePath)) {
             // GIF animado (ou WebP animado): o demuxer respeita a extensão
             // NETSCAPE com -ignore_loop 0 e repete os pacotes enquanto o
             // clipe durar (paridade com o preview, que embrulha o tempo com
             // fmod). Sem -ignore_loop o ffmpeg toca uma vez só e congela.
             args << "-ignore_loop" << "0"
-                 << "-ss" << num(std::max(0.0, v.c->in)) << "-t" << num(v.c->dur * v.c->speed)
+                 << "-ss" << num(std::max(0.0, v.c->in)) << "-t" << num((v.c->dur + chainSlack) * v.c->speed)
                  << "-i" << v.m->filePath;
         } else {
-            args << "-ss" << num(std::max(0.0, v.c->in)) << "-t" << num(v.c->dur * v.c->speed)
+            args << "-ss" << num(std::max(0.0, v.c->in)) << "-t" << num((v.c->dur + chainSlack) * v.c->speed)
                  << "-i" << v.m->filePath;
         }
     }
@@ -559,13 +571,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             vout = QStringLiteral("[bg0]");
         }
         int n = 0;
-        // Inputs já em args (índice = posição do "-i"); os canvases de
-        // escala animada são anexados DEPOIS (durante as cadeias),
-        // contíguos a partir de nInputs.
+        // Inputs já em args (índice = posição do "-i"); os extras (canvases de
+        // escala animada e PNGs de texto anexado) são anexados DEPOIS (durante
+        // as cadeias), contíguos a partir de nInputs.
         int nInputs = 0;
         for (const QString& a : args)
             if (a == QLatin1String("-i")) ++nInputs;
         int nCanvases = 0;
+        int nTexts = 0;
         for (int i = 0; i < (int)vclips.size(); ++i) {
             const VideoClipRef& v = vclips[i];
             ++n;
@@ -589,7 +602,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 QString chain =
                     QStringLiteral("[%1:v]fps=%2,settb=AVTB,setpts=(PTS-STARTPTS)+%3/TB,"
                                    "trim=duration=%4,format=rgba")
-                        .arg(inIdx).arg(FPS).arg(num(bStart)).arg(num(bDur));
+                        .arg(inIdx).arg(FPS).arg(num(bStart)).arg(num(bDur + chainSlack));
                 chain += QStringLiteral(",premultiply=inplace=1");
                 if (W != project.width || H != project.height) {
                     // Resolução diferente da do projeto: contém + letterbox
@@ -684,7 +697,8 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 // ficar ~N× mais rápida no render (so texto, onde há keyframes).
                 chain = QStringLiteral("[%1:v]fps=%2,settb=AVTB,setpts=(PTS-STARTPTS)/%3+%4/TB,"
                                        "trim=duration=%5,format=rgba")
-                            .arg(inIdx).arg(FPS).arg(num(speed)).arg(num(pos)).arg(num(dur));
+                            .arg(inIdx).arg(FPS).arg(num(speed)).arg(num(pos))
+                            .arg(num(dur + chainSlack));
                 if (alphaMedia) {
                     chain += QStringLiteral(",premultiply=inplace=1");
                     premultiplied = true;
@@ -696,10 +710,11 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     // e à banda Mesa), evitando desvio do image2.
                     chain = QStringLiteral("[%1:v]fps=%2,settb=AVTB,setpts=(PTS-STARTPTS)+%3/TB,"
                                            "trim=duration=%4")
-                                .arg(inIdx).arg(FPS).arg(num(pos)).arg(num(dur));
+                                .arg(inIdx).arg(FPS).arg(num(pos)).arg(num(dur + chainSlack));
                 } else {
                     chain = QStringLiteral("[%1:v]setpts=(PTS-STARTPTS)/%2+%3/TB,trim=duration=%4")
-                                .arg(inIdx).arg(num(speed)).arg(num(pos)).arg(num(dur));
+                                .arg(inIdx).arg(num(speed)).arg(num(pos))
+                                .arg(num(dur + chainSlack));
                 }
                 if (alphaMedia) {
                     // Pré-multiplica ANTES do enquadramento: o downscale do
@@ -758,48 +773,54 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                             .arg(numCeil3(blurEnd)));
                 }
             }
-            // Texto (do clipe de texto ou anexado ao vídeo): desenhado AQUI,
-            // antes de scale/rotate/fade/opacity, para o texto acompanhar a
-            // transformação e os fades do clipe.
-            // Apenas clipes de MÍDIA com texto anexado (não clipes de texto
-            // independentes — esses já vêm renderizados no PNG gerado acima).
+            // Texto anexado à mídia: composto AQUI, antes de scale/rotate/
+            // fade/opacity, para o texto acompanhar a transformação e os fades
+            // do clipe (mesmo ponto do antigo drawtext).
+            //
+            // MOTOR ÚNICO (reparo D2/D1): o texto era desenhado pelo
+            // `drawtext` do ffmpeg — motor DIFERENTE do preview e dos bakes
+            // LAINKA/OFX (ambos usam textrender/Qt). Duas fontes de verdade:
+            // o drawtext caía num TTF de fallback quando não achava a família
+            // ("saiu sem a fonte") e tinha escapamento próprio para pontuação.
+            // Agora o texto vira um PNG do Qt (renderTextImage, o MESMO do
+            // preview e dos bakes) composto por `overlay` no mesmo ponto.
+            // Apenas clipes de MÍDIA com texto anexado — clipes de texto
+            // independentes já entram como PNG no input loop.
             if (v.m != nullptr && !project.textStyleFor(*v.c)->isEmpty()) {
                 const TextStyle& st = *project.textStyleFor(*v.c);
-                const double sizeFrac = st.textSize > 0.0 ? st.textSize : (1.0 / 18.0);
-                const QString font = fontFileForFamily(st.fontFamily);
-                // O fontfile precisa ser a PRIMEIRA opção dentro do filtro
-                // drawtext (drawtext=fontfile=...:text=...): colocar fora,
-                // como "fontfile=...:drawtext=...", quebra o parser do ffmpeg.
-                QString dt = QStringLiteral("drawtext=");
-                if (!font.isEmpty()) {
-                    // Escapa ':' e ',' no caminho (separadores do formato).
-                    QString fpath = font;
-                    fpath.replace(QLatin1Char(':'), QLatin1String("\\:"));
-                    fpath.replace(QLatin1Char(','), QLatin1String("\\,"));
-                    dt += QStringLiteral("fontfile=%1:").arg(fpath);
+                QImage img = renderTextImage(st, W, H);
+                QTemporaryFile tmp;
+                tmp.setAutoRemove(false);
+                tmp.setFileTemplate(QDir::tempPath()
+                                    + QStringLiteral("/pierrot-text-XXXXXX.png"));
+                if (!img.isNull() && tmp.open() && img.save(tmp.fileName(), "PNG")) {
+                    // Input extra com a MESMA contagem contígua dos canvases
+                    // (não desloca nenhum input já referenciado por índice).
+                    const int txtIdx = nInputs + nCanvases + nTexts;
+                    ++nTexts;
+                    args << "-loop" << "1" << "-framerate" << num(FPS)
+                         << "-t" << num((v.c->dur + chainSlack) * v.c->speed)
+                         << "-i" << tmp.fileName();
+                    // Fecha a cadeia do clipe, alinha o PNG na timeline do
+                    // clipe (mesmos fps/settb/setpts/trim do caminho de texto
+                    // independente) e compõe por cima. Os filtros seguintes
+                    // seguem encadeados na SAÍDA do overlay e o label final
+                    // fecha essa saída — a textura entra, portanto, POR
+                    // DENTRO da transformação/fades, como o drawtext entrava.
+                    fc.last().append(QStringLiteral(
+                        "[tx%1];[%2:v]fps=%3,settb=AVTB,setpts=(PTS-STARTPTS)/%4+%5/TB,"
+                        "trim=duration=%6,format=rgba[tx%1t];[tx%1][tx%1t]"
+                        "overlay=0:0:eval=frame")
+                        .arg(inIdx)
+                        .arg(txtIdx)
+                        .arg(FPS)
+                        .arg(num(speed))
+                        .arg(num(pos))
+                        .arg(num(dur + chainSlack)));
                 }
-                dt += QStringLiteral("text='%1':fontsize=h*%2")
-                          .arg(escText(st.text))
-                          .arg(num(sizeFrac));
-                dt += QStringLiteral(":fontcolor=%1").arg(drawColor(st.textColor));
-                if (st.textOutline > 0.0)
-                    // borderw NÃO avalia `h` neste ffmpeg (só fontsize/x/y):
-                    // o drawtext roda já após o scale para W×H, então o valor
-                    // em pixels é fixo no build do graph (= H * fração).
-                    dt += QStringLiteral(":borderw=%1:bordercolor=%2")
-                              .arg(qMax(1, (int)llround(H * st.textOutline)))
-                              .arg(drawColor(st.textOutlineColor));
-                if (st.textBackground)
-                    dt += QStringLiteral(":box=1:boxcolor=%1:boxborderw=%2")
-                              .arg(drawColor(st.textBackgroundColor))
-                              .arg(qMax(4, (int)llround(W * 0.008)));
-                QString xExpr;
-                if (st.textAlign == 1) xExpr = QStringLiteral("w*%1").arg(num(st.textX));
-                else if (st.textAlign == 2) xExpr = QStringLiteral("w*%1-text_w").arg(num(st.textX));
-                else xExpr = QStringLiteral("w*%1-text_w/2").arg(num(st.textX));
-                const QString yExpr = QStringLiteral("h*%1-text_h/2").arg(num(st.textY));
-                dt += QStringLiteral(":x='%1':y='%2'").arg(xExpr, yExpr);
-                fc.last().append(QLatin1Char(',') + dt);
+                // Falha ao gerar o PNG (disco cheio/alfa nulo): sem camada de
+                // texto — mesmo comportamento do caminho independente, que
+                // cai numa fonte vazia.
             }
             // Transformação (zoom, movimento, rotação) — antes dos efeitos.
             // Escala efetiva em cada eixo = scale (uniforme) × scaleX/scaleY
@@ -898,7 +919,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                         // (keyframes lineares não estouram o máximo — mesma
                         // conta de rotDims). Índice contíguo: não desloca nenhum
                         // input já referenciado por índice.
-                        const int cvIdx = nInputs + nCanvases;
+                        const int cvIdx = nInputs + nCanvases + nTexts;
                         ++nCanvases;
                         args << "-f" << "lavfi"
                              << "-i" << QString("color=c=black@0.0:s=%1x%2:r=%3:d=%4,format=rgba")
@@ -1137,7 +1158,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                          .arg(num(std::clamp(v.c->opacity, 0.0, 1.0))));
             } else {
                 double mul = 1.0;
-                const QStringList fades = opacityFades(v.c->kfOpacity, v.c->opacity, pos, &mul);
+                const QStringList fades = opacityFades(v.c->kfOpacity, v.c->opacity, pos,
+                                                       FPS, chainVariesScale ? pos : 0.0,
+                                                       &mul);
                 for (const QString& f : fades)
                     fc.last().append(QLatin1Char(',') + f);
                 if (mul < 1.0)

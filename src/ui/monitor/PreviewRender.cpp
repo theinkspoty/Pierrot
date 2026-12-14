@@ -754,8 +754,9 @@ void PreviewWidget::drawPerfOverlay(QPainter& p) {
     p.restore();
 }
 
-// Desenha o texto/título estilizado do clipe sobre o monitor (mesmo resultado
-// visual do drawtext da exportação). O desenho acontece em espaço de PROJETO
+// Desenha o texto/título estilizado do clipe sobre o monitor (MESMO motor do
+// export e dos bakes LAINKA/OFX: renderTextImage/textrender — motor único,
+// reparo da unificação). O desenho acontece em espaço de PROJETO
 // mapeado para o canvas (escala k), aplicando o transform animável do clipe
 // (escala, rotação, pan) e a opacidade (fades/keyframes).
 // Efeitos básicos/máscara do clipe estão ativos? Espelho dos campos que
