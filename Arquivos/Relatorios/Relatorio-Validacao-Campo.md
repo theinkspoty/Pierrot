@@ -137,3 +137,52 @@ exige `-t 1.267` na entrada de vídeo, `trim=duration=1.267` na cadeia,
 `between(t,0.000,1.167)` intacto, `-t 1.167` no áudio e a folga aparecendo
 uma única vez no comando. Suíte completa24/24, EXIT=0. Confirmação em campo
 pendente de novo render — conferir as fronteiras2,4 e6.
+
+---
+
+##7 · Segundo lote — réplica de texto, travamento e documentação (2026-12-14)
+
+**Sintomas relatados.** (a) "os textos com lainka estão com ele por trás,
+tipo se tivessem colocado uma fonte por cima" — réplica nos5 clipes de
+texto com LAINKA (`rapaziada`, `video!`, `interessante`, `fudendo!`, `?`),
+presente só no render, editor correto; (b) render lento, CPU a92 °C e
+travamento no Segmento1; (c) animações de zoom/movimento "não suavizadas"
+→ item8, próxima branch.
+
+**Causa da réplica.** O `ExportDialog` trocava `isText=false` e o
+`mediaId` para o bake, mas o `textStyle` sobrevivia — o bloco de "texto
+anexado à mídia" do `buildCommand` desenhava o texto OUTRA VEZ por cima do
+`.mov`. Correção em dois pontos: guarda `ehBake` no `buildCommand` (mídia
+com caminho `/lainka/` ou `/ofx/` nunca ganha camada de texto) e limpeza de
+`text`/`textResourceId` nas duas substituições do `ExportDialog` (LAINKA e
+OFX). Prova: `bakeDeTextoNaoDesenhaTextoEmCima`, com controle (mídia comum
+continua ganhando o texto).
+
+**Causa do travamento (medida).** O default do ffmpeg cria `núcleos` threads
+POR filtro fatiado; no Segmento1 (47 entradas,31 overlays) são~533 fios em
+`futex` → viva-lota. Reprodução com o mesmo comando: default = timeout aos
+300 s com0 bytes de leitura e de escrita; `-filter_threads4` =68,6 s;
+8 =53,8 s;12 =49,8 s (limiar de contenção entre~400 e~500 fios). Correção:
+`-filter_threads` e `-filter_complex_threads` com teto
+`min(idealThreadCount,8)` antes dos inputs. Prova:
+`comandoLimitaThreadsDeFiltro`.
+
+**Revertido.** A troca `^3` → multiplicação em `kfExpr` (tentativa de
+baratear o `geq`) dobrou o graph — escala mediana1464 →3664 caracteres,
++6402 literais no comando — sem ganho medido (109 vs126 ms, ruído).
+Mantida a potência.
+
+**Documentação.** `documentação/README.md` revisão1.1 (estado medido no
+topo e seção de invariantes verificados); `00-Apresentação.md` e
+`01-Arquitetura.md` revisão1.1 (estado, invariantes9–13, suíte, números de
+referência). A fila pendente da descartável `Lista-Melhorias-TEMP.md` foi
+migrada para `~/Pierrot-medicoes/relatorios/estado-lote-20261214.md` antes
+da exclusão.
+
+**Verificação de campo.** Render `ink ama linux 6.mp4`:15/15 segmentos em
+8min06s (base8min; a versão anterior travava no Segmento1),
+`filter_threads8` no comando, `drawtext0`, suíte24/24. Emendas:12/14
+limpas — as2,4 e6 (antes1 quadro preto cada) agora limpas; restam os fades
+de36,2 s e533,7 s, de intencionalidade pendente. D6 (t=543,2): média58,0;
+D4 (t=127,7): escuro0%. A réplica foi confirmada eliminada pelo dono em
+campo. Commits: `22bc344` e `8603ea9`.

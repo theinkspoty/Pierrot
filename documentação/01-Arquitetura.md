@@ -1,7 +1,7 @@
 # IS-PRT-001 — Arquitetura Geral do Pierrot
 
 **inkspoty** · Documentação técnica · Projeto **Pierrot**
-Revisão 1.0 · 2026-12-12 · Escopo: `src/`
+Revisão 1.1 · 2026-12-14 · Escopo: `src/`
 Relaciona: IS-PRT-000 (Apresentação) · Anexos históricos em `Arquivos/Relatorios/`
 
 ---
@@ -356,6 +356,30 @@ absoluto no caminho de exportação.
 8. **`buildCommand` reproduzível** — mesmo `Project` produz mesmo
    comando (base do teste dourado, F4).
 
+Invariantes acrescentados na revisão1.1 (validação de campo13–14/12):
+
+9. **Motor único de texto** — preview, export e bakes LAINKA/OFX usam
+   `renderTextImage`/`textrender`; o `drawtext` saiu do comando emitido
+   (medido: `drawtext =0`). Prova: `textoUnicoMotorSemDrawtext`.
+10. **Opacidade no domínio do alfa** — constante → `colorchannelmixer=aa`;
+    rampa → `fade:alpha=1`; `eq=brightness` proibido (avaliado uma vez
+    em `t=0` e em RGB). Medido: D6 (t=543,2) média2,9 →58,0; D4 (t=127,7)
+    escuro22% →0%. Prova: `opacidadeAnimadaNoAlfaSemEq`.
+11. **Cadeia cobre o último tick** — folga de0,1 s emparelhada em `-t` e
+    `trim` das cadeias de vídeo; sem ela o `fps` não emite o último tick e
+    o `overlay` com `eof_action=pass` deixa o canvas preto (35 →36 quadros).
+    Medido: emendas2,4 e6 limpas. Prova: `cadeiaCobreOTickFinal`.
+12. **Teto de threads por filtro** — `-filter_threads` e
+    `-filter_complex_threads` ≤ `min(idealThreadCount,8)`, antes dos inputs.
+    O default (`núcleos` por filtro) gerou~533 fios em `futex` e travamento
+    (0 bytes de I/O). Medido: default = timeout aos300 s;4 =68,6 s;
+    8 =53,8 s;12 =49,8 s. Prova: `comandoLimitaThreadsDeFiltro`.
+13. **Bake nunca ganha camada de texto** — guarda `ehBake` no
+    `buildCommand` e limpeza de `text`/`textResourceId` nas substituições do
+    `ExportDialog`; sem isso o texto sai em cima do bake (réplica visível
+    só no render, editor correto). Prova: `bakeDeTextoNaoDesenhaTextoEmCima`
+    (com controle).
+
 ---
 
 ##8 · Registro de defeito resolvido — `exit234`
@@ -387,8 +411,11 @@ a retomada limitou o impacto ao segmento afetado.
 | áudio | `tst_audiofx_dsp`, `tst_lynxdsp`, `tst_audiomixer`, `tst_audio_conform` (2) | DSP, mixer, conform |
 | infraestrutura | `tst_proxy_args`, `tst_crashreporter`, `tst_concurrency` | argumentos de proxy, crash, concorrência |
 
-Estado em2026-12-12: **24/24 aprovadas**. Pendente: F4 (teste dourado
-segmentado × integral + três cenários de fronteira).
+Estado em2026-12-14: **24/24 aprovadas**. Cinco testes dourados
+acrescidos em14/12: `cadeiaCobreOTickFinal`, `textoUnicoMotorSemDrawtext`,
+`opacidadeAnimadaNoAlfaSemEq`, `bakeDeTextoNaoDesenhaTextoEmCima`,
+`comandoLimitaThreadsDeFiltro`. Pendente: F4 ampliação (matriz do
+`Relatorio-Lainka-Texto-Exportacao.md` §2).
 
 ---
 
@@ -406,6 +433,10 @@ segmentado × integral + três cenários de fronteira).
 | Watchdog |8 GB | Capstano |
 | Orçamento de cadeia | N=20 (teto prático30) | plano S3 |
 | Suítes | 24/24 | ctest |
+| Testes dourados (14/12) | 5 novos | `tst_exporter` |
+| Render de validação | 15/15 segmentos, 8min06s (base 8min) | log `pierrot-render-20261214-100938` |
+| Segmento 1 (47 entradas, 31 overlays) | teto 8 threads: 53,8 s; default: timeout aos 300 s com 0 bytes de I/O | medição 14/12 |
+| Comando emitido | `drawtext = 0`, `eq=brightness = 0` | logs 14/12 |
 
 ---
 
@@ -414,9 +445,12 @@ segmentado × integral + três cenários de fronteira).
 | Item | Estado |
 |---|---|
 | F1 Capstano · F2 Segmentos | Concluído — commit `5bddf4a` |
-| F3 execução + retomada + concatenação · barra · correção PTS | Concluído em validação de campo — aguardando commit |
-| F4 teste dourado | Pendente — próximo, obrigatório |
-| F5 travamento do motor | Pendente |
+| F3 execução + retomada + concatenação · barra · correção PTS | Concluído — commits `2de6870`, `f42fdf8` |
+| F4 teste dourado | Concluído —5 dourados em14/12 (§9) |
+| F5 travamento do motor | Concluído — teto de threads no grafo, medido14/12 (§7 item12, §10) |
+| Paridade de exportação (D1–D8) | D1, D2, D3, D4 e D6 fechados e validados em campo; D5 e D7 sem defeito localizado; D8 em aberto (texto4 quadros atrasado em913,333) |
+| Suavidade de zoom/movimento | Pendente — próxima branch (medição com `vidstabdetect`; plano em `~/Pierrot-medicoes/relatorios/estado-lote-20261214.md`) |
+| Fila de melhorias (reprodução JKL com áudio, undo de2 ações, thumb de áudio, bake just-in-time, validação de estilo) | Pendente — migrada do descartável `Lista-Melhorias-TEMP.md` para o mesmo arquivo de estado |
 | Fila de renderização sem segmentação · resumo `fps=` no log · fronteira de velocity | Pendente — polimento |
 | Laartman: tratamento do relatório negativo · teste de interface da capa | Pendente |
 | Laartman Express (biblioteca separada) | Planejado — roadmap |
@@ -432,4 +466,4 @@ segmentado × integral + três cenários de fronteira).
 
 ---
 
-Fim do documento IS-PRT-001 · inkspoty · Revisão 1.0 — 2026-12-12
+Fim do documento IS-PRT-001 · inkspoty · Revisão 1.1 — 2026-12-14

@@ -1,7 +1,7 @@
 # IS-PRT-000 — Apresentação
 
 **inkspoty** · Documentação do projeto **Pierrot**
-Revisão 1.0 · 2026-12-12
+Revisão 1.1 · 2026-12-14
 
 ---
 
@@ -92,9 +92,14 @@ duração exata. Medição e método em IS-PRT-001, seções 8 e 10.
 | Item | Estado |
 |---|---|
 | F1 Capstano · F2 Segmentação | Concluído — commit `5bddf4a` |
-| F3 execução, retomada e concatenação; barra de progresso; correção PTS | Concluído em validação de campo — aguardando commit |
-| F4 teste dourado · F5 travamento do motor | Pendente |
+| F3 execução, retomada e concatenação; barra de progresso; correção PTS | Concluído — commits `2de6870`, `f42fdf8` |
+| F4 teste dourado | Concluído —5 testes dourados em `tst_exporter` (14/12) |
+| F5 travamento do motor | Concluído — teto de threads no grafo, medido (14/12): default = timeout aos300 s com0 bytes de I/O;8 =53,8 s |
+| Paridade de exportação (D1–D8) | D1, D2, D3, D4 e D6 fechados e validados em campo; D5 e D7 sem defeito localizado; D8 em aberto (texto4 quadros atrasado em913,333) |
+| Motor de texto | Motor único (Qt) em preview, export e bakes — `drawtext` ausente do comando emitido |
+| Render de validação | `ink ama linux 6.mp4`:15/15 segmentos,8min06s (base8min), suíte24/24 |
+| Suavidade de zoom/movimento | Pendente — próxima branch (medição com `vidstabdetect`, plano em `~/Pierrot-medicoes/relatorios/estado-lote-20261214.md`) |
 
 ---
 
-**inkspoty** · IS-PRT-000 · Revisão 1.0 — 2026-12-12
+**inkspoty** · IS-PRT-000 · Revisão 1.1 — 2026-12-14
