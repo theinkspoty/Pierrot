@@ -183,6 +183,7 @@ da exclusão.
 8min06s (base8min; a versão anterior travava no Segmento1),
 `filter_threads8` no comando, `drawtext0`, suíte24/24. Emendas:12/14
 limpas — as2,4 e6 (antes1 quadro preto cada) agora limpas; restam os fades
-de36,2 s e533,7 s, de intencionalidade pendente. D6 (t=543,2): média58,0;
+de36,2 s e533,7 s, confirmados como intencionais pelo dono em14/12. D6
+(t=543,2): média58,0;
 D4 (t=127,7): escuro0%. A réplica foi confirmada eliminada pelo dono em
 campo. Commits: `22bc344` e `8603ea9`.

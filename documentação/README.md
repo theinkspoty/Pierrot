@@ -7,7 +7,7 @@ Estado medido: exportação validada em campo — render `ink ama linux 6.mp4`
 (15/15 segmentos, 8min06s, base de 8min; a versão anterior travava no
 segmento 1), suíte `ctest` 24/24, comando emitido sem `drawtext` e sem
 `eq=brightness`. Emendas: 12 de 14 limpas; os 2 pretos restantes são fades
-de opacidade (36,2 s e 533,7 s), intencionalidade pendente.
+de opacidade (36,2 s e 533,7 s), confirmados como intencionais em 14/12.
 
 ---
 
