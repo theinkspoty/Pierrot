@@ -16,7 +16,6 @@
 #include "colombina/ofx/OfxPluginManager.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 #include "colombina/fx/ColorGrade.h"
-#include "ui/monitor/ScopeWidget.h"
 #include "colombina/export/LainkaFx.h"
 #include "ui/core/Theme.h"
 #include "ui/monitor/MonitorUtils.h"
@@ -118,8 +117,8 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // planos no topo — quadro anterior, play/pausa, quadro seguinte e loop.
     m_stepBackBtn = new QToolButton(this);
     m_stepBackBtn->setIcon(makeMonitorIcon(MonitorGlyph::StepBack, glyph));
-    m_stepBackBtn->setIconSize(QSize(18, 18));
-    m_stepBackBtn->setFixedSize(30, 26);
+    m_stepBackBtn->setIconSize(QSize(16, 16));
+    m_stepBackBtn->setFixedSize(30, 22);
     m_stepBackBtn->setToolTip(tr("Quadro anterior"));
     m_stepBackBtn->setCursor(Qt::PointingHandCursor);
     connect(m_stepBackBtn, &QToolButton::clicked, this, [this]() { stepFrame(-1); });
@@ -128,39 +127,57 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // fica só com o ícone (o texto é limpo no onStateChanged).
     m_playBtn = new QPushButton(this);
     m_playBtn->setIcon(m_playIcon);
-    m_playBtn->setIconSize(QSize(20, 20));
-    m_playBtn->setFixedSize(36, 26);
+    m_playBtn->setIconSize(QSize(16, 16));
+    m_playBtn->setFixedSize(36, 22);
     m_playBtn->setToolTip(tr("Reproduzir/pausar (Espaço)"));
     m_playBtn->setCursor(Qt::PointingHandCursor);
 
     m_stepFwdBtn = new QToolButton(this);
     m_stepFwdBtn->setIcon(makeMonitorIcon(MonitorGlyph::StepFwd, glyph));
-    m_stepFwdBtn->setIconSize(QSize(18, 18));
-    m_stepFwdBtn->setFixedSize(30, 26);
+    m_stepFwdBtn->setIconSize(QSize(16, 16));
+    m_stepFwdBtn->setFixedSize(30, 22);
     m_stepFwdBtn->setToolTip(tr("Quadro seguinte"));
     m_stepFwdBtn->setCursor(Qt::PointingHandCursor);
     connect(m_stepFwdBtn, &QToolButton::clicked, this, [this]() { stepFrame(1); });
 
     m_loopBtn = new QToolButton(this);
     m_loopBtn->setIcon(makeMonitorIcon(MonitorGlyph::Loop, glyph));
-    m_loopBtn->setIconSize(QSize(18, 18));
-    m_loopBtn->setFixedSize(30, 26);
+    m_loopBtn->setIconSize(QSize(16, 16));
+    m_loopBtn->setFixedSize(30, 22);
     m_loopBtn->setCheckable(true);
     m_loopBtn->setToolTip(tr("Loop (repete o trecho in/out)"));
     m_loopBtn->setCursor(Qt::PointingHandCursor);
     connect(m_loopBtn, &QToolButton::toggled, this, &PreviewWidget::setLoopEnabled);
 
+    // Início / Fim (os atalhos Home/End já existiam; agora viram botão —
+    // mockup compacto2026-12-10). Mesmo caminho do stepFrame: pausa + seek.
+    auto* skipStartBtn = new QToolButton(this);
+    skipStartBtn->setIcon(makeMonitorIcon(MonitorGlyph::SkipBack, glyph));
+    skipStartBtn->setIconSize(QSize(16, 16));
+    skipStartBtn->setFixedSize(30, 22);
+    skipStartBtn->setToolTip(tr("Início (Home)"));
+    skipStartBtn->setCursor(Qt::PointingHandCursor);
+    connect(skipStartBtn, &QToolButton::clicked, this,
+            [this]() { skipToEdge(true); });
+
+    auto* skipEndBtn = new QToolButton(this);
+    skipEndBtn->setIcon(makeMonitorIcon(MonitorGlyph::SkipFwd, glyph));
+    skipEndBtn->setIconSize(QSize(16, 16));
+    skipEndBtn->setFixedSize(30, 22);
+    skipEndBtn->setToolTip(tr("Fim (End)"));
+    skipEndBtn->setCursor(Qt::PointingHandCursor);
+    connect(skipEndBtn, &QToolButton::clicked, this,
+            [this]() { skipToEdge(false); });
+
     // Contador de tempo estilo Premiere (timecode do Program Monitor): fonte
-    // mono, azul sobre fundo quase preto, cantos quadrados — a assinatura
-    // visual do monitor do Premiere. As cores vêm dos tokens para respeitar o
-    // tema claro/escuro, como o resto do preview. Fica flutuando sobre o canto
-    // inferior-esquerdo da área de vídeo (posicionado no resizeEvent).
+    // mono, azul — no Slim (2026-12-10) ele entra na contagem e desce de
+    // xl(18) para lg(14): proporcional ao resto da interface enxugada.
     m_timeLabel = new QLabel(tr("00:00:00:00"), this);
     m_timeLabel->setAlignment(Qt::AlignCenter);
     m_timeLabel->setAttribute(Qt::WA_TransparentForMouseEvents, true);
     QFont tcFont = m_timeLabel->font();
     tcFont.setFamily(QStringLiteral("Consolas, Menlo, DejaVu Sans Mono, monospace"));
-    tcFont.setPointSize(11);
+    tcFont.setPixelSize(ThemeFont::lg);
     tcFont.setBold(true);
     m_timeLabel->setFont(tcFont);
     refreshTimeLabelStyle();
@@ -169,7 +186,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // Rótulo da sequência no topo, como o "Program: <nome>" do Premiere.
     m_programLabel = new QLabel(tr("Program: "), this);
     QFont pf = m_programLabel->font();
-    pf.setPointSize(9);
+    pf.setPointSize(ThemeFont::mdPt);
     pf.setBold(true);
     m_programLabel->setFont(pf);
     m_programLabel->setStyleSheet(
@@ -179,8 +196,8 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // Esc sai).
     m_fullscreenBtn = new QToolButton(this);
     m_fullscreenBtn->setIcon(makeMonitorIcon(MonitorGlyph::Fullscreen, glyph));
-    m_fullscreenBtn->setIconSize(QSize(18, 18));
-    m_fullscreenBtn->setFixedSize(30, 26);
+    m_fullscreenBtn->setIconSize(QSize(16, 16));
+    m_fullscreenBtn->setFixedSize(30, 22);
     m_fullscreenBtn->setToolTip(tr("Tela cheia (Esc para sair)"));
     m_fullscreenBtn->setCursor(Qt::PointingHandCursor);
     connect(m_fullscreenBtn, &QToolButton::clicked, this, [this]() {
@@ -236,9 +253,9 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // ordem da barra inferior do Program Monitor do Premiere.
     m_bottomBar = new QWidget(this);
     m_bottomBar->setObjectName(QStringLiteral("pmBottomBar"));
-    m_bottomBar->setFixedHeight(30);
+    m_bottomBar->setFixedHeight(26);
     auto* bar = new QHBoxLayout(m_bottomBar);
-    bar->setContentsMargins(6, 2, 6, 2);
+    bar->setContentsMargins(4, 1, 4, 1);
     bar->setSpacing(4);
     m_bottomBar->setStyleSheet(QStringLiteral(
         "QWidget#pmBottomBar{background:%1;border-top:1px solid %2;}"
@@ -247,31 +264,18 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
         "QToolButton:checked,QPushButton:checked{background:%4;}")
         .arg(themeColors().base.name(), themeColors().trackBorder.name(),
              hoverBg.name(QColor::HexArgb), checkBg.name(QColor::HexArgb)));
-    // Atualiza o mini-scope a ~15 fps quando o monitor está visível.
-    // Durante a reprodução pula: copiar+escalar o frame inteiro na GUI a cada
-    // 70ms competia com o paint e gerava micro-stutter ("frameback" leve).
-    auto* miniTimer = new QTimer(this);
-    miniTimer->setInterval(70);
-    connect(miniTimer, &QTimer::timeout, this, [this]() {
-        if (!m_miniScope || !isVisible()) return;
-        if (m_playing) return; // não rouba tempo da GUI durante o play
-        m_miniScope->refreshFrom(scopesFrame());
-    });
-    miniTimer->start();
-    // Transporte do Program Monitor: à esquerda, como no Premiere.
+    // Transporte do Program Monitor completo (mockup2026-12-10): início,
+    // passo a play, fim, loop.
+    bar->addWidget(skipStartBtn);
     bar->addWidget(m_stepBackBtn);
     bar->addWidget(m_playBtn);
     bar->addWidget(m_stepFwdBtn);
+    bar->addWidget(skipEndBtn);
     bar->addWidget(m_loopBtn);
-    bar->addSpacing(12);
-    // Timecode: entre o transporte e o cluster da direita.
+    bar->addStretch(1);
+    // Timecode GRANDE no centro (reforma2026-12-09): transporte à esquerda,
+    // tempo ao centro, visualização à direita.
     bar->addWidget(m_timeLabel);
-    // Mini-scopes no Program Monitor (Lumetri Premiere): waveform compacto.
-    m_miniScope = new ScopeWidget(this);
-    m_miniScope->setMode(ScopeWidget::Waveform);
-    m_miniScope->setFixedSize(96, 24);
-    m_miniScope->setToolTip(tr("Waveform (mini) — dock Analisadores para o full"));
-    bar->addWidget(m_miniScope);
     bar->addStretch(1);
 
     // Margens de segurança do Premiere (Action 90% + Title 80%, Ctrl+G
@@ -279,8 +283,8 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // aparece são os dois retângulos concêntricos de segurança.
     m_gridBtn = new QToolButton(this);
     m_gridBtn->setIcon(makeMonitorIcon(MonitorGlyph::Safe, themeColors().monitorLabel));
-    m_gridBtn->setIconSize(QSize(18, 18));
-    m_gridBtn->setFixedSize(30, 26);
+    m_gridBtn->setIconSize(QSize(16, 16));
+    m_gridBtn->setFixedSize(30, 22);
     m_gridBtn->setCheckable(true);
     m_gridBtn->setChecked(false);
     m_gridBtn->setToolTip(tr("Margens de segurança (Ctrl+G)"));
@@ -291,8 +295,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
         update();
     });
     bar->addWidget(m_gridBtn);
-    // Cluster direito do rodapé: margens → qualidade → zoom → tela cheia.
-    bar->addWidget(m_qualityBtn);
+    // (A qualidade saiu daqui: agora mora na linha de info, embaixo.)
 
     // Atalho Ctrl+G para alternar a grade.
     auto* gridShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_G), this);
@@ -308,6 +311,7 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     for (int p : {25, 50, 75, 100, 150, 200})
         m_zoomCombo->addItem(tr("%1%").arg(p));
     m_zoomCombo->setCurrentIndex(0);
+    m_zoomCombo->setFixedHeight(22);
     m_zoomCombo->setToolTip(tr("Zoom do preview"));
     connect(m_zoomCombo, &QComboBox::currentIndexChanged, this, [this](int idx) {
         setZoom(kMonitorZooms[qBound(0, idx, 6)]); // setZoom grava o QSettings
@@ -326,6 +330,31 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     m_scrubBar = new MonitorScrubBar(this);
     lay->addWidget(m_scrubBar);
     lay->addWidget(m_bottomBar);
+    // Linha de info (reforma2026-12-09 — mockup): formato do projeto à
+    // esquerda ("1920×1080 · 30p"), qualidade do preview à direita —
+    // descarrega a barra de transporte.
+    auto* infoBar = new QWidget(this);
+    infoBar->setObjectName(QStringLiteral("pmInfoBar"));
+    m_infoBar = infoBar;
+    infoBar->setFixedHeight(20);
+    auto* infoLay = new QHBoxLayout(infoBar);
+    infoLay->setContentsMargins(8, 0, 8, 0);
+    infoLay->setSpacing(6);
+    m_formatLabel = new QLabel(this);
+    m_formatLabel->setStyleSheet(
+        QStringLiteral("QLabel{color:%1;}").arg(themeColors().monitorLabel.name()));
+    infoLay->addWidget(m_formatLabel);
+    infoLay->addStretch(1);
+    m_qualityBtn->setFixedHeight(18);
+    infoLay->addWidget(m_qualityBtn);
+    infoBar->setStyleSheet(QStringLiteral(
+        "QWidget#pmInfoBar{background:%1;border-top:1px solid %2;}"
+        "QToolButton{border:none;border-radius:4px;background:transparent;"
+        " color:%3;}"
+        "QToolButton:hover{background:%4;}")
+        .arg(themeColors().base.name(), themeColors().trackBorder.name(),
+             themeColors().text.name(), hoverBg.name(QColor::HexArgb)));
+    lay->addWidget(infoBar);
 
     // Preferências do monitor (zoom/qualidade/margens) persistem entre
     // sessões — antes eram esquecidas ao fechar o app.
@@ -542,6 +571,15 @@ void PreviewWidget::updateProgramLabel() {
     const QString nome =
         (m_project && !m_project->name.isEmpty()) ? m_project->name : tr("Sem projeto");
     m_programLabel->setText(tr("Program: %1").arg(nome));
+    // Linha de info (mockup2026-12-09): formato do projeto ao lado da
+    // qualidade — dado puro, sem tradução.
+    if (m_formatLabel) {
+        m_formatLabel->setText(m_project
+            ? QStringLiteral("%1×%2 · %3p")
+                  .arg(m_project->width).arg(m_project->height)
+                  .arg(m_project->fps)
+            : QString());
+    }
 }
 
 // "HH:MM:SS:FF / HH:MM:SS:FF": posição atual / duração da sequência, como no
@@ -582,18 +620,6 @@ void PreviewWidget::refreshView() {
     update();
 }
 
-QImage PreviewWidget::scopesFrame() const {
-    QImage src;
-    {
-        QMutexLocker l(&m_frameMutex);
-        src = m_compositedCache.isNull() ? m_frame : m_compositedCache;
-    }
-    if (src.isNull() || src.width() < 2 || src.height() < 2) return QImage();
-    // FastTransformation: o mini-scope é 96×24 px — suavização é desperdício.
-    return src.scaled(160, 90, Qt::IgnoreAspectRatio, Qt::FastTransformation)
-               .convertToFormat(QImage::Format_ARGB32);
-}
-
 QImage PreviewWidget::compositeFrame() const {
     QMutexLocker l(&m_frameMutex);
     return m_compositedCache.isNull() ? m_frame : m_compositedCache;
@@ -609,10 +635,23 @@ PreviewWidget::AudioLevels PreviewWidget::audioLevels() const {
 }
 
 void PreviewWidget::resizeEvent(QResizeEvent*) {
-    // O vídeo ocupa o miolo entre a aba do topo e a barra de rodapé (onde o
-    // Premiere põe o transporte).
+    updateVideoRect();
+}
+
+// Área do vídeo = miolo REAL do layout: topBar em cima; embaixo, scrubBar +
+// transporte + infoBar. Antes só o transporte era descontado (scrub e info
+// nasceram depois) e o retângulo avançava ~40px atrás das barras opacas —
+// em janela ALTA a escala era limitada por uma altura inflada e o baixo do
+// vídeo ficava cortado "dependendo do tamanho" (em janela larga a largura
+// limitava primeiro e o corte não aparecia). Recalculado no resize E no
+// paint (pós-layout): os heights das barras só estão certos depois do
+// layout rodar.
+void PreviewWidget::updateVideoRect() {
     const int top = m_topBar ? m_topBar->height() : 24;
-    const int bottom = m_bottomBar ? m_bottomBar->height() : 0;
+    int bottom = 0;
+    if (m_scrubBar) bottom += m_scrubBar->height();
+    if (m_bottomBar) bottom += m_bottomBar->height();
+    if (m_infoBar) bottom += m_infoBar->height();
     m_videoRect = QRect(0, top, width(), std::max(0, height() - top - bottom));
 }
 

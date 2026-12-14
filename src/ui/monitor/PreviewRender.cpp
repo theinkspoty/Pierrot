@@ -109,6 +109,7 @@ QPainter::CompositionMode blendModeToQt(const QString& mode) {
 using namespace LainkaFx;
 
 void PreviewWidget::paintEvent(QPaintEvent*) {
+    updateVideoRect(); // pós-layout: os heights das barras só valem aqui
     QPainter p(this);
     PreviewProfiler::Scope paintScope(PreviewProfiler::active() ? &profFrame().paintNs : nullptr);
     renderFrame(p);
@@ -270,7 +271,7 @@ void PreviewWidget::renderFrame(QPainter& p) {
     // Carência do corte: é uma CONDIÇÃO DE ESTADO, não um prazo. Enquanto o
     // topo é um clipe novo e o worker ainda não entregou o primeiro quadro dele
     // (m_shownClipId != clip->id), seguramos o último quadro do clipe anterior
-    // com transform neutro — o corte "fecha" quando o frame chega, não quando o
+    // com a transformação/alfa congelados do último paint com posse (S4/G3) — o corte "fecha" quando o frame chega, não quando o
     // relógio anda. O teto kCutGraceCeilingMs é só rede de segurança: se o
     // decode falhar de vez (arquivo corrompido, disco morto), não deixamos o
     // quadro velho preso para sempre — depois do teto, fundo honesto.
@@ -285,6 +286,21 @@ void PreviewWidget::renderFrame(QPainter& p) {
     const double rot = clip ? kfValue(clip->kfRotation, clip->rotation, m_playhead - clip->pos) : 0.0;
     const double tx = clip ? kfValue(clip->kfTx, clip->tx, m_playhead - clip->pos) : 0.0;
     const double ty = clip ? kfValue(clip->kfTy, clip->ty, m_playhead - clip->pos) : 0.0;
+
+    // S4/G3 — congela o estado enquanto o quadro exibido pertence ao clipe
+    // atual (posse). Na virada do corte a posse muda e o estado para de
+    // atualizar: a carência (cutGrace) passa a reutilizar exatamente o que
+    // estava na tela, em vez de desenhar neutro (escala1/centro).
+    if (clip && m_shownClipId == clip->id) {
+        const double rel0 = m_playhead - clip->pos;
+        double ga = std::clamp(kfValue(clip->kfOpacity, clip->opacity, rel0), 0.0, 1.0);
+        if (clip->fadeIn > 1e-6) ga *= std::min(1.0, rel0 / clip->fadeIn);
+        if (clip->fadeOut > 1e-6) ga *= std::min(1.0, (clip->dur - rel0) / clip->fadeOut);
+        m_graceS = S; m_graceSX = SX; m_graceSY = SY;
+        m_graceRot = rot; m_graceTx = tx; m_graceTy = ty;
+        m_graceAlpha = ga;
+        m_graceValid = true;
+    }
 
     // Desenha uma camada com transform (escala, rotação, pan), centrada no
     // ponto (cx, cy) e na escala kk (qualquer buffer/painter). `clipRect` evita
@@ -439,6 +455,17 @@ void PreviewWidget::renderFrame(QPainter& p) {
             double alpha = std::clamp(kfValue(c->kfOpacity, c->opacity, rel), 0.0, 1.0);
             if (c->fadeIn > 1e-6) alpha *= std::min(1.0, rel / c->fadeIn);
             if (c->fadeOut > 1e-6) alpha *= std::min(1.0, (c->dur - rel) / c->fadeOut);
+            // S4/G3 — carência do corte: o frame desta camada é o ANTIGO
+            // (posse perdida, gated por owned||cutGrace acima); a
+            // transformação e o alfa devem ser os congelados do último paint
+            // com posse — usar os do clipe novo faria o frame velho saltar
+            // para a transformação do novo durante a espera do decode.
+            if (cutGrace && topClip && c->id == topClip->id
+                && m_shownClipId != c->id && m_graceValid) {
+                L.s = m_graceS; L.sX = m_graceSX; L.sY = m_graceSY;
+                L.rot = m_graceRot; L.x = m_graceTx; L.y = m_graceTy;
+                alpha = m_graceAlpha;
+            }
             if (topClip && c->id == topClip->id && m_transAlpha >= 0.0) {
                 if (transState.blurFront > 0.0) {
                     const int radius = std::max(
@@ -603,14 +630,23 @@ void PreviewWidget::renderFrame(QPainter& p) {
     // (mesmo clipId que o worker entregou). Na virada de corte, até o decode
     // do clipe novo chegar, m_frame ainda é o frame do clipe ANTIGO — sem a
     // carência abaixo, o monitor ficava preto; com ela, o último quadro é
-    // segurado por ~250 ms com transform neutro.
+    // segurado com a transformação congelada do último paint (S4/G3).
     const QImage& singleFrame = m_frame;
     const bool frameOwned = clip && !clip->isText && m_shownClipId == clip->id;
-    // Carência do corte: segura o último quadro do clipe anterior (transform
-    // neutro) enquanto o frame0 do novo decodifica — evita o PRETO em toda
-    // virada de corte com decode não instantâneo.
+    // Carência do corte: segura o último quadro do clipe anterior enquanto
+    // o frame0 do novo decodifica — evita o PRETO em toda virada de corte
+    // com decode não instantâneo. S4/G3: desenha com o estado congelado do
+    // último paint com posse (antes: neutro — o frame velho pulava para
+    // escala1/centro e a virada piscava).
     if (!singleFrame.isNull() && !frameOwned && cutGrace) {
-        drawLayer(p, singleFrame, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, k,
+        const double gs = m_graceValid ? m_graceS : 1.0;
+        const double gsx = m_graceValid ? m_graceSX : 1.0;
+        const double gsy = m_graceValid ? m_graceSY : 1.0;
+        const double grot = m_graceValid ? m_graceRot : 0.0;
+        const double gtx = m_graceValid ? m_graceTx : 0.0;
+        const double gty = m_graceValid ? m_graceTy : 0.0;
+        const double ga = m_graceValid ? m_graceAlpha * clipTrackOpacity : 1.0;
+        drawLayer(p, singleFrame, gs, grot, gtx, gty, ga, gsx, gsy, k,
                   canvas.center().x(), canvas.center().y(), canvas);
     }
     const bool transActive = m_transAlpha >= 0.0
@@ -718,8 +754,9 @@ void PreviewWidget::drawPerfOverlay(QPainter& p) {
     p.restore();
 }
 
-// Desenha o texto/título estilizado do clipe sobre o monitor (mesmo resultado
-// visual do drawtext da exportação). O desenho acontece em espaço de PROJETO
+// Desenha o texto/título estilizado do clipe sobre o monitor (MESMO motor do
+// export e dos bakes LAINKA/OFX: renderTextImage/textrender — motor único,
+// reparo da unificação). O desenho acontece em espaço de PROJETO
 // mapeado para o canvas (escala k), aplicando o transform animável do clipe
 // (escala, rotação, pan) e a opacidade (fades/keyframes).
 // Efeitos básicos/máscara do clipe estão ativos? Espelho dos campos que

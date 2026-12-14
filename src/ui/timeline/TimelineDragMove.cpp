@@ -5,6 +5,7 @@
 
 #include "ui/timeline/TimelineWidget.h"
 #include "colombina/models/Project.h"
+#include "ui/audio/MixerWidget.h"
 #include "laartman/Decoder.h"
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/monitor/TrimmerDialog.h"
@@ -319,6 +320,49 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
             }
             return;
         }
+        if (m_dragMode == TrackHeaderSlider) {
+            if (m_hdrSliderRow < 0) return;
+            QVector<Track>& list = m_hdrSliderAudio ? m_project->audioTracks : m_project->videoTracks;
+            if (m_hdrSliderRow >= list.size()) return;
+            const int ty = m_hdrSliderAudio ? rowY(-1, m_hdrSliderRow) : rowY(m_hdrSliderRow, -1);
+            // Pan usa o retângulo da linha3; Vol/Opac o da linha2.
+            const QRect sr = m_hdrSliderPan ? headerPanRect(ty)
+                                            : headerSliderRect(ty, m_hdrSliderAudio);
+            const double frac = std::clamp(
+                (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
+                0.0, 1.0);
+            Track& tr = list[m_hdrSliderRow];
+            if (m_hdrSliderPan) {
+                const double nv = frac * 2.0 - 1.0;
+                if (std::fabs(tr.pan - nv) > 1e-4) {
+                    tr.pan = nv;
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                }
+            } else if (m_hdrSliderAudio) {
+                // Mesmo taper do fader do Mixer (0dB =76% do trilho) —
+                // §7 do polimento: o slider do header fala a mesma escala.
+                const double v = std::clamp(dbToVol(posToDb(frac)), 0.0, 4.0);
+                if (std::fabs(tr.volume - v) > 1e-4) {
+                    tr.volume = v;
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                }
+            } else {
+                if (std::fabs(tr.opacity - frac) > 1e-4) {
+                    tr.opacity = frac;
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                }
+            }
+            return;
+        }
         if (m_dragMode == TrackVol) {
             if (m_volRow < 0 || m_volRow >= (int)m_project->audioTracks.size()) return;
             Track& t = m_project->audioTracks[m_volRow];
@@ -471,7 +515,7 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                     // gesto já foi capturado, então nenhum hit-test deve
                     // interromper o mouseMove. As funções são const, logo não
                     // tinham efeito colateral além do return.
-                    if (!m_rippleMove && rowFromY(e->pos().y(), row, audio)) {
+                    if (rowFromY(e->pos().y(), row, audio)) {
                         // Só o clipe sob o mouse acompanha na vertical (muda de
                         // faixa se o tipo bater). Os demais membros do grupo
                         // mantêm suas faixas — só a posição no tempo anda junto.
@@ -487,8 +531,23 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                                 && curAudio == audio && curRow != row) {
                                 Track& dst = curAudio ? m_project->audioTracks[row]
                                                       : m_project->videoTracks[row];
-                                if (!dst.locked)
+                                if (!dst.locked) {
                                     moveClipToTrack(m_dragClip, row, curAudio);
+                                    // Ripple não acompanha troca de faixa: devolve
+                                    // os seguidores ao lugar e o resto do arraste
+                                    // segue simples. (Com o ímã ligado o ripple
+                                    // passou a valer em todo arraste — sem este
+                                    // cancel, a troca de faixa ficava bloqueada.)
+                                    if (m_rippleMove) {
+                                        for (auto it = m_rippleMoveOrig.constBegin();
+                                             it != m_rippleMoveOrig.constEnd(); ++it) {
+                                            if (Clip* fc = findClipById(it.key()))
+                                                fc->pos = it.value();
+                                        }
+                                        m_rippleMove = false;
+                                        m_rippleMoveOrig.clear();
+                                    }
+                                }
                             }
                         }
                     }

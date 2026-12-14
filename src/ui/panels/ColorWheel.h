@@ -23,8 +23,10 @@ public:
     double master() const { return m_master; }
     void setMaster(double m);
 
-    QSize sizeHint() const override { return {128, 128}; }
-    QSize minimumSizeHint() const override { return {96, 96}; }
+    QSize sizeHint() const override { return {116, 116}; }
+    QSize minimumSizeHint() const override { return {88, 88}; }
+
+    void setShowTitle(bool show) { m_showTitle = show; update(); }
 
 signals:
     void offsetChanged(const QVector2D& o); // arrasto (ao vivo)
@@ -47,4 +49,5 @@ private:
     QVector2D m_offset;
     double m_master = 0.0;
     bool m_dragging = false;
+    bool m_showTitle = false;
 };

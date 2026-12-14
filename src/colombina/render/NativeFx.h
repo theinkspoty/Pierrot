@@ -8,6 +8,7 @@
 #include <QChar>
 #include <QImage>
 #include <QPainter>
+#include <QFont>
 #include <QRgb>
 
 #include <QtGlobal>
@@ -32,7 +33,9 @@ namespace NativeFx {
 // Algum efeito ligado? (gate do raster, do worker e do bake)
 inline bool hasFx(const Clip& c) {
     return c.waveEnabled || c.tvEnabled || c.glowEnabled
-        || c.flickerEnabled || c.particlesEnabled;
+        || c.flickerEnabled || c.particlesEnabled || c.vhsEnabled
+        || c.gbEnabled || c.ghostEnabled || c.interlaceEnabled
+        || c.lowResEnabled;
 }
 
 // PRNG determinístico: semente = hash(id do clipe) ⊕ frame(ms) ⊕ salt.
@@ -174,6 +177,265 @@ inline void tv(QImage& img, double scan, double roll, double jitter,
             }
             row[x] = qRgba(r, g, b, qAlpha(p));
         }
+    }
+}
+
+// ── Game Boy: handheld4 tons + ~160×144 (Ideia #33) ────────────────────
+// Reduz em blocos inteiros (nearest) e mapeia a luminância pra4 tons da
+// paleta — DMG (verde icônico) + variantes GBC. Combina com o VHS (a
+// fita grava o handheld). Determinístico (não depende de tempo).
+inline void gb(QImage& img, int palette, double amount) {
+    const int w = img.width(), h = img.height();
+    if (w < 2 || h < 2) return;
+    const double mix = std::clamp(amount / 100.0, 0.0, 1.0);
+    if (mix <= 0.0) return;
+
+    static const QRgb pals[][4] = {
+        { qRgb(155, 188, 15), qRgb(139, 172, 15),
+          qRgb(48, 98, 48),  qRgb(15, 56, 15) },    // DMG (verde)
+        { qRgb(224, 224, 224), qRgb(160, 160, 160),
+          qRgb(96, 96, 96),   qRgb(32, 32, 32) },    // cinza
+        { qRgb(176, 216, 248), qRgb(88, 152, 248),
+          qRgb(32, 72, 168),  qRgb(8, 32, 80) },     // azul
+        { qRgb(255, 192, 144), qRgb(224, 128, 64),
+          qRgb(160, 64, 32),  qRgb(64, 24, 8) },     // laranja
+        { qRgb(255, 176, 208), qRgb(255, 96, 160),
+          qRgb(192, 32, 96),  qRgb(80, 8, 32) },     // rosa
+    };
+    const int pal = qBound(0, palette, 4);
+    const int sc = std::max(1, int(std::lround(
+        std::max(w / 160.0, h / 144.0))));
+
+    const QImage src = img;
+    QVector<const uchar*> rows(h);
+    for (int y = 0; y < h; ++y) rows[y] = src.constScanLine(y);
+    const auto px = [&](int x, int y) -> QRgb {
+        return reinterpret_cast<const QRgb*>(rows[y])[x];
+    };
+
+    for (int y = 0; y < h; ++y) {
+        const int sy = y - y % sc;
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const int sx = x - x % sc;
+            const QRgb p = px(sx, sy);
+            const int lum = (qRed(p) * 299 + qGreen(p) * 587 + qBlue(p) * 114) / 1000;
+            const int step = lum < 64 ? 0 : lum < 128 ? 1 : lum < 192 ? 2 : 3;
+            const QRgb g = pals[pal][step];
+            if (mix >= 0.999) {
+                row[x] = g;
+            } else {
+                row[x] = qRgba(
+                    int(qRed(p) + (qRed(g) - qRed(p)) * mix),
+                    int(qGreen(p) + (qGreen(g) - qGreen(p)) * mix),
+                    int(qBlue(p) + (qBlue(g) - qBlue(p)) * mix),
+                    qAlpha(p));
+            }
+        }
+    }
+}
+
+// ── Interlacing480i — campos alternados (Ideia #32, Dreamcast) ─────────
+// Metade das linhas vem do quadro ANTERIOR (paridade de campo girando a
+// cada quadro): em movimento, os dentes de pente (comb) nas bordas — a
+// assinatura480i. Estático = prev ≈ atual = sem artefato (físico do
+// tubo). Sem histórico (1º quadro/seek): repete a linha vizinha = campo
+// único (meia-resolução vertical). Paridade ~30 campos/s nos DOIS lados
+// (preview e export recebem o MESMO t → campo idêntico).
+inline void interlace(QImage& img, const QImage* prev, double amount,
+                      double t) {
+    const int w = img.width(), h = img.height();
+    const double k = std::clamp(amount / 100.0, 0.0, 1.0);
+    if (h < 4 || w < 2 || k <= 0.0) return;
+    // +1e-6: floor(0.9999…) viraria campo errado na fronteira.
+    const int phase = int(std::floor(t * 30.0 + 1e-6)) & 1;
+
+    QImage prevConv;
+    const bool havePrev = prev && prev->size() == img.size();
+    if (havePrev)
+        prevConv = prev->format() == QImage::Format_ARGB32
+            ? *prev : prev->convertToFormat(QImage::Format_ARGB32);
+
+    for (int y = 0; y < h; ++y) {
+        if (((y & 1) == phase)) {
+            // Linha do campo anterior: mistura com a atual (k).
+            QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+            const QRgb* src = havePrev
+                ? reinterpret_cast<const QRgb*>(prevConv.constScanLine(y))
+                : nullptr;
+            // Sem histórico: vizinha NÃO é deste campo (paridade oposta,
+            // intocada) — copiar dela = campo único.
+            if (!src) {
+                const int yn = y > 0 ? y - 1 : y + 1;
+                src = reinterpret_cast<const QRgb*>(img.constScanLine(yn));
+            }
+            for (int x = 0; x < w; ++x) {
+                const QRgb s = src[x];
+                if (!havePrev) { row[x] = s; continue; }
+                const QRgb c = row[x];
+                row[x] = qRgba(int(qRed(c) + (qRed(s) - qRed(c)) * k),
+                               int(qGreen(c) + (qGreen(s) - qGreen(c)) * k),
+                               int(qBlue(c) + (qBlue(s) - qBlue(c)) * k),
+                               qAlpha(c));
+            }
+        }
+        // Linha do campo atual: fica como está.
+    }
+}
+
+// ── Resolução baixa + upscale NEAREST (Ideia #30 — look PS1) ────────────
+// Reduz para `targetW` px de largura (altura na proporção do frame) e
+// amplia com vizinho mais próximo: os blocos grandes e as bordas em
+// escada são o look pedregoso do PS1. FastTransformation = point sampling
+// nos dois sentidos (sem suavizar — é o ponto). Determinístico.
+inline void lowRes(QImage& img, int targetW) {
+    const int w = img.width(), h = img.height();
+    if (targetW < 16 || w < 32 || h < 32 || targetW >= w) return;
+    const int th = std::max(8, int(std::lround(double(h) * targetW / w)));
+    const QImage small = img.scaled(targetW, th, Qt::IgnoreAspectRatio,
+                                    Qt::FastTransformation);
+    img = small.scaled(w, h, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+}
+
+// ── Fantasma de fósforo — persistência do tubo (Ideia #36) ─────────────
+// O quadro ANTERIOR do mesmo clipe vaza no atual onde era claro (acima
+// do threshold): rastro que acompanha o movimento. Estático = sem
+// mudança (prev ≈ atual); seek/corte o chamador zera (sem trilha velha).
+// Só o chamador tem o histórico — preview e export passam `prev`.
+inline void ghost(QImage& img, const QImage& prevIn, double strength,
+                  double threshold) {
+    const int w = img.width(), h = img.height();
+    const double k = std::clamp(strength / 100.0, 0.0, 1.0);
+    const int th = int(std::clamp(threshold / 100.0, 0.0, 1.0) * 255.0);
+    if (k <= 0.0 || prevIn.size() != img.size()) return;
+    // O quadro guardado pode ser RGBA8888 (canvas do export) — alinhar o
+    // formato ANTES de ler como QRgb (senão R/B trocados na leitura).
+    const QImage prev = prevIn.format() == QImage::Format_ARGB32
+        ? prevIn : prevIn.convertToFormat(QImage::Format_ARGB32);
+    for (int y = 0; y < h; ++y) {
+        const QRgb* q = reinterpret_cast<const QRgb*>(prev.constScanLine(y));
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const QRgb p = q[x];
+            const int lum = (qRed(p) * 299 + qGreen(p) * 587
+                             + qBlue(p) * 114) / 1000;
+            if (lum <= th) continue;
+            // Quanto mais claro o ponto anterior, mais ele persiste.
+            const double kk = k * double(lum - th) / double(255 - th);
+            const QRgb c = row[x];
+            row[x] = qRgba(int(qRed(c) + (qRed(p) - qRed(c)) * kk),
+                           int(qGreen(c) + (qGreen(p) - qGreen(c)) * kk),
+                           int(qBlue(c) + (qBlue(p) - qBlue(c)) * kk),
+                           qAlpha(c));
+        }
+    }
+}
+
+// ── VHS: fita doméstica anos80/90 (Ideia #24) ─────────────────────────
+// Vazamento cromático (cor vazando na horizontal), dropouts (falhas
+// brancas), tracking (banda de ruído que desce), wow&flutter (tremida
+// lenta), head-switch (faixa distorcida no rodapé) e OSD (PLAY ▶ +
+// contador) — determinístico por frame (loop perfeito). Roda POR ÚLTIMO
+// no applyClipFx: a fita degrada o sinal já composto.
+inline void vhs(QImage& img, double tracking, double dropout, double bleed,
+                double wow, bool headSwitch, bool osd,
+                const QString& clipId, double t) {
+    const int w = img.width(), h = img.height();
+    if (w < 2 || h < 2) return;
+
+    // Wow&flutter: deslocamento horizontal lenta (a fita respirando).
+    const double wx = wow > 0.5
+        ? std::sin(t * 2.3 + double(clipId.size())) * (wow / 100.0) * 2.5
+        : 0.0;
+    // Tracking: banda de ruído que desce pela tela.
+    const double bandY = tracking > 0.5
+        ? std::fmod(t * 0.28, 1.0) * (h + 60) - 30.0
+        : -1e9;
+    const double bandH = 6.0 + (tracking / 100.0) * 14.0;
+    // Head-switch: faixa distorcida nos últimos4% do quadro.
+    const int hsTop = headSwitch ? int(h * 0.96) : h;
+    const double bleedK = bleed / 100.0;
+    const double dropK = dropout / 100.0;
+
+    const QImage src = img;
+    QVector<const uchar*> rows(h);
+    for (int y = 0; y < h; ++y) rows[y] = src.constScanLine(y);
+    const auto px = [&](int x, int y) -> QRgb {
+        return reinterpret_cast<const QRgb*>(rows[y])[x];
+    };
+
+    for (int y = 0; y < h; ++y) {
+        // Wow: linha deslocada (wrap); head-switch empurra o rodapé.
+        const int shift = int(std::lround(wx)) + (y >= hsTop ? 7 : 0);
+        // Tracking: a banda satura de ruído.
+        const double dB = std::fabs(y - bandY);
+        const bool inBand = dB < bandH;
+        // Estado POR LINHA (barato — nunca hash por pixel).
+        quint32 s = seedOf(clipId, t * 60.0 + y * 0.017, 37);
+        // Dropout: chance de a linha INTEIRA falhar (fita gasta).
+        const bool rowDrop = dropK > 0.01 && uni(s) < dropK * 0.10;
+        int segX = -1;
+        if (rowDrop) segX = int(uni(s) * (w - 1));
+
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            int sx = x - shift;
+            sx = sx < 0 ? sx + w : (sx >= w ? sx - w : sx);
+            QRgb p = px(sx, y);
+            int r = qRed(p), g = qGreen(p), b = qBlue(p);
+
+            // Vazamento cromático: R e B se espalham na horizontal
+            // (assinatura VHS — G fica nítido).
+            if (bleedK > 0.05) {
+                const int xr = qBound(0, sx + 3, w - 1);
+                const int xl = qBound(0, sx - 3, w - 1);
+                const int r2 = qRed(px(xr, y)), r3 = qRed(px(xl, y));
+                const int b2 = qBlue(px(xr, y)), b3 = qBlue(px(xl, y));
+                r = int(r + (r2 + r3 - 2 * r) * bleedK);
+                b = int(b + (b2 + b3 - 2 * b) * bleedK);
+            }
+
+            // Dropouts: falha da linha (segmento branco) + salpicos.
+            if (rowDrop && std::abs(x - segX) < 5) {
+                r = g = b = 235;
+            } else if (dropK > 0.05 && uni(s) < dropK * 0.004) {
+                r = g = b = 240;
+            }
+
+            // Tracking: banda com ruído (centro = mais forte).
+            if (inBand) {
+                const double k = 1.0 - dB / bandH;
+                const int nz = int(uni(s) * 255.0);
+                const int amp = int((tracking / 100.0) * 170.0 * (0.35 + 0.65 * k));
+                r = qBound(0, r + (nz - r) * amp / 255, 255);
+                g = qBound(0, g + (nz - g) * amp / 255, 255);
+                b = qBound(0, b + (nz - b) * amp / 255, 255);
+            }
+
+            row[x] = qRgba(r, g, b, qAlpha(p));
+        }
+    }
+
+    // OSD: PLAY ▶ + contador (determinístico — deriva de t; loopável).
+    if (osd) {
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QColor(255, 255, 255, 235));
+        QFont f(QStringLiteral("Monospace"));
+        f.setStyleHint(QFont::Monospace);
+        f.setBold(true);
+        f.setPixelSize(std::max(10, h / 22));
+        p.setFont(f);
+        p.drawText(QRect(8, 6, w - 16, std::max(12, h / 10)),
+                   Qt::AlignLeft | Qt::AlignVCenter,
+                   QStringLiteral("PLAY ▶"));
+        const int frames = int(t * 30.0);
+        p.drawText(QRect(8, h - std::max(14, h / 10) - 4, w - 16,
+                         std::max(14, h / 10)),
+                   Qt::AlignRight | Qt::AlignVCenter,
+                   QStringLiteral("%1:%2")
+                       .arg((frames / (30 * 60)) % 100, 2, 10, QLatin1Char('0'))
+                       .arg((frames / 30) % 60, 2, 10, QLatin1Char('0')));
     }
 }
 
@@ -404,10 +666,25 @@ inline void particles(QImage& img, int type, double amount, double speed,
 
 // ── Aplicação em cadeia (ORDEM ÚNICA: preview = bake) ─────────────────
 // `t` = tempo relativo do clipe em SECONDS (timeline), alinhado a frame.
-inline void applyClipFx(QImage& img, const Clip& c, double t) {
+// `prev` = quadro anterior do MESMO clipe (histórico do chamador) — só o
+// fantasma de fósforo consome; nulo/ausente = sem trilha (primeiro quadro,
+// seek ou clipe novo).
+inline void applyClipFx(QImage& img, const Clip& c, double t,
+                        const QImage* prev = nullptr) {
     if (!hasFx(c) || img.isNull()) return;
     if (img.format() != QImage::Format_ARGB32)
         img = img.convertToFormat(QImage::Format_ARGB32);
+    // Intercalação PRIMEIRO (o sinal chega em campos) e fantasma em
+    // seguida (o tubo persiste) — ambos consomem `prev`; os demais
+    // efeitos (e a fita) degradam o resultado junto.
+    if (c.interlaceEnabled)
+        interlace(img, prev, c.interlaceAmount, t);
+    if (c.ghostEnabled && prev)
+        ghost(img, *prev, c.ghostStrength, c.ghostThreshold);
+    // Resolução baixa (PS1) depois dos efeitos que consomem `prev` bruto e
+    // antes das degradações: pixela primeiro, GB/VHS/grão em cima.
+    if (c.lowResEnabled)
+        lowRes(img, c.lowResWidth);
     if (c.waveEnabled)
         wave(img, c.waveAmplitude, c.waveWavelength, c.waveSpeed,
              c.waveVertical, t);
@@ -421,6 +698,14 @@ inline void applyClipFx(QImage& img, const Clip& c, double t) {
     if (c.particlesEnabled)
         particles(img, c.particlesType, c.particlesAmount, c.particlesSpeed,
                   c.particlesSize, c.particlesDirection, c.id, t);
+    // Game Boy antes da fita: o VHS grava o handheld (combo clássico).
+    if (c.gbEnabled)
+        gb(img, c.gbPalette, c.gbAmount);
+    // VHS por ÚLTIMO: a fita é o meio de gravação — degrada tudo o que
+    // veio antes (sinal já composto).
+    if (c.vhsEnabled)
+        vhs(img, c.vhsTracking, c.vhsDropout, c.vhsBleed, c.vhsWow,
+            c.vhsHeadSwitch, c.vhsOsd, c.id, t);
 }
 
 } // namespace NativeFx

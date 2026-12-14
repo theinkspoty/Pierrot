@@ -101,6 +101,15 @@ void PreviewWidget::stepFrameBy(int dir) {
     stepFrame(dir);
 }
 
+// Início/Fim dos botões do transporte (atalhos Home/End já existiam no
+// MainWindow): pausa e busca até a borda — o playhead da timeline
+// acompanha pelo mesmo caminho do stepFrame (sinal playheadMoved).
+void PreviewWidget::skipToEdge(bool start) {
+    if (!m_project || m_project->duration() <= 0) return;
+    if (m_playing) togglePlay();
+    seek(start ? 0.0 : m_project->duration());
+}
+
 void PreviewWidget::onSeek(double t) {
     applySeekVisual(t);
 }

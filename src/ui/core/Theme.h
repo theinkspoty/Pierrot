@@ -18,6 +18,36 @@
 // em QSettings. Adicionar um tema = acrescentar aqui E no combo, nessa ordem.
 enum class AppTheme { Dark = 0, Light = 1, RidgeRacer = 2, Japan95 = 3 };
 
+// ── Escala tipográfica ─────────────────────────────────────────
+// ÚNICO lugar que define tamanhos de fonte da UI (passe da aurora).
+// Todo font-size em QSS e todo QFont devem referenciar estes valores —
+// nada de tamanhos soltos. px = QSS; pt = QFont (o Qt converte pt pelo
+// DPI). Escala enxuta de cinco degraus: antes conviviam9 tamanhos
+// diferentes (8,9,10,11,12,13,14,16,18px + um9pt que não conversava
+// com px). Referência: estudo do Vegas (Referencias-Vegas.md §4.3) —
+// base10–11px, três níveis de texto, display só onde importa.
+namespace ThemeFont {
+constexpr int micro = 9;   // rótulos minúsculos (mixer, badges)
+constexpr int sm    = 10;  // labels densos, notas
+constexpr int md    = 11;  // BASE: corpo da UI (tamanho dominante)
+constexpr int lg    = 14;  // títulos de seção, ênfase
+constexpr int xl    = 18;  // títulos hero (welcome, glyphs grandes)
+
+// Pares em pontos para QFont — os mesmos valores que o código já usava,
+// só que nomeados (equivalentes visuais da escala px a96dpi).
+constexpr int microPt = 7;
+constexpr int smPt    = 8;
+constexpr int mdPt    = 9;
+constexpr int lgPt    = 11;
+} // namespace ThemeFont
+//
+// NOTA (Fase1b): a escala acima cobre os QSS e os QFont de UI. O texto
+// PINTADO (painter) da timeline/mesa/preview usa uma hierarquia própria
+// em pontos FRACIONÁRIOS (setPointSizeF:6,7,7.5,8,8.5,9,9.5,10) — é
+// intencional (degraus de1/2pt dentro de um componente) e NÃO deve ser
+// misturado com a escala px. Quando mexer nesse paint, mantenha a
+// hierarquia local.
+
 struct ThemeColors {
     // ── Janela / fundo ──────────────────────────────────────────
     QColor window;            // fundo principal de janelas/dialogs

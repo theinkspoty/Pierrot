@@ -5,6 +5,7 @@
 
 #include "ui/panels/EffectsWidget.h"
 #include "colombina/models/Project.h"
+#include "ui/monitor/PreviewWidget.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
 #include "ui/core/Theme.h"
 
@@ -15,21 +16,20 @@
 #include <QMimeData>
 #include <QPixmap>
 #include <QPainter>
+#include <QLinearGradient>
 #include <QIcon>
 #include <QLineEdit>
 #include <QTreeWidgetItem>
 #include <QTabWidget>
+#include <QSplitter>
 
 // ── EffectTree: arrasto Premiere ─────────────────────────────────────────
 
-void EffectTree::startDrag(Qt::DropActions) {
-    auto* item = currentItem();
-    if (!item) return;
-    const QVariant v = item->data(0, Qt::UserRole);
-    if (!v.isValid()) return;
-    const QString effectId = v.toString();
-
-    auto* drag = new QDrag(this);
+// Arraste compartilhado árvore/grade — mesmo payload (kMimeEffect), o
+// drop no clipe não distingue a origem.
+static void startEffectDrag(QWidget* source, const QString& effectId,
+                            const QString& label) {
+    auto* drag = new QDrag(source);
     auto* md = new QMimeData;
     md->setData(QLatin1String(kMimeEffect), effectId.toUtf8());
     drag->setMimeData(md);
@@ -40,10 +40,26 @@ void EffectTree::startDrag(Qt::DropActions) {
     p.setPen(QColor(220, 221, 222));
     p.setFont(QFont(QStringLiteral("sans-serif"), 9));
     p.drawText(pix.rect(), Qt::AlignCenter,
-               item->text(0).isEmpty() ? effectId : item->text(0));
+               label.isEmpty() ? effectId : label);
     p.end();
     drag->setPixmap(pix);
     drag->exec(Qt::CopyAction);
+}
+
+void EffectTree::startDrag(Qt::DropActions) {
+    auto* item = currentItem();
+    if (!item) return;
+    const QVariant v = item->data(0, Qt::UserRole);
+    if (!v.isValid()) return;
+    startEffectDrag(this, v.toString(), item->text(0));
+}
+
+void EffectGrid::startDrag(Qt::DropActions) {
+    auto* item = currentItem();
+    if (!item) return;
+    const QVariant v = item->data(Qt::UserRole);
+    if (!v.isValid()) return;
+    startEffectDrag(this, v.toString(), item->text());
 }
 
 // ── Helpers de árvore ────────────────────────────────────────────────────
@@ -63,6 +79,89 @@ QTreeWidgetItem* EffectsWidget::addFolder(QTreeWidget* tree, QTreeWidgetItem* pa
     item->setBackground(0, QBrush(themeColors().alternateBase));
     item->setForeground(0, themeColors().link);
     return item;
+}
+
+// ── Miniaturas de preview dos efeitos (Ideia #23) ─────────────────────
+// Arte do dono (imagens/pierrot-fx-thumb.png,1280×720) como sample — é
+// ela que os efeitos "vestem". Se o recurso faltar, cai no card sintético
+// (degradê, área de chroma, círculo, xadres, tiras). Cache por id;
+// ids sem suporte devolvem QIcon() e o chamador cai no ícone antigo.
+static const QImage& effectSampleCard() {
+    static const QImage img = [] {
+        QImage art(QStringLiteral(":/fx-thumb.png"));
+        if (!art.isNull()) {
+            return art.convertToFormat(QImage::Format_ARGB32)
+                .scaled(128, 72, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        }
+        QImage im(128, 72, QImage::Format_ARGB32);
+        im.fill(Qt::transparent);
+        QPainter p(&im);
+        p.setRenderHint(QPainter::Antialiasing);
+        QLinearGradient sky(0, 0, 0, im.height());
+        sky.setColorAt(0.0, QColor(40, 90, 170));
+        sky.setColorAt(1.0, QColor(170, 210, 240));
+        p.fillRect(im.rect(), sky);
+        // Área verde (o chroma key fica transparente aqui — vê o corte).
+        p.fillRect(QRect(0, im.height() - 26, 42, 26), QColor(0, 180, 60));
+        // Círculo quente (rosto substituto).
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(240, 190, 140));
+        p.drawEllipse(QPointF(64, 32), 17, 17);
+        // Xadres (leitura de blur/grain/psx).
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < 3; ++x)
+                if ((x + y) % 2 == 0)
+                    p.fillRect(QRect(96 + x * 10, im.height() - 26 + y * 9, 10, 9),
+                               QColor(235, 235, 235));
+        // Tiras diagonais (contraste/grão).
+        p.setPen(QPen(QColor(255, 255, 255, 140), 2));
+        for (int x = -20; x < im.width(); x += 9)
+            p.drawLine(QPoint(x, 0), QPoint(x + 18, 18));
+        p.end();
+        return im;
+    }();
+    return img;
+}
+
+static QIcon effectPreviewIcon(const QString& id) {
+    static QHash<QString, QIcon> cache;
+    const auto it = cache.constFind(id);
+    if (it != cache.constEnd()) return it.value();
+
+    Clip c;
+    if (id == QLatin1String("pierrot_brightness")) c.brightness = 0.5;
+    else if (id == QLatin1String("pierrot_contrast")) c.contrast = 1.9;
+    else if (id == QLatin1String("pierrot_saturation")) c.saturation = 0.15;
+    else if (id == QLatin1String("pierrot_blur")) c.blur = 6.0;
+    else if (id == QLatin1String("pierrot_grayscale")) c.grayscale = true;
+    else if (id == QLatin1String("pierrot_filmgrain")) {
+        c.filmGrain = true;
+        c.filmGrainAmount = 0.6;
+        c.filmGrainSize = 2;
+    } else if (id == QLatin1String("pierrot_psx")) {
+        c.psxEnabled = true;
+        c.psxBits = 4;
+        c.psxDither = true;
+    } else if (id == QLatin1String("pierrot_chromakey")) {
+        c.chromaKey = true;
+        c.chromaKeyColor = QColor(0, 180, 60); // = a área verde do sample
+        c.chromaKeySimilarity = 0.30;
+        c.chromaKeySoftness = 0.25;
+    } else {
+        return QIcon(); // sem suporte (lumetri/lainka/motion/particles)
+    }
+
+    QImage img = effectSampleCard().copy();
+    if (id == QLatin1String("pierrot_chromakey")) {
+        // A arte pode não ter área verde: pinta uma no canto — o thumb do
+        // chroma precisa mostrar o corte (combinado na conversa da mascote).
+        QPainter gp(&img);
+        gp.fillRect(QRect(0, img.height() - 26, 42, 26), QColor(0, 180, 60));
+    }
+    PreviewWidget::applyBasicEffectsOn(img, c, 0.0);
+    const QIcon ic = QIcon(QPixmap::fromImage(img));
+    cache.insert(id, ic);
+    return ic;
 }
 
 void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
@@ -85,43 +184,59 @@ void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
         badge = QColor(186, 150, 232);
         tag = tr("OFX");
     }
+    QIcon rowIcon;
     if (!badge.isValid()) {
-        // Nativo: quadradinho arredondado com a inicial (estilo Premiere) —
-        // antes os nativos ficavam sem ícone e a lista era "crua".
-        QPixmap pm(12, 12);
-        pm.fill(Qt::transparent);
-        {
+        // Nativo: miniatura de preview REAL do efeito (Ideia #23) — o
+        // sample padrão é aplicado uma vez e cacheado. Sem suporte, cai
+        // no quadradinho com a inicial (canvas56×32 = mesmo tamanho).
+        rowIcon = effectPreviewIcon(id);
+        if (rowIcon.isNull()) {
+            QPixmap pm(56, 32);
+            pm.fill(Qt::transparent);
             QPainter ip(&pm);
             ip.setRenderHint(QPainter::Antialiasing, true);
             ip.setPen(Qt::NoPen);
             ip.setBrush(QColor(96, 132, 190));
-            ip.drawRoundedRect(QRectF(1, 1, 10, 10), 3, 3);
+            ip.drawRoundedRect(QRectF(20, 6, 16, 20), 4, 4);
             ip.setPen(Qt::white);
             QFont f;
             f.setBold(true);
-            f.setPixelSize(8);
+            f.setPixelSize(ThemeFont::micro);
             ip.setFont(f);
-            ip.drawText(QRect(0, 0, 12, 12), Qt::AlignCenter,
+            ip.drawText(QRect(0, 0, 56, 32), Qt::AlignCenter,
                         title.left(1).toUpper());
+            rowIcon = QIcon(pm);
         }
-        item->setIcon(0, QIcon(pm));
-        item->setSizeHint(0, QSize(0, 24));
-        return;
+        item->setIcon(0, rowIcon);
+        item->setSizeHint(0, QSize(0, 38));
+    } else {
+        QPixmap pm(56, 32);
+        pm.fill(Qt::transparent);
+        {
+            QPainter bp(&pm);
+            bp.setRenderHint(QPainter::Antialiasing, true);
+            bp.setPen(Qt::NoPen);
+            bp.setBrush(badge);
+            bp.drawEllipse(24, 12, 8, 8);
+        }
+        rowIcon = QIcon(pm);
+        item->setIcon(0, rowIcon);
+        item->setSizeHint(0, QSize(0, 38));
+        item->setForeground(0, badge.lighter(115));
+        const QString hint = tip.isEmpty() ? tag : (tag + QStringLiteral(" — ") + tip);
+        item->setToolTip(0, hint);
     }
 
-    QPixmap pm(10, 10);
-    pm.fill(Qt::transparent);
-    {
-        QPainter bp(&pm);
-        bp.setRenderHint(QPainter::Antialiasing, true);
-        bp.setPen(Qt::NoPen);
-        bp.setBrush(badge);
-        bp.drawEllipse(1, 1, 8, 8);
+    // Grade do painel direito: mesmo ícone/id/tooltip — o arraste usa o
+    // mesmo payload (kMimeEffect), o drop não distingue a origem.
+    if (!m_panes.isEmpty() && m_panes.last().grid) {
+        auto* gi = new QListWidgetItem(rowIcon, title);
+        gi->setData(Qt::UserRole, id);
+        gi->setToolTip(item->toolTip(0));
+        gi->setSizeHint(QSize(172, 120));
+        if (badge.isValid()) gi->setForeground(badge.lighter(115));
+        m_panes.last().grid->addItem(gi);
     }
-    item->setIcon(0, QIcon(pm));
-    item->setForeground(0, badge.lighter(115));
-    const QString hint = tip.isEmpty() ? tag : (tag + QStringLiteral(" — ") + tip);
-    item->setToolTip(0, hint);
 }
 
 // ── Construtor — layout Premiere (busca + abas por tipo) ─────────────────
@@ -140,7 +255,7 @@ EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
     m_searchBox->setClearButtonEnabled(true);
     m_searchBox->setStyleSheet(QStringLiteral(
         "QLineEdit { background:%1; color:%2; border:1px solid rgba(255,255,255,0.09); "
-        "border-radius:6px; padding:6px 10px; font-size:12px; }"
+        "border-radius:6px; padding:5px 8px; font-size:11px; }"
         "QLineEdit:hover { border-color:rgba(255,255,255,0.18); }"
         "QLineEdit:focus { border:1px solid rgba(90,150,230,0.70); }")
         .arg(themeColors().effectsSearchBg.name())
@@ -153,7 +268,7 @@ EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
     m_tabs->setDocumentMode(true);
     m_tabs->setStyleSheet(QStringLiteral(
         "QTabWidget::pane { border:none; }"
-        "QTabBar::tab { background:transparent; color:%1; padding:5px 11px;"
+        "QTabBar::tab { background:transparent; color:%1; padding:4px 9px;"
         " margin-right:3px; font-size:11px; }"
         "QTabBar::tab:selected { color:%1;"
         " border-bottom:2px solid rgb(90,150,230); }"
@@ -173,14 +288,17 @@ EffectTree* EffectsWidget::makeTree() {
     tree->setHeaderHidden(true);
     tree->setRootIsDecorated(true);
     tree->setIndentation(16);
+    // Ícones em56×32: as miniaturas de preview (Ideia #23) precisam de
+    // espaço — pontos/quadradinhos de fallback usam o mesmo canvas.
+    tree->setIconSize(QSize(56, 32));
     tree->setSelectionMode(QAbstractItemView::SingleSelection);
     tree->setDragEnabled(true);
     tree->setDragDropMode(QAbstractItemView::DragOnly);
     // Itens com cantos arredondados, respiro e seleção com barra de acento
     // (padrão Premiere); hover sutil. O fundo/cores vêm do tema ativo.
     tree->setStyleSheet(QStringLiteral(
-        "QTreeWidget { background:%1; border:none; font-size:12px; }"
-        "QTreeWidget::item { padding:5px 6px; border-radius:5px;"
+        "QTreeWidget { background:%1; border:none; font-size:11px; }"
+        "QTreeWidget::item { padding:4px 5px; border-radius:5px;"
         " margin:1px 0px; color:%2; }"
         "QTreeWidget::item:hover { background:rgba(255,255,255,0.07); }"
         "QTreeWidget::item:selected { background:rgba(80,140,220,0.30);"
@@ -197,8 +315,18 @@ EffectTree* EffectsWidget::makeTree() {
 
 // ── Árvore por abas (Vídeo | Áudio | Texto | Plugins) ────────────────────
 
+// Acha um item da árvore pelo id do efeito (espelha a ativação do grid).
+static QTreeWidgetItem* findTreeItemById(QTreeWidgetItem* root, const QString& id) {
+    if (!root) return nullptr;
+    if (root->data(0, Qt::UserRole).toString() == id) return root;
+    for (int i = 0; i < root->childCount(); ++i)
+        if (auto* f = findTreeItemById(root->child(i), id)) return f;
+    return nullptr;
+}
+
 void EffectsWidget::buildTree() {
     const int wasTab = m_tabs->currentIndex();
+    m_panes.clear();
     // Remove as árvores das abas antigas (recriadas a seguir).
     while (m_tabs->count() > 0) {
         QWidget* w = m_tabs->widget(0);
@@ -206,8 +334,64 @@ void EffectsWidget::buildTree() {
         w->deleteLater();
     }
 
+    // Painel = árvore (esquerda) + grade de miniaturas (direita) — layout
+    // dois painéis estilo browser de efeitos. Registrado em m_panes ANTES
+    // dos itens: addEffectItem popula a grade do último painel.
+    auto makePane = [this](EffectTree* tree) -> QWidget* {
+        auto* grid = new EffectGrid(this);
+        grid->setViewMode(QListView::IconMode);
+        grid->setIconSize(QSize(160, 90));
+        grid->setGridSize(QSize(180, 128));
+        grid->setResizeMode(QListView::Adjust);
+        grid->setMovement(QListView::Static);
+        grid->setWrapping(true);
+        grid->setSpacing(4);
+        grid->setSelectionMode(QAbstractItemView::SingleSelection);
+        grid->setDragEnabled(true);
+        grid->setDragDropMode(QAbstractItemView::DragOnly);
+        grid->setStyleSheet(QStringLiteral(
+            "QListWidget { background:%1; border:none; font-size:11px; }"
+            "QListWidget::item { padding:6px; border-radius:6px; color:%2; }"
+            "QListWidget::item:hover { background:rgba(255,255,255,0.07); }"
+            "QListWidget::item:selected { background:rgba(80,140,220,0.30);"
+            " border:1px solid rgb(90,150,230); color:%2; }")
+            .arg(themeColors().base.name())
+            .arg(themeColors().text.name()));
+
+        // Duplo clique/Enter = mesmo caminho da árvore (espelha o item e
+        // emite o mesmo effectSelected).
+        const auto activate = [this, tree](QListWidgetItem* gi) {
+            const QString id = gi->data(Qt::UserRole).toString();
+            for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+                if (auto* f = findTreeItemById(tree->topLevelItem(i), id)) {
+                    tree->setCurrentItem(f);
+                    break;
+                }
+            }
+            onItemActivated();
+        };
+        connect(grid, &QListWidget::itemDoubleClicked, this, activate);
+        connect(grid, &QListWidget::itemActivated, this, activate);
+
+        auto* pane = new QWidget;
+        auto* spl = new QSplitter(Qt::Horizontal, pane);
+        spl->setChildrenCollapsible(false);
+        auto* pl = new QHBoxLayout(pane);
+        pl->setContentsMargins(0, 0, 0, 0);
+        pl->addWidget(spl);
+        tree->setMinimumWidth(150);
+        spl->addWidget(tree);
+        spl->addWidget(grid);
+        spl->setStretchFactor(0, 0);
+        spl->setStretchFactor(1, 1);
+        spl->setSizes({220, 640});
+        m_panes.append({tree, grid});
+        return pane;
+    };
+
     // ── Aba Vídeo: Video Effects (por categoria) + Transitions + Presets ─
     EffectTree* videoTree = makeTree();
+    QWidget* videoPane = makePane(videoTree);
 
     auto* videoFx = addFolder(videoTree, nullptr, tr("Video Effects (do Pierrot)"));
     auto* adjust = addFolder(videoTree, videoFx, tr("Adjust"));
@@ -244,6 +428,22 @@ void EffectsWidget::buildTree() {
     addEffectItem(stylize, tr("Partículas"), QStringLiteral("pierrot_particles"),
                   tr("Comportamentos estilo PSX: pó, faíscas, chuva, neve, "
                      "mosca e fragmentação da imagem (com direção)"));
+    addEffectItem(stylize, tr("VHS Simulator"), QStringLiteral("pierrot_vhs"),
+                  tr("Fita VHS anos80/90: tracking, dropouts, vazamento "
+                     "cromático, wow&flutter, head-switch e OSD"));
+    addEffectItem(stylize, tr("Game Boy"), QStringLiteral("pierrot_gb"),
+                  tr("Handheld4 tons: reduz pra ~160×144 e mapeia a "
+                     "luminância pra4 cores de paleta (DMG + variantes)"));
+    addEffectItem(stylize, tr("Fantasma de Fósforo"), QStringLiteral("pierrot_ghost"),
+                  tr("Persistência do tubo: o quadro anterior vaza nas "
+                     "áreas claras — rastro que acompanha o movimento"));
+    addEffectItem(stylize, tr("Interlacing480i"), QStringLiteral("pierrot_interlace"),
+                  tr("Campos alternados estilo Dreamcast: metade das "
+                     "linhas vem do quadro anterior — dentes de pente "
+                     "em movimento"));
+    addEffectItem(stylize, tr("Resolução PS1"), QStringLiteral("pierrot_lowres"),
+                  tr("Baixa resolução + ampliação por vizinho mais próximo "
+                     "— blocos e escadas do PS1 (160–640 px)"));
 
     auto* videoTr = addFolder(videoTree, nullptr, tr("Video Transitions"));
     auto* dissolve = addFolder(videoTree, videoTr, tr("Dissolve"));
@@ -274,25 +474,32 @@ void EffectsWidget::buildTree() {
     addEffectItem(presets, tr("Fade Out"), QStringLiteral("text:fadeOut"),
                   tr("Aplica fade-out no clipe selecionado"));
 
-    m_tabs->addTab(videoTree, tr("Vídeo"));
+    m_tabs->addTab(videoPane, tr("Vídeo"));
 
     // ── Aba Áudio: Audio Effects + Audio Transitions ────────────────────
     EffectTree* audioTree = makeTree();
+    QWidget* audioPane = makePane(audioTree);
 
     auto* audioFx = addFolder(audioTree, nullptr, tr("Audio Effects"));
     addEffectItem(audioFx, tr("EQ Express"), QStringLiteral("pierrot_audio_eq"),
                   tr("Equalizador de 3 bandas (graves/médios/agudos)"));
     addEffectItem(audioFx, tr("Reverb EX"), QStringLiteral("pierrot_audio_reverb"),
                   tr("Reverb simples (Schroeder) no áudio do clipe"));
+    addEffectItem(audioFx, tr("Reverb LS"), QStringLiteral("pierrot_audio_ls"),
+                  tr("Plate própria do Pierrot: mix + tamanho da sala "
+                     "(coexiste com o Reverb EX)"));
+    addEffectItem(audioFx, tr("Pitch Shift"), QStringLiteral("pierrot_audio_pitch"),
+                  tr("Muda o tom sem mudar a duração (±12 semitons)"));
 
     auto* audioTr = addFolder(audioTree, nullptr, tr("Audio Transitions"));
     addEffectItem(audioTr, tr("Constant Power"), QStringLiteral("trans:constantpower"),
                   tr("Crossfade de áudio quando há sobreposição na mesma faixa"));
 
-    m_tabs->addTab(audioTree, tr("Áudio"));
+    m_tabs->addTab(audioPane, tr("Áudio"));
 
     // ── Aba Texto: Text / Animation ─────────────────────────────────────
     EffectTree* textTree = makeTree();
+    QWidget* textPane = makePane(textTree);
     auto* text = addFolder(textTree, nullptr, tr("Text / Animation"));
     addEffectItem(text, tr("Criar clipe de texto"), QStringLiteral("text:create"),
                   tr("Insere um clipe de texto no playhead"));
@@ -302,10 +509,11 @@ void EffectsWidget::buildTree() {
                   tr("fadeIn no clipe selecionado"));
     addEffectItem(text, tr("Fade Out (texto)"), QStringLiteral("text:fadeOut"),
                   tr("fadeOut no clipe selecionado"));
-    m_tabs->addTab(textTree, tr("Texto"));
+    m_tabs->addTab(textPane, tr("Texto"));
 
     // ── Aba Plugins: frei0r + OFX ───────────────────────────────────────
     EffectTree* plugTree = makeTree();
+    QWidget* plugPane = makePane(plugTree);
 
     auto* f0r = addFolder(plugTree, nullptr,
                           m_frei0rPlugins.isEmpty()
@@ -349,7 +557,7 @@ void EffectsWidget::buildTree() {
         }
     }
 
-    m_tabs->addTab(plugTree, tr("Plugins"));
+    m_tabs->addTab(plugPane, tr("Plugins"));
 
     m_tabs->setCurrentIndex(wasTab >= 0 && wasTab < m_tabs->count() ? wasTab : 0);
 
@@ -361,9 +569,9 @@ void EffectsWidget::buildTree() {
 // ── Ativação (duplo clique / Enter) ──────────────────────────────────────
 
 void EffectsWidget::onItemActivated() {
-    auto* tree = qobject_cast<EffectTree*>(m_tabs->currentWidget());
-    if (!tree) return;
-    auto* item = tree->currentItem();
+    const int idx = m_tabs->currentIndex();
+    if (idx < 0 || idx >= m_panes.size()) return;
+    auto* item = m_panes[idx].tree->currentItem();
     if (!item) return;
     const QVariant v = item->data(0, Qt::UserRole);
     if (!v.isValid()) return;
@@ -399,9 +607,8 @@ void EffectsWidget::onSearchChanged(const QString& text) {
 
 void EffectsWidget::filterTree(const QString& text) {
     int firstMatchTab = -1;
-    for (int t = 0; t < m_tabs->count(); ++t) {
-        auto* tree = qobject_cast<EffectTree*>(m_tabs->widget(t));
-        if (!tree) continue;
+    for (int t = 0; t < m_panes.size(); ++t) {
+        auto* tree = m_panes[t].tree;
         bool anyVisible = false;
         for (int i = 0; i < tree->topLevelItemCount(); ++i) {
             QTreeWidgetItem* top = tree->topLevelItem(i);
@@ -410,6 +617,14 @@ void EffectsWidget::filterTree(const QString& text) {
                 anyVisible = true;
             } else if (applyEffectFilter(top, text, false)) {
                 anyVisible = true;
+            }
+        }
+        // Grade (painel direito): esconde itens que não casam.
+        if (auto* grid = m_panes[t].grid) {
+            for (int i = 0; i < grid->count(); ++i) {
+                QListWidgetItem* gi = grid->item(i);
+                gi->setHidden(!text.isEmpty()
+                    && !gi->text().contains(text, Qt::CaseInsensitive));
             }
         }
         if (!text.isEmpty() && anyVisible) {

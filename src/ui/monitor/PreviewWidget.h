@@ -40,7 +40,6 @@ class QMenu;
 
 class OfxPluginManager;
 class Frei0rPluginManager;
-class ScopeWidget;
 
 // Snapshot dos parâmetros de efeitos de um clipe, para que o FrameWorker os
 // aplique na thread de vídeo, fora do caminho síncrono da UI. `active=false`
@@ -94,10 +93,6 @@ public:
     void setOfxManager(OfxPluginManager* m);
     void setFrei0rManager(Frei0rPluginManager* m);
     void refreshView();
-
-    // Retorna uma cópia REDUZIDA (160×90) do quadro composto atual, para os
-    // analisadores (waveform/vectorscope/histograma). Vazio se sem quadro.
-    QImage scopesFrame() const;
 
     // Cópia (implicitamente compartilhada) do sinal de vídeo ATUAL do monitor:
     // a composição final com todas as camadas inferiores, SEM overlays da
@@ -173,6 +168,8 @@ private:
     void refreshTimeLabelStyle();
     // Quadro a quadro (Premiere): pausa a reprodução e busca ±1 frame.
     void stepFrame(int dir);
+    // Início/Fim do transporte (botões ⏮/⏭; atalhos Home/End).
+    void skipToEdge(bool start);
     // ── Hooks do PlaybackEngine (chamados por onSeek/onPrefetch/...) ──
     void applySeekVisual(double t);  // decodifica e desenha o quadro em `t`
     void onSeek(double t) override;
@@ -244,7 +241,6 @@ private:
     QImage m_frame;
     QImage m_frameFull;
     QLabel* m_timeLabel = nullptr;
-    ScopeWidget* m_miniScope = nullptr; // waveform compacto no Program Monitor
     QComboBox* m_zoomCombo = nullptr;
     QWidget* m_topBar = nullptr;    // aba "Program: <nome>" (topo, como no Premiere)
     QWidget* m_bottomBar = nullptr; // transporte + quality/zoom (rodapé, como no Premiere)
@@ -262,9 +258,14 @@ private:
     QToolButton* m_loopBtn = nullptr;
     QToolButton* m_fullscreenBtn = nullptr;
     MonitorScrubBar* m_scrubBar = nullptr; // faixa sob o vídeo (arrastável)
+    QWidget* m_infoBar = nullptr;  // linha de info (formato/qualidade, rodapé)
     QLabel* m_programLabel = nullptr; // "Program: <nome da sequência>"
+    QLabel* m_formatLabel = nullptr;  // "1920×1080 · 30p" (linha de info)
     QIcon m_playIcon;
     QIcon m_pauseIcon;
+    // Recalcula m_videoRect do miolo REAL do layout (no resize e de novo
+    // no paint, pós-layout) — ver a definição em PreviewWidget.cpp.
+    void updateVideoRect();
     QRect m_videoRect;
     // Último canvas (retângulo do quadro no monitor) computado pelo
     // renderFrame — a margem de segurança é desenhada no paintEvent por cima
@@ -301,6 +302,16 @@ private:
     QString m_clipLainkaId;
     double m_lainkaQuantizedTime = -1.0; // tempo quantizado para efeitos LAINKA
     QImage m_lainkaPrevFrame; // para onion skin (ghosting)
+
+    // ── Fantasma de fósforo / Interlacing480i (Ideias #36/#32) ─────────
+    // Quadro BRUTO anterior POR CLIPE: applyBasicEffectsOn (o único
+    // ponto do preview que roda os nativos) guarda e consome. `t` =
+    // rel do clipe — continuidade temporal mata trilha de seek/corte.
+    // Estático + mutex: applyBasicEffectsOn é estática (roda também na
+    // FrameWorker, fora da thread da UI) e não tem instância para o cache.
+    struct GhostEntry { double t = -1.0; QImage img; };
+    static QHash<QString, GhostEntry> m_ghostPrev;
+    static QMutex s_ghostMtx;
 
     // ── Memo de applyCrop() para LAINKA em stop motion ─────────────────
     // Com skip>1 o tempo quantizado só muda a cada N quadros, mas a cadeia
@@ -438,6 +449,15 @@ private:
     // rede de segurança contra decode que falhou de vez; sem ele o monitor
     // ficava PRETO em todo corte com decode não instantâneo (open frio ~1,3 s).
     QElapsedTimer m_cutGrace;
+    // S4/G3 — estado de transformação/alfa congelado do último paint com
+    // posse (owned). A carência do corte (cutGrace) redesenha o frame
+    // anterior COM este estado em vez de neutro — sem isto o frame segurado
+    // pulava para escala1/centro até o decode do clipe novo chegar (a
+    // piscada observada nos cortes com transformação).
+    bool m_graceValid = false;
+    double m_graceS = 1.0, m_graceSX = 1.0, m_graceSY = 1.0;
+    double m_graceRot = 0.0, m_graceTx = 0.0, m_graceTy = 0.0;
+    double m_graceAlpha = 1.0;
     QString m_graceTopId;
     // true quando o quadro exibido do TOPO veio pronto da thread do worker
     // (já cortado/efeituado): o caminho de "re-crop sem re-decode" não pode

@@ -45,8 +45,6 @@
 #include <limits>
 
 namespace {
-// Regex compartilhada para normalização de nomes de fonte.
-static const QRegularExpression kFontNameKeep(QStringLiteral("[^a-z0-9]"));
 
 // Imagens estáticas precisam de "-loop 1" para virarem um fluxo contínuo de
 // quadros (senão o ffmpeg lê um único frame e a imagem "pisca" ou quebra o
@@ -56,6 +54,11 @@ struct VideoClipRef {
     const MediaItem* m;
     QString blend;
     double trackOpacity = 1.0; // opacidade da faixa (0..1, estilo Vegas/FCE)
+    // Índice em project.videoTracks:0 = topo, maior = baixo (convenção
+    // Vegas, a mesma do preview). Chave da ordem de empilhamento junto com
+    // a posição — ordenar só por posição invertia faixas com pos diferentes
+    // (S4/M1, Relatorio-Cortes-Piscada.md).
+    int track = 0;
 
     // Banda Mesa (c == nullptr): a composição inteira pré-renderizada por frame
     // pelo MesaRenderer, inserida no Z do topo do grupo. bandPos = pos do clipe
@@ -465,6 +468,13 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                     ((i == 1) && (i + 1 >= ks.size())) ? 0.5 : 1.0;
                 const double c1 = a.value + m0 * span * iso / 3.0;
                 const double c2 = v - m3 * span * iso / 3.0;
+                // Nota (14/12): testou-se trocar `^` por multiplicação para
+                // baratear o `geq` (avalia por pixel). A medição não mostrou
+                // ganho (109 vs126 ms — ruído) e a forma inline REPETE a razão
+                //3–4 vezes por termo, o que DOBROU o tamanho do graph
+                // (escala mediana1464 →3664 caracteres, +6402 literais no
+                // comando). Mantém-se a potência: expressão curta e sem perda
+                // medida.
                 seg = QString("(1-(%1))^3*%2 + 3*(1-(%1))^2*(%1)*%3"
                               " + 3*(1-(%1))*(%1)^2*%4 + (%1)^3*%5")
                           .arg(f).arg(num(pv)).arg(num(c1)).arg(num(c2)).arg(num(v));
@@ -473,7 +483,11 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                 // Bezier paramétrico e easings (elastic/bounce/back) não têm
                 // expressão ffmpeg fechada. Amostra a curva exata (kfValue)
                 // em N sub-segmentos lineares, reproduzindo o preview.
-                constexpr int N = 12;
+                // N medido (2026-12-13, python): N=12 → desvio máximo
+                // 1,81% da faixa (≈9 px num pan de500 px — visível contra o
+                // preview em double); N=32 → 0,27% (6,7× menor). Custo:
+                // expressão ~2,7× maior — irrelevante para o grafo.
+                constexpr int N = 32;
                 QVector<double> kts(N + 1), kvs(N + 1);
                 for (int s = 0; s <= N; ++s) {
                     kts[s] = ks[i - 1].time + span * s / N;
@@ -515,29 +529,58 @@ double maxAbsKf(const QVector<Keyframe>& keys, double base) {
 // alpha via fade (rampas 0<->1), então a curva é aproximada por segmentos
 // monotônicos; o pico vira multiplicador estático de colorchannelmixer.
 QStringList opacityFades(const QVector<Keyframe>& keys, double base, double pos,
-                         double* baseMul) {
+                         double fps, double relOffset, double* baseMul) {
     QStringList out;
-    double mul = 1.0;
     if (keys.isEmpty()) { *baseMul = std::clamp(base, 0.0, 1.0); return out; }
 
     QVector<Keyframe> sorted = keys;
     std::stable_sort(sorted.begin(), sorted.end(),
                      [](const Keyframe& a, const Keyframe& b) { return a.time < b.time; });
 
-    // Verifica se todos os keyframes são lineares.
-    bool allLinear = true;
-    for (const Keyframe& k : sorted) {
-        if (k.interp != KfLinear) { allLinear = false; break; }
+    // Amostra a curva (CPU,100 pontos — custo desprezível) para escolher o
+    // caminho de emissão SEM avaliar nada por pixel.
+    const double tEnd = sorted.last().time;
+    constexpr int kSamples = 100;
+    double vmin = 1.0, vmax = 0.0;
+    double prev = std::clamp(base, 0.0, 1.0);
+    double lastDir = 0.0;
+    int mudancas = 0; // trocas de direção da curva
+    for (int i = 0; i <= kSamples; ++i) {
+        const double v = std::clamp(
+            kfValue(sorted, base, tEnd * i / kSamples), 0.0, 1.0);
+        vmin = std::min(vmin, v);
+        vmax = std::max(vmax, v);
+        const double d = v - prev;
+        if (std::fabs(d) > 1e-4) {
+            const double dir = d > 0 ? 1.0 : -1.0;
+            if (lastDir != 0.0 && dir != lastDir) ++mudancas;
+            lastDir = dir;
+        }
+        prev = v;
     }
-
-    if (allLinear) {
-        // Abordagem original: fade=t=in/out para cada segmento linear.
+    // (1) CONSTANTE → só o multiplicador do chamador (custo zero).
+    //     Corrige D4: uma chave de opacidade constante (ex.:0,59) caía no
+    //     caminho do `eq`, que travava num brightness fixo em vez de deixar
+    //     aparecer o que está por baixo. `mul` era iniciado em1,0 e virava
+    //     max(1,0;0,59)=1,0 → o colorchannelmixer=aa nunca era emitido.
+    if (vmax - vmin < 1e-3) {
+        *baseMul = vmax;
+        return out;
+    }
+    // (2) CURVA SEGURA PARA `fade`: nasce em0 e NO MÁXIMO UMA troca de
+    //     direção (sobe e desce — fade in/out encadeados corretamente).
+    //     Com duas trocas (sobe-desce-sobe) o encadeamento QUEBRA: depois de
+    //     um fade=t=out o alfa fica0 e um fade posterior não recuperaria —
+    //     por isso a conta é de trocas (mudancas ≤1), não de execuções.
+    //     `fade` é avaliado por TEMPO, não por pixel → custo zero de CPU.
+    //     Perda aceita pelo dono (14/12): a forma fica linear em vez do
+    //     easing suave do preview — contínua, sem degraus.
+    if (vmin < 0.02 && mudancas <= 1) {
         double prevT = pos;
         double prevV = std::clamp(base, 0.0, 1.0);
         for (const Keyframe& k : sorted) {
             const double t = pos + k.time;
             const double v = std::clamp(k.value, 0.0, 1.0);
-            mul = std::max(mul, v);
             const double span = t - prevT;
             if (span > 0.001 && std::fabs(v - prevV) > 0.001) {
                 if (v > prevV)
@@ -550,43 +593,30 @@ QStringList opacityFades(const QVector<Keyframe>& keys, double base, double pos,
             prevT = t;
             prevV = v;
         }
-    } else {
-        // Interpolação não-linear: amostra a curva usando kfValue e gera
-        // uma expressão ffmpeg if-chain piecewise.
-        // Adiciona valor base antes do primeiro keyframe e depois do último.
-        const double tStart = pos;
-        const double tEnd = pos + sorted.last().time;
-
-        // Amostra a cada ~2 frames para suavidade (mínimo 8 amostras).
-        const double fps = 30.0;
-        const int samples = qMax(8, (int)std::lround((tEnd - tStart) * fps / 2.0));
-        const double dt = (samples > 1) ? (tEnd - tStart) / (samples - 1) : 0.0;
-
-        // Constroi expressão if-chain: if(lt(t,T1),V1, if(lt(t,T2),V2, ... DEFAULT))
-        QStringList parts;
-        for (int i = 0; i < samples; ++i) {
-            const double t = tStart + i * dt;
-            const double rel = t - pos; // tempo relativo ao clipe
-            const double v = std::clamp(kfValue(sorted, base, rel), 0.0, 1.0);
-            mul = std::max(mul, v);
-            if (i < samples - 1) {
-                const double nextT = tStart + (i + 1) * dt;
-                parts << QStringLiteral("if(lt(t,%1),%2").arg(num(nextT)).arg(num(v));
-            } else {
-                parts << num(v);
-            }
-        }
-        // Fecha os parênteses e usa como expressão de eq=brightness.
-        QString expr = parts.join(QLatin1Char(','));
-        for (int i = 0; i < samples - 1; ++i) expr += QLatin1Char(')');
-        // Converte opacidade (0..1) para eq brightness (-1..1): b = v - 1.
-        // SEM vírgula inicial: o chamador (opacityFades loop) prepende a vírgula.
-        // Com a vírgula aqui o filter_complex virava `,,eq=` → "No such filter: ''".
-        const QString bExpr = QStringLiteral("(%1)-1").arg(expr);
-        out << QStringLiteral("eq=brightness='%1'").arg(bExpr);
+        // Pico da curva: os fades rampam0→1 e o chamador aplica
+        // colorchannelmixer=aa=mul por cima, levando ao pico real.
+        *baseMul = vmax;
+        return out;
     }
-
-    *baseMul = mul;
+    // (3) RARO: curva que não nasce em0 ou com mais de duas trocas de
+    //     direção → `geq` por quadro no domínio do alfa, com a curva EXATA
+    //     do preview (kfExpr). Custo medido50–130 ms/quadro — usado só aqui,
+    //     nunca nas rampas comuns (o caso do render do dono é todo (2)).
+    const QString timeVar = QStringLiteral("(N/%1-%2)")
+                                .arg(num(fps)).arg(num(relOffset));
+    QString curve = kfExpr(sorted, base, 0.0);
+    // `t` é a única variável de tempo do kfExpr (os valores são num(),
+    // dígitos); \bt\b não pega o `t` de `lt(`/`lte(` por ser vizinho de
+    // letra — só o argumento de tempo é substituído.
+    curve.replace(QRegularExpression(QStringLiteral("\\bt\\b")), timeVar);
+    // geq exige expressão de luminância/RGB (passa o valor intacto) e
+    // trabalha em formato planar. `format=rgba` devolve o formato da cadeia.
+    out << QStringLiteral(
+               "format=gbrap,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':"
+               "a='clip(alpha(X,Y)*(%1),0,255)',format=rgba")
+           .arg(curve);
+    // A curva já é absoluta (0..1): sem multiplicador global.
+    *baseMul = 1.0;
     return out;
 }
 
@@ -601,15 +631,6 @@ QString atempoChain(double speed) {
         remaining /= f;
     }
     return out.join(QLatin1Char(','));
-}
-
-// Escapa o texto para uso dentro do filtro drawtext.
-QString escText(const QString& t) {
-    QString s = t;
-    s.replace(QLatin1Char('\\'), QLatin1String("\\\\"));
-    s.replace(QLatin1Char(':'), QLatin1String("\\:"));
-    s.replace(QLatin1Char('\''), QLatin1String("\\'"));
-    return s;
 }
 
 // Filtro crop aplicando pan/crop (fração de cada borda), estático ou animado.
@@ -732,106 +753,4 @@ static QString filmGrainFilter(const Clip& c) {
     return QStringLiteral(",noise=alls=%1:allf=t+u").arg(num(strength));
 }
 
-// Fonte TTF disponível no sistema para o drawtext (com fallback fontconfig).
-// Busca em diretórios padrão + ~/.local/share/fonts + XDG_DATA_HOME/fonts.
-QString fontFilePath() {
-    const QStringList candidates = {
-        QStringLiteral("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-        QStringLiteral("/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"),
-        QStringLiteral("/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"),
-        QStringLiteral("/usr/share/fonts/noto/NotoSans-Bold.ttf"),
-        QStringLiteral("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
-        QStringLiteral("/usr/share/fonts/google-noto/NotoSans-Bold.ttf"),
-        QStringLiteral("/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttf"),
-    };
-    for (const QString& f : candidates)
-        if (QFile::exists(f)) return f;
-
-    // Busca genérica em diretórios de fontes conhecidos (NixOS, Arch, Void, etc.)
-    const QStringList searchDirs = {
-        QStringLiteral("/usr/share/fonts"),
-        QStringLiteral("/usr/local/share/fonts"),
-        QString::fromLocal8Bit(qgetenv("HOME")) + QStringLiteral("/.fonts"),
-        QString::fromLocal8Bit(qgetenv("HOME")) + QStringLiteral("/.local/share/fonts"),
-        QString::fromLocal8Bit(qgetenv("XDG_DATA_HOME")) + QStringLiteral("/fonts"),
-    };
-    for (const QString& dir : searchDirs) {
-        QDir d(dir);
-        if (!d.exists()) continue;
-        const QFileInfoList entries = d.entryInfoList(
-            QDir::Files | QDir::NoDotAndDotDot,
-            QDir::Name);
-        for (const QFileInfo& e : entries) {
-            const QString suf = e.suffix().toLower();
-            if (suf == QLatin1String("ttf") || suf == QLatin1String("otf")
-                || suf == QLatin1String("ttc")) {
-                const QString fname = e.completeBaseName().toLower();
-                if (fname.contains(QStringLiteral("dejavusans")))
-                    return e.absoluteFilePath();
-            }
-        }
-    }
-    // Último recurso: qualquer .ttf encontrado
-    for (const QString& dir : searchDirs) {
-        QDir d(dir);
-        if (!d.exists()) continue;
-        const QFileInfoList entries = d.entryInfoList(
-            QDir::Files | QDir::NoDotAndDotDot,
-            QDir::Name);
-        for (const QFileInfo& e : entries) {
-            const QString suf = e.suffix().toLower();
-            if (suf == QLatin1String("ttf") || suf == QLatin1String("otf"))
-                return e.absoluteFilePath();
-        }
-    }
-    return QString();
-}
-
-// Resolve o caminho de um arquivo de fonte para a família pedida (busca
-// recursiva em /usr/share/fonts e nas pastas de fontes do usuário). Retorna
-// a fonte padrão se a família não for encontrada.
-QString fontFileForFamily(const QString& family) {
-    if (family.isEmpty()) return fontFilePath();
-    const QString safe = family.toLower().remove(kFontNameKeep);
-    if (safe.isEmpty()) return fontFilePath();
-    const QStringList dirs = {
-        QStringLiteral("/usr/share/fonts"),
-        QStringLiteral("/usr/local/share/fonts"),
-        QString::fromLocal8Bit(qgetenv("HOME")) + QStringLiteral("/.fonts"),
-        QString::fromLocal8Bit(qgetenv("HOME")) + QStringLiteral("/.local/share/fonts"),
-        QString::fromLocal8Bit(qgetenv("XDG_DATA_HOME")) + QStringLiteral("/fonts"),
-    };
-    QStringList stack;
-    for (const QString& d : dirs) stack.append(d);
-    QSet<QString> seen;
-    while (!stack.isEmpty()) {
-        const QString dir = stack.takeLast();
-        if (seen.contains(dir)) continue;
-        seen.insert(dir);
-        QDir d(dir);
-        if (!d.exists()) continue;
-        const QFileInfoList entries = d.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
-        for (const QFileInfo& e : entries) {
-            if (e.isDir()) {
-                stack.append(e.absoluteFilePath());
-            } else {
-                const QString suf = e.suffix().toLower();
-                if (suf == QLatin1String("ttf") || suf == QLatin1String("otf")
-                    || suf == QLatin1String("ttc")) {
-                    const QString fname = e.completeBaseName().toLower().remove(kFontNameKeep);
-                    if (fname.contains(safe)) return e.absoluteFilePath();
-                }
-            }
-        }
-    }
-    return fontFilePath();
-}
-
-// Cor no formato do drawtext: 0xRRGGBB com @alpha quando houver transparência.
-QString drawColor(const QColor& c) {
-    QString s = hexColor(c);
-    if (c.alpha() < 255)
-        s += QStringLiteral("@%1").arg(num(c.alpha() / 255.0));
-    return s;
-}
 }

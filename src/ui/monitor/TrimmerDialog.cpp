@@ -5,6 +5,8 @@
 
 #include "ui/monitor/TrimmerDialog.h"
 
+#include "ui/core/Theme.h"
+
 #include "laartman/Decoder.h"
 #include "colombina/ffmpeg/ProxyManager.h"
 
@@ -53,7 +55,7 @@ TrimmerDialog::TrimmerDialog(const MediaItem& media, QWidget* parent)
     m_preview = new QLabel(this);
     m_preview->setMinimumHeight(200);
     m_preview->setAlignment(Qt::AlignCenter);
-    m_preview->setStyleSheet(QStringLiteral("background:#000;"));
+    m_preview->setStyleSheet(QStringLiteral("background:%1;").arg(themeColors().canvasBg.name()));
     lay->addWidget(m_preview, /*stretch=*/1);
 
     m_seek = new QSlider(Qt::Horizontal, this);

@@ -62,6 +62,15 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
     const bool sel2 = !sel && isSecondarySelected(c.id);
     const bool hover = (c.id == m_hoverClipId);
     const QColor tint = trackColorAt(tr, trackIndex);
+    const MediaItem* mi = m_project ? m_project->findMedia(c.mediaId) : nullptr;
+    const QString path = mi ? mi->filePath : QString();
+    // ── Block view (estilo Vegas — pedido2026-12-09: "fica só uns blocos
+    // coloridos, isso é bem bonito"): faixa minimizada (altura <24) ou clipe
+    // estreito demais (<48px) → sem miniatura ilegível; o corpo vira um
+    // BLOCO na cor da faixa. Texto/gerador/3D mantêm o próprio desenho.
+    const bool blockView = !audio && !c.isText && mi && !mi->isSolid
+                           && !mi->isMesh && !path.isEmpty()
+                           && (r.height() < 24 || r.width() < 48);
     QColor fill;
     QColor border;
     if (audio) {
@@ -84,10 +93,17 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
                          : sel2 ? themeColors().clipBorderSecondary
                                 : tint.lighter(140);
         } else {
-            fill = sel ? themeColors().clipBg.lighter(128) : themeColors().clipBg;
+            // Corpo SEMPRE na cor da faixa (estilo Vegas — pedido2026-12-09:
+            // "clips sem thumb ficam escuros, deveriam ser cores sólidas").
+            // Com miniatura ela cobre o corpo (zero mudança visual); SEM
+            // miniatura (thumb desligado, carregando ou clipe estreito) o
+            // clipe vira um bloco colorido vivo — tom mais claro que o do
+            // áudio (0.275) pra deixar a onda destacar, como no Vegas.
+            const QColor blockC = audioSolidColor(tr, trackIndex, 0.52);
+            fill = sel ? blockC.lighter(115) : blockC;
             border = sel ? themeColors().clipBorderSelect
                          : sel2 ? themeColors().clipBorderSecondary
-                                : themeColors().clipBorder;
+                                : blockC.lighter(135);
         }
     }
     // Seleção usa a borda dourada do tema (Vegas); o hover só destaca
@@ -98,8 +114,6 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
     p.setBrush(fill);
     p.drawRoundedRect(r, 2, 2);
 
-    const MediaItem* mi = m_project ? m_project->findMedia(c.mediaId) : nullptr;
-    const QString path = mi ? mi->filePath : QString();
     const ClipVisKey key{c.id, r.width(), r.height(), m_clipEpoch,
                          tint.rgba(), (float)c.in, (float)c.dur,
                          sliced ? r.left() : 0, sliced ? win.left() : 0,
@@ -133,7 +147,7 @@ void TimelineWidget::drawClip(QPainter& p, const QRect& r, const Clip& c,
             // caso comum) é uniforme; gradiente/noise ancoram na fatia.
             const QImage gen = generatorFrame(*mi, win.width(), win.height());
             cp.drawImage(win, gen);
-        } else
+        } else if (!blockView)
             drawVideoThumbs(cp, r, c, path);
         // Alça de opacidade: sempre no Envelope; fora dele, só quando a
         // opacidade difere de 100% (feedback de estado sem ruído).
@@ -523,7 +537,12 @@ void TimelineWidget::drawEnvelope(QPainter& p, const QRect& r, const Clip& c, bo
         if (i == 0) path.moveTo(x, y);
         else path.lineTo(x, y);
     }
-    p.setPen(QPen(themeColors().accentGold, 1.4));
+    // Cor por propriedade (Ideia #19 — regra da cor, Referencias §4.1):
+    // a linha e os pontos usam A MESMA cor dos losangos da lane
+    // (drawKeyframeDiamonds) — volume e opacidade se distinguem de relance.
+    const QColor envC = audio ? QColor(110, 235, 185)   // = kfVolume
+                              : QColor(255, 255, 255);  // = kfOpacity
+    p.setPen(QPen(envC, 1.4));
     p.setBrush(Qt::NoBrush);
     p.drawPath(path);
 
@@ -533,7 +552,7 @@ void TimelineWidget::drawEnvelope(QPainter& p, const QRect& r, const Clip& c, bo
         const double cl = std::clamp(k.value, 0.0, maxV) / maxV;
         const int y = r.bottom() - (int)std::lround(cl * (r.height() - 4.0)) - 2;
         p.setPen(Qt::NoPen);
-        p.setBrush(themeColors().accentGold);
+        p.setBrush(envC);
         p.drawEllipse(QPoint(x, y), 3, 3);
     }
 }
@@ -756,28 +775,50 @@ void TimelineWidget::drawAudioCrossfade(QPainter& p, const QRect& r) {
 
 void TimelineWidget::drawKeyframeDiamonds(QPainter& p, const QRect& r,
                                           const Clip& c, bool audio) {
-    struct KfSet { const QVector<Keyframe>* keys; QColor color; };
+    // Faixa minimizada: as lanes (base−22/−32) sairiam de cima do clipe —
+    // sem losangos em clipe fino (o Vegas também não mostra).
+    if (r.height() < 30) return;
+    struct KfSet { const QVector<Keyframe>* keys; QColor color; QString label; };
     QVector<KfSet> sets;
     if (audio) {
-        sets.append(KfSet{&c.kfVolume, QColor(110, 235, 185)});
+        sets.append(KfSet{&c.kfVolume, QColor(110, 235, 185), tr("Volume")});
     } else {
-        sets.append(KfSet{&c.kfOpacity, QColor(255, 255, 255)});
-        sets.append(KfSet{&c.kfScale, QColor(90, 200, 255)});
-        sets.append(KfSet{&c.kfScaleX, QColor(80, 220, 220)});
-        sets.append(KfSet{&c.kfScaleY, QColor(80, 220, 220)});
-        sets.append(KfSet{&c.kfRotation, QColor(210, 150, 255)});
-        sets.append(KfSet{&c.kfTx, QColor(255, 200, 90)});
-        sets.append(KfSet{&c.kfTy, QColor(255, 160, 90)});
-        sets.append(KfSet{&c.kfCropL, QColor(120, 255, 140)});
-        sets.append(KfSet{&c.kfCropR, QColor(120, 255, 140)});
-        sets.append(KfSet{&c.kfCropT, QColor(120, 255, 140)});
-        sets.append(KfSet{&c.kfCropB, QColor(120, 255, 140)});
+        sets.append(KfSet{&c.kfOpacity, QColor(255, 255, 255), tr("Opacidade")});
+        sets.append(KfSet{&c.kfScale, QColor(90, 200, 255), tr("Escala")});
+        sets.append(KfSet{&c.kfScaleX, QColor(80, 220, 220), tr("Escala X")});
+        sets.append(KfSet{&c.kfScaleY, QColor(80, 220, 220), tr("Escala Y")});
+        sets.append(KfSet{&c.kfRotation, QColor(210, 150, 255), tr("Rotação")});
+        sets.append(KfSet{&c.kfTx, QColor(255, 200, 90), tr("Posição X")});
+        sets.append(KfSet{&c.kfTy, QColor(255, 160, 90), tr("Posição Y")});
+        sets.append(KfSet{&c.kfCropL, QColor(120, 255, 140), tr("Recorte")});
+        sets.append(KfSet{&c.kfCropR, QColor(120, 255, 140), tr("Recorte")});
+        sets.append(KfSet{&c.kfCropT, QColor(120, 255, 140), tr("Recorte")});
+        sets.append(KfSet{&c.kfCropB, QColor(120, 255, 140), tr("Recorte")});
     }
     const double dur = std::max(c.dur, kMinDur);
     int lane = 0;
+    // Rótulo do nome da propriedade na lane (estilo Vegas "Brightness and
+    // Contrast" — Ideia #19, última peça): só a PRIMEIRA propriedade de
+    // cada row (são2 rows alternadas; sem isso2 nomes cairiam um em cima
+    // do outro) e só em clipe largo o bastante pra caber sem apagar a onda.
+    bool rowLabeled[2] = {false, false};
+    const bool wantLabels = r.width() >= 100;
+    QFont laneFont = p.font();
+    laneFont.setPixelSize(ThemeFont::micro);
     for (const KfSet& s : sets) {
         if (!s.keys || s.keys->isEmpty()) continue;
-        const int laneY = r.bottom() - (audio ? 20 : 22) - (lane % 2) * 10;
+        const int row = lane % 2;
+        const int laneY = r.bottom() - (audio ? 20 : 22) - row * 10;
+        if (wantLabels && !rowLabeled[row]) {
+            QColor lc = s.color;
+            lc.setAlpha(190);
+            p.save();
+            p.setFont(laneFont);
+            p.setPen(lc);
+            p.drawText(r.left() + 3, laneY + 3, s.label);
+            p.restore();
+            rowLabeled[row] = true;
+        }
         for (const Keyframe& k : *s.keys) {
             const int x = r.left() + (int)std::lround(
                 std::clamp(k.time, 0.0, dur) / dur * r.width());

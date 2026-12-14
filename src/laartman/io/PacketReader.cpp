@@ -61,6 +61,12 @@ bool PacketReader::open(const QString& filePath, int streamIndex) {
     if (idx < 0) {
         // Sem restrição explícita: entrega o melhor stream de vídeo.
         idx = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+        // Capa embutida de mp3/m4a (AV_DISPOSITION_ATTACHED_PIC) não é
+        // vídeo: escolher a capa fazia o decoder abrir "vídeo" num áudio e
+        // seekar o container no Source (crash ao abrir áudio,11/12).
+        if (idx >= 0
+            && (fmt->streams[idx]->disposition & AV_DISPOSITION_ATTACHED_PIC))
+            idx = AVERROR_STREAM_NOT_FOUND;
     }
     if (idx >= 0 && idx < (int)fmt->nb_streams)
         m_stream = fmt->streams[idx];
@@ -127,6 +133,11 @@ void PacketReader::flush() {
 int PacketReader::seek(int streamIndex, int64_t timestamp, int flags) {
     std::unique_lock<std::mutex> l(m_mutex);
     if (!m_fmt) return -1;
+    // av_seek_frame NÃO valida stream_index (só avformat_seek_file devolve
+    // EINVAL): índice fora do intervalo lê s->streams[] fora do vetor e o
+    // seek binário aborta em asserção interna (SIGABRT no Source,11/12).
+    if (streamIndex < -1 || streamIndex >= (int)m_fmt->nb_streams)
+        streamIndex = -1;
 
     // ── Caso raro: produtor encerrado (EOF/erro) ──────────────────────────
     // A thread já saiu do loop. É o único caminho que ainda paga join +

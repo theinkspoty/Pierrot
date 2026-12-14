@@ -5,6 +5,7 @@
 
 #include "ui/timeline/TimelineWidget.h"
 #include "colombina/models/Project.h"
+#include "ui/audio/MixerWidget.h"
 #include "laartman/Decoder.h"
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/monitor/TrimmerDialog.h"
@@ -253,6 +254,14 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
             else if (b == 6) tr->muted = !tr->muted;       // M (áudio)
             else if (b == 7) tr->solo = !tr->solo;         // S (áudio)
             else if (b == 9) tr->locked = !tr->locked;     // cadeado
+            else if (b == 10) {                            // menu (≡)
+                setTrackSel(brow, baudio);
+                invalidateScene();
+                QContextMenuEvent ce(QContextMenuEvent::Mouse, e->pos(),
+                                     mapToGlobal(e->pos()));
+                contextMenuEvent(&ce);
+                return;
+            }
             // 4=sync lock e 8=record arm: sem backend no modelo (só visuais).
             // Clicar em qualquer botão também seleciona a faixa, respeitando
             // Shift/Ctrl.
@@ -300,6 +309,54 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
         int srow;
         bool saudio;
         if (rowFromY(y, srow, saudio)) {
+            const int rowH = trackH(srow, saudio);
+            const int ty = saudio ? rowY(-1, srow) : rowY(srow, -1);
+            const Track& tr = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
+            const int contentH = rowH - kResizeHandleH;
+            if (!tr.collapsed && contentH >= 42) {
+                // Pan (linha3, áudio): mesmo mecanismo, propriedade outra.
+                if (saudio) {
+                    const QRect pr = headerPanRect(ty);
+                    if (pr.contains(e->pos())) {
+                        emit editStart();
+                        m_dragMode = TrackHeaderSlider;
+                        m_hdrSliderRow = srow;
+                        m_hdrSliderAudio = true;
+                        m_hdrSliderPan = true;
+                        const double pfrac = std::clamp(
+                            (e->pos().x() - (pr.left() + 4)) / double(std::max(8, pr.width() - 8)),
+                            0.0, 1.0);
+                        Track& mut = m_project->audioTracks[srow];
+                        mut.pan = pfrac * 2.0 - 1.0;
+                        setTrackSel(srow, true);
+                        refreshView();
+                        update();
+                        m_geometryChangedDuringDrag = true;
+                        emit clipGeometryChanged();
+                        return;
+                    }
+                }
+                const QRect sr = headerSliderRect(ty, saudio);
+                if (sr.contains(e->pos())) {
+                    emit editStart();
+                    m_dragMode = TrackHeaderSlider;
+                    m_hdrSliderRow = srow;
+                    m_hdrSliderAudio = saudio;
+                    m_hdrSliderPan = false;
+                    const double frac = std::clamp(
+                        (e->pos().x() - (sr.left() + 4)) / double(std::max(8, sr.width() - 8)),
+                        0.0, 1.0);
+                    Track& mut = (saudio ? m_project->audioTracks : m_project->videoTracks)[srow];
+                    if (saudio) mut.volume = std::clamp(dbToVol(posToDb(frac)), 0.0, 4.0);
+                    else mut.opacity = frac;
+                    setTrackSel(srow, saudio);
+                    refreshView();
+                    update();
+                    m_geometryChangedDuringDrag = true;
+                    emit clipGeometryChanged();
+                    return;
+                }
+            }
             if (e->modifiers() & Qt::ControlModifier)
                 toggleTrackSel(srow, saudio);
             else if (e->modifiers() & Qt::ShiftModifier)
@@ -548,6 +605,14 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
             } else {
                 m_dragMode = MoveClip;
             }
+            // Ímã ligado = timeline magnética: arrastar o clipe leva os clipes
+            // à frente junto (ripple-move), sem abrir buraco no meio — a mesma
+            // família do "auto-juntar" que o ímã já controla no cortar/excluir.
+            // Vale pra qualquer caminho MoveClip normal (ferramenta M, clique
+            // no meio com Selecionar, fallback do Rolling); o ToolRipple já
+            // ligou a flag acima e continua valendo com o ímã desligado.
+            if (m_dragMode == MoveClip && m_snap)
+                m_rippleMove = true;
             if (trackLocked(clip)) m_dragMode = None; // faixa travada: só seleciona
             m_dragClip = clip->id;
             m_dragUndoPushed = false;

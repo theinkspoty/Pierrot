@@ -45,7 +45,7 @@ int TimelineWidget::trackH(int idx, bool audio) const {
     const QVector<Track>& list = audio ? m_project->audioTracks : m_project->videoTracks;
     if (idx < 0 || idx >= (int)list.size()) return audio ? kAudioRowH : kVideoRowH;
     // Faixa recolhida (seta do cabeçalho, estilo Premiere): altura mínima.
-    if (list[idx].collapsed) return kMinRowH;
+    if (list[idx].collapsed) return kCollapsedRowH;
     int h = list[idx].height;
     if (h < kMinRowH) h = audio ? kAudioRowH : kVideoRowH;
     // Faixa de efeitos expandida (estilo AE): soma o painel de efeitos abaixo
@@ -107,7 +107,7 @@ bool TimelineWidget::rowFromY(int y, int& row, bool& audio) const {
 int TimelineWidget::recTrackH(int idx) const {
     if (!m_project) return kAudioRowH;
     if (idx < 0 || idx >= (int)m_project->recordingTracks.size()) return kAudioRowH;
-    if (m_project->recordingTracks[idx].collapsed) return kMinRowH;
+    if (m_project->recordingTracks[idx].collapsed) return kCollapsedRowH;
     const int h = m_project->recordingTracks[idx].height;
     if (h >= kMinRowH) return std::min(h, kMaxRowH);
     return kAudioRowH;
@@ -481,6 +481,11 @@ void TimelineWidget::renderScene(QPainter& p) {
         if (sel) {
             p.fillRect(0, y, 4, rowH, themeColors().accent);
             // Outline só na área de conteúdo (não cobre o cabeçalho).
+            // NoBrush OBRIGATÓRIO: drawRect PREENCHE com o brush vigente —
+            // o último setBrush do drawTrackHeader (botão do Pan) deixa
+            // trackLabelText (#D5D5D5 no tema escuro) e a faixa selecionada
+            // virava BRANCA em vez de só o contorno translúcido.
+            p.setBrush(Qt::NoBrush);
             p.setPen(QPen(themeColors().accent, 1));
             p.drawRect(kHeaderW, y, width() - kHeaderW - 1, rowH - 1);
         }
@@ -515,6 +520,11 @@ void TimelineWidget::renderScene(QPainter& p) {
         if (sel) {
             p.fillRect(0, y, 4, rowH, themeColors().accent);
             // Outline só na área de conteúdo (não cobre o cabeçalho).
+            // NoBrush OBRIGATÓRIO: drawRect PREENCHE com o brush vigente —
+            // o último setBrush do drawTrackHeader (botão do Pan) deixa
+            // trackLabelText (#D5D5D5 no tema escuro) e a faixa selecionada
+            // virava BRANCA em vez de só o contorno translúcido.
+            p.setBrush(Qt::NoBrush);
             p.setPen(QPen(themeColors().accent, 1));
             p.drawRect(kHeaderW, y, width() - kHeaderW - 1, rowH - 1);
         }
@@ -540,6 +550,7 @@ void TimelineWidget::renderScene(QPainter& p) {
             p.fillRect(0, y, width(), rowH, themeColors().trackBg);
             if (sel) {
                 p.fillRect(0, y, 4, rowH, recColor());
+                p.setBrush(Qt::NoBrush); // drawRect só traceja (ver nota do sel de vídeo)
                 p.setPen(QPen(recColor(), 1));
                 p.drawRect(0, y, width() - 1, rowH - 1);
             }
@@ -910,24 +921,21 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         const int zx1 = (int)timeToX(m_zoomT0);
         const int zx2 = (int)timeToX(m_zoomT1);
         const QRect zr(QPoint(std::min(zx1, zx2), R), QPoint(std::max(zx1, zx2), height()));
-        QStyleOptionRubberBand opt;
-        opt.initFrom(this);
-        opt.rect = zr;
-        opt.shape = QRubberBand::Rectangle;
-        opt.opaque = false;
-        style()->drawControl(QStyle::CE_RubberBand, &opt, &p, this);
+        // Seleção de zoom com os tokens do tema (selectionRect/Fill) — o
+        // CE_RubberBand padrão do Qt é BRANCO translúcido (2026-12-10:
+        // "aquela coisa branca" na faixa), nossa cara é o azul do tema.
+        p.setPen(QPen(themeColors().selectionRect, 1));
+        p.setBrush(themeColors().selectionFill);
+        p.drawRect(zr);
     } else if (m_dragMode == Marquee) {
         // Recorta a caixa à área do timeline (não deve cobrir o cabeçalho
         // das faixas nem a régua).
         const QRect mr = m_marqueeRect.normalized().intersected(
             QRect(H, R, qMax(1, width() - H), qMax(1, height() - R)));
         if (!mr.isEmpty()) {
-            QStyleOptionRubberBand opt;
-            opt.initFrom(this);
-            opt.rect = mr;
-            opt.shape = QRubberBand::Rectangle;
-            opt.opaque = false;
-            style()->drawControl(QStyle::CE_RubberBand, &opt, &p, this);
+            p.setPen(QPen(themeColors().selectionRect, 1));
+            p.setBrush(themeColors().selectionFill);
+            p.drawRect(mr);
         }
     }
 

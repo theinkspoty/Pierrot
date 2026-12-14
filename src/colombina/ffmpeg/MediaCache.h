@@ -42,10 +42,18 @@ public:
     // O stream index distingue as faixas de áudio de um arquivo multicanal.
     const FFmpegAudioPeaks& peaks(const QString& filePath, int streamIndex = 0) const;
     QImage thumb(const QString& filePath, double seconds) const;
+    // Capa embutida (attached pic) de mp3/m4a/flac: um resultado por
+    // arquivo, sem instante. Nula quando o arquivo não tem capa (fica em
+    // m_thumbsFailed e não é re-pedida).
+    QImage cover(const QString& filePath) const;
     bool hasPeaks(const QString& filePath, int streamIndex = 0) const;
 
     void requestPeaks(const QString& filePath, int streamIndex = 0);
     void requestThumb(const QString& filePath, double seconds);
+    // Lê a capa embutida no worker de thumbs e emite coverReady. Reusa o
+    // maquinário das thumbs (pendente/falhou/adiado/epoch/disco) via o
+    // bucket sentinela — ver kCoverBucket em MediaCache.cpp.
+    void requestCover(const QString& filePath);
     // Decodifica vários instantes do mesmo arquivo numa única passada
     // (reaproveita a abertura/seek entre pedidos do mesmo arquivo).
     void requestThumbs(const QString& filePath, const QList<double>& seconds);
@@ -64,6 +72,9 @@ public:
 signals:
     void waveformReady(const QString& filePath, int streamIndex);
     void thumbnailReady(const QString& filePath, double seconds);
+    // Capa embutida pronta (arquivo sem capa não emite — o pedido falha
+    // uma vez e fica marcado em m_thumbsFailed).
+    void coverReady(const QString& filePath);
     void busyChanged(bool busy);
 private slots:
     void onPeaksReady(const QString& filePath, int streamIndex, const FFmpegAudioPeaks& peaks);

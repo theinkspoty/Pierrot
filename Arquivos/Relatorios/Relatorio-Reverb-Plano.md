@@ -109,3 +109,32 @@ quiser paridade TOTAL dos outros FX.
 - Cauda cortada (v1 mantém; v2 estende — pedido futuro "cauda natural");
 - CPU preview (particionada é barata; medir);
 - Rust: atualizar os dois lados ou remover o caminho Rust do reverb.
+
+---
+
+##7. RETIRADO (2026-12-12) — base pra reestruturação segura
+
+O caminho A (**ReverbConv** por convolução no preview + **afir** no
+export) foi implementado em11/12 e **removido** em12/12 como precaução:
+relatos de áudio com **engasgada e mudo** em clipes cortados durante o
+teste de campo (raiz ainda não confirmada — suspeitas: custo/denormais
+da convolução na thread de áudio e churn de reopen no conform).
+
+**O que fica da implementação (recuperável em `fa1c7fd` + os hunks do
+afir em `074f414`):**
+- `ReverbConv` (overlap-save FFT1024/bloco512) — desenho validado por
+  teste (cauda, determinismo);
+- receita do export: `afir=dry/wet:irnorm=-1` (confirmada no fonte do
+  ffmpeg) + escrita do IR em WAV float32;
+- `ReverbIr.h` (gerador determinístico) segue no repo — é dele que a
+  reestruturação parte.
+
+**Requisitos da reestruturação (o "jeito Vegas"):**
+1. DSP fora da thread de áudio OU orçamento rígido + **FTZ/DAZ** e
+   floor anti-denormal (denormal = engasgada progressiva clássica);
+2. diagnóstico antes: contadores de underrun/miss/open-fail por fonte;
+3. parity preview×export mantida (o mesmo IR dos dois lados);
+4. presets de sala (dropdown) junto na reescrita.
+
+Estado atual: **Schroeder (preview) + aecho (export)** — o que rodava
+estável antes de08/12.

@@ -878,7 +878,7 @@ void SettingsDialog::buildShortcutsPage() {
 
     auto* hint = new QLabel(tr("Clique num atalho e, em seguida, pressione a nova "
                                "combinação de teclas para alterá-lo. Esc cancela."), page);
-    hint->setStyleSheet("color:#9a9a9a;");
+    hint->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().expressDescText.name()));
     hint->setWordWrap(true);
 
     QPushButton* reset = new QPushButton(tr("Restaurar padrão do atalho selecionado"), page);

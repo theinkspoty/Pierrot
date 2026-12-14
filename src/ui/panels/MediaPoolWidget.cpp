@@ -4,6 +4,7 @@
 // Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
 
 #include "ui/panels/MediaPoolWidget.h"
+#include "ui/core/Theme.h"
 #include "laartman/Decoder.h"
 #include "colombina/ffmpeg/MediaCache.h"
 #include "colombina/ffmpeg/ProxyManager.h"
@@ -27,6 +28,7 @@
 #include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QPolygonF>
 #include <QIcon>
@@ -117,35 +119,66 @@ QIcon makeNameIcon(const QImage& src, const QSize& sz) {
     return QIcon(pm);
 }
 
-// Miniatura grande (grade/ícones) com o selo de duração no canto — a
-// assinatura visual do modo ícones do painel Project no Premiere.
+// Tamanho da miniatura no modo ícones —96×54 (16:9): era128×72 e as
+// mídias ficavam "muito grandes" na grade (pedido2026-12-10). O padrão
+// é a fonte única: placeholder, badge de duração e o ícone da view.
+constexpr QSize kGridThumbSize(96, 54);
+
+// Miniatura grande (grade/ícones) com cantos arredondados e selo de duração.
 QIcon makeGridThumb(const QImage& src, double dur, const QSize& sz) {
     QPixmap pm(sz);
-    pm.fill(QColor(0, 0, 0));
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(0, 0, sz.width(), sz.height()), 6, 6);
+    p.setClipPath(clip);
+    // Fundo do card via tema (era cinza fixo18,20,24 = quebrava em tema
+    // claro/paleta externa — polimento §7,2026-12-10).
+    p.fillRect(QRect(QPoint(0, 0), sz), themeColors().base);
     if (!src.isNull()) {
         const QImage scaled = src.scaled(sz, Qt::KeepAspectRatio,
                                          Qt::SmoothTransformation);
-        QPainter p(&pm);
         p.drawImage(QPoint((sz.width() - scaled.width()) / 2,
                            (sz.height() - scaled.height()) / 2), scaled);
     }
+    p.setPen(QPen(QColor(255, 255, 255, 28), 1));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(QRectF(0.5, 0.5, sz.width() - 1.0, sz.height() - 1.0), 6, 6);
     if (dur > 0.0) {
         const QString txt = formatDuration(dur);
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing);
         QFont f = p.font();
-        f.setPointSize(7);
+        f.setPointSize(ThemeFont::microPt);
         f.setBold(true);
         p.setFont(f);
-        const int w = QFontMetrics(f).horizontalAdvance(txt) + 8;
-        const QRectF r(pm.width() - w - 3, pm.height() - 15, w, 12);
+        const int w = QFontMetrics(f).horizontalAdvance(txt) + 10;
+        const QRectF r(pm.width() - w - 4, pm.height() - 17, w, 13);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0, 0, 0, 170));
+        p.setBrush(QColor(0, 0, 0, 185));
         p.drawRoundedRect(r, 3, 3);
-        p.setPen(QColor(255, 255, 255));
+        p.setPen(QColor(245, 245, 250));
         p.drawText(r, Qt::AlignCenter, txt);
     }
     return QIcon(pm);
+}
+
+// Capa de álbum: quadrada na origem. Recorta ao CENTRO até o aspecto do
+// alvo (sem distorcer) — semântica "cover" do coverThumb do WelcomeWindow.
+// Sem isto o KeepAspectRatio do makeGridThumb deixaria barras lateriais e a
+// capa pareceria um selo no meio do card em vez da arte preenchendo.
+QImage coverFill(const QImage& src, const QSize& sz) {
+    if (src.isNull() || sz.isEmpty()) return src;
+    const double target = double(sz.width()) / sz.height();
+    const double have = double(src.width()) / src.height();
+    if (have > target) { // mais largo: corta os lados
+        const int w = qRound(src.height() * target);
+        return src.copy((src.width() - w) / 2, 0, w, src.height());
+    }
+    if (have < target) { // mais alto (capa quadrada): corta topo/baixo
+        const int h = qRound(src.width() / target);
+        return src.copy(0, (src.height() - h) / 2, src.width(), h);
+    }
+    return src;
 }
 
 // Miniatura que segue o cursor durante o arrasto (uma ou várias mídias).
@@ -178,35 +211,48 @@ double poolThumbTime(double duration) {
 }
 
 QPixmap makePlaceholderPixmap() {
-    QPixmap pm(96, 54);
-    pm.fill(QColor(24, 26, 30));
+    QPixmap pm(kGridThumbSize);
+    pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QColor(70, 74, 82));
-    p.drawRect(QRect(1, 1, pm.width() - 2, pm.height() - 2));
+    QLinearGradient bg(0, 0, 0, kGridThumbSize.height());
+    bg.setColorAt(0.0, QColor(32, 35, 42));
+    bg.setColorAt(1.0, QColor(20, 22, 27));
+    p.setPen(QPen(QColor(70, 74, 86), 1));
+    p.setBrush(bg);
+    p.drawRoundedRect(QRectF(0.5, 0.5, kGridThumbSize.width() - 1.0,
+                             kGridThumbSize.height() - 1.0), 6, 6);
+    const QPointF c(kGridThumbSize.width() * 0.5, kGridThumbSize.height() * 0.5);
     QPolygonF tri;
-    tri << QPointF(40, 17) << QPointF(40, 37) << QPointF(58, 27);
+    tri << QPointF(c.x() - 7, c.y() - 10)
+        << QPointF(c.x() + 11, c.y())
+        << QPointF(c.x() - 7, c.y() + 10);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(150, 160, 175));
+    p.setBrush(QColor(170, 180, 196));
     p.drawPolygon(tri);
     return pm;
 }
 
 QPixmap makeAudioIconPixmap() {
-    QPixmap pm(96, 54);
-    pm.fill(QColor(24, 26, 30));
+    QPixmap pm(kGridThumbSize);
+    pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QColor(70, 74, 82));
-    p.drawRect(QRect(1, 1, pm.width() - 2, pm.height() - 2));
-    static const int bars[] = {20, 34, 26, 42, 30, 22, 38, 28, 34, 18, 30, 24};
+    QLinearGradient bg(0, 0, 0, kGridThumbSize.height());
+    bg.setColorAt(0.0, QColor(26, 36, 34));
+    bg.setColorAt(1.0, QColor(17, 23, 22));
+    p.setPen(QPen(QColor(60, 88, 80), 1));
+    p.setBrush(bg);
+    p.drawRoundedRect(QRectF(0.5, 0.5, kGridThumbSize.width() - 1.0,
+                             kGridThumbSize.height() - 1.0), 6, 6);
+    static const int bars[] = {18, 32, 24, 44, 30, 20, 40, 28, 36, 16, 30, 22};
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(120, 210, 170));
-    int x = 22;
+    p.setBrush(QColor(110, 215, 170));
+    int x = (kGridThumbSize.width() - 12 * 7) / 2;
     for (int h : bars) {
-        const int y = (54 - h) / 2;
-        p.drawRoundedRect(QRectF(x, y, 3.5, h), 1, 1);
-        x += 6;
+        const int y = (kGridThumbSize.height() - h) / 2;
+        p.drawRoundedRect(QRectF(x, y, 4.0, h), 1.5, 1.5);
+        x += 7;
     }
     return pm;
 }
@@ -233,12 +279,14 @@ PoolList::PoolList(QWidget* parent) : QListWidget(parent) {
     setUniformItemSizes(true);
     setWordWrap(true);
     setViewMode(QListView::IconMode);
-    setIconSize(QSize(96, 54));
-    setGridSize(QSize(140, 92));
+    setIconSize(kGridThumbSize);
+    // Célula da grade na proporção da thumb96×54 (era146×108 com128×72).
+    setGridSize(QSize(110, 81));
     setResizeMode(QListView::Adjust);
     setMovement(QListView::Static);
-    setSpacing(8);
+    setSpacing(6);
     setTextElideMode(Qt::ElideRight);
+    setFrameShape(QFrame::NoFrame);
     // Aceita arquivos arrastados do sistema para importar mídia.
     setAcceptDrops(true);
 }
@@ -762,12 +810,28 @@ MediaPoolWidget::MediaPoolWidget(QWidget* parent) : QWidget(parent) {
     connect(m_tree, &PoolTree::filesDropped, this, &MediaPoolWidget::importPaths);
     setAcceptDrops(true);
 
-    // Pilha de visualizações: LISTA (padrão, como o painel Project do
-    // Premiere) e ÍCONES (grade antiga).
+    // Pilha de visualizações: ÍCONES (padrão) e LISTA (colunas).
     m_stack = new QStackedWidget(this);
-    m_stack->addWidget(m_tree);
     m_stack->addWidget(m_list);
-    m_stack->setCurrentWidget(m_tree);
+    m_stack->addWidget(m_tree);
+    m_stack->setCurrentWidget(m_list);
+
+    const QColor acc = themeColors().accent;
+    m_list->setStyleSheet(QStringLiteral(
+        "QListWidget { background:%1; border:1px solid %2; border-radius:4px; padding:4px; }"
+        "QListWidget::item { border-radius:6px; padding:4px; color:%3; }"
+        "QListWidget::item:hover { background:rgba(255,255,255,14); }"
+        "QListWidget::item:selected { background:rgba(%4,%5,%6,85); border:1px solid %7; color:#ffffff; }")
+        .arg(themeColors().trackBg.name(), themeColors().inputBorder.name(),
+             themeColors().text.name())
+        .arg(acc.red()).arg(acc.green()).arg(acc.blue())
+        .arg(acc.name()));
+    m_tree->setStyleSheet(QStringLiteral(
+        "QTreeWidget { background:%1; border:1px solid %2; border-radius:4px; }"
+        "QTreeWidget::item { height:28px; }"
+        "QTreeWidget::item:selected { background:rgba(%3,%4,%5,90); color:#ffffff; }")
+        .arg(themeColors().trackBg.name(), themeColors().inputBorder.name())
+        .arg(acc.red()).arg(acc.green()).arg(acc.blue()));
 
     // Duplo clique em qualquer visualização: abre no Source Monitor (fluxo
     // Premiere — In/Out + Insert/Overwrite). Inserir direto no playhead
@@ -782,6 +846,8 @@ MediaPoolWidget::MediaPoolWidget(QWidget* parent) : QWidget(parent) {
             &MediaPoolWidget::showPoolContextMenu);
     connect(&MediaCache::instance(), &MediaCache::thumbnailReady,
             this, &MediaPoolWidget::onThumbReady);
+    connect(&MediaCache::instance(), &MediaCache::coverReady,
+            this, &MediaPoolWidget::onCoverReady);
 
     // Barra inferior estilo Premiere: busca à esquerda; ações e o par
     // Lista/Ícones à direita.
@@ -806,11 +872,11 @@ MediaPoolWidget::MediaPoolWidget(QWidget* parent) : QWidget(parent) {
     auto* listBtn = new QToolButton(this);
     listBtn->setText(tr("Lista"));
     listBtn->setCheckable(true);
-    listBtn->setChecked(true);
     listBtn->setToolTip(tr("Visualização em lista (colunas, como o Premiere)"));
     auto* iconBtn = new QToolButton(this);
     iconBtn->setText(tr("Ícones"));
     iconBtn->setCheckable(true);
+    iconBtn->setChecked(true);
     iconBtn->setToolTip(tr("Visualização em ícones (grade)"));
     m_viewGroup = new QButtonGroup(this);
     m_viewGroup->setExclusive(true);
@@ -883,6 +949,7 @@ void MediaPoolWidget::refresh() {
     // Agrupa os pedidos de thumb por arquivo: um único lote por caminho em vez
     // de uma decodificação isolada por item (bem mais rápido ao importar N vídeos).
     QHash<QString, QList<double>> wantByFile;
+    QStringList wantCover; // áudios pedindo capa embutida (um por arquivo)
     for (const MediaItem& m : m_project->media) {
         if (!m_filter.isEmpty() && !m.name.contains(m_filter, Qt::CaseInsensitive))
             continue;
@@ -927,16 +994,34 @@ void MediaPoolWidget::refresh() {
                 }
             }
         } else {
-            thumb = m_audioIcon;
+            // Áudio: capa embutida (attached pic) quando o arquivo tiver;
+            // sem capa cai no ícone genérico de sempre. Mesmo caminho
+            // assíncrono das thumbs de vídeo (requestCover → coverReady).
+            if (m_thumbs.contains(m.id)) {
+                thumb = m_thumbs.value(m.id);
+            } else {
+                thumb = m_audioIcon;
+                MediaCache& cache = MediaCache::instance();
+                const QImage cover = cache.cover(m.filePath);
+                if (!cover.isNull()) {
+                    setThumb(m.id, cover);
+                    thumb = cover;
+                } else if (!wantCover.contains(m.filePath)) {
+                    wantCover.append(m.filePath);
+                }
+            }
         }
         if (thumb.isNull()) thumb = m_videoPlaceholder;
+        // Capa de áudio: recorta ao centro até o aspecto do card antes de
+        // emoldurar. Vídeo e gerador já vêm no aspecto certo e não cortam
+        // (letterbox de vídeo vertical é intencional).
+        const bool cropCover = !m.hasVideo && !m.isSolid;
+        const QImage gridSrc = cropCover ? coverFill(thumb, kGridThumbSize) : thumb;
+        const QImage nameSrc = cropCover ? coverFill(thumb, QSize(44, 25)) : thumb;
 
         // Visualização em ÍCONES (grade).
         auto* it = new QListWidgetItem();
-        if (m.hasVideo)
-            it->setIcon(makeGridThumb(thumb, m.duration, QSize(96, 54)));
-        else
-            it->setIcon(QIcon(QPixmap::fromImage(thumb)));
+        it->setIcon(makeGridThumb(gridSrc, m.duration, kGridThumbSize));
         it->setText(fullText);
         it->setData(Qt::UserRole, m.id);
         it->setToolTip(tooltip);
@@ -961,6 +1046,11 @@ void MediaPoolWidget::refresh() {
     updateStatusLabel();
     for (auto it = wantByFile.constBegin(); it != wantByFile.constEnd(); ++it)
         MediaCache::instance().requestThumbs(it.key(), it.value());
+    // Capas embutidas: um pedido por ARQUIVO (vários itens podem apontar
+    // para o mesmo mp3). O cache marca falha quando não há capa, então
+    // refazer a lista não re-pede o que já sabemos que não existe.
+    for (const QString& f : wantCover)
+        MediaCache::instance().requestCover(f);
 }
 
 void MediaPoolWidget::updateStatusLabel() {
@@ -1018,6 +1108,20 @@ void MediaPoolWidget::onThumbReady(const QString& filePath, double seconds) {
     }
 }
 
+// Capa embutida pronta: só nos itens de ÁUDIO do arquivo. Um vídeo com
+// capa embutida continua com a thumb de vídeo (o probe já ignora a capa
+// lá) — aqui não dá para confundir.
+void MediaPoolWidget::onCoverReady(const QString& filePath) {
+    if (!m_project) return;
+    const QImage img = MediaCache::instance().cover(filePath);
+    if (img.isNull()) return; // sem capa: fica o ícone genérico
+    for (const MediaItem& m : m_project->media) {
+        if (!m.hasVideo && !m.isSolid && m.filePath == filePath
+            && !m_thumbs.contains(m.id))
+            setThumb(m.id, img);
+    }
+}
+
 void MediaPoolWidget::setThumb(const QString& mediaId, const QImage& img) {
     if (img.isNull()) return;
     m_thumbs.insert(mediaId, img);
@@ -1027,11 +1131,13 @@ void MediaPoolWidget::setThumb(const QString& mediaId, const QImage& img) {
             if (m.id == mediaId) { mi = &m; break; }
     const double dur = mi ? mi->duration : 0.0;
     const bool isVideo = mi ? mi->hasVideo : true;
-    // Atualiza a miniatura na grade (ícones) e na coluna Nome (lista).
-    const QIcon gridIc = isVideo
-        ? makeGridThumb(img, dur, QSize(96, 54))
-        : QIcon(QPixmap::fromImage(img));
-    const QIcon nameIc = makeNameIcon(img, QSize(44, 25));
+    // Vídeo e capa de áudio usam o MESMO card da grade (arredondado, com
+    // duração). A capa é quadrada → recorta ao centro antes de emoldurar,
+    // senão o KeepAspectRatio deixaria barras lateriais.
+    const QImage gridSrc = isVideo ? img : coverFill(img, kGridThumbSize);
+    const QImage nameSrc = isVideo ? img : coverFill(img, QSize(44, 25));
+    const QIcon gridIc = makeGridThumb(gridSrc, dur, kGridThumbSize);
+    const QIcon nameIc = makeNameIcon(nameSrc, QSize(44, 25));
     for (int i = 0; i < m_list->count(); ++i) {
         QListWidgetItem* it = m_list->item(i);
         if (it && it->data(Qt::UserRole).toString() == mediaId)

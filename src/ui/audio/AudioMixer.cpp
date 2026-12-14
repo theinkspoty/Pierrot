@@ -45,7 +45,10 @@ double previewClipAudioVol(const Track& tr, const Clip& c, double t) {
     if (transIn > 1e-6) vol *= std::sin(kHalfPi * std::clamp(rel / transIn, 0.0, 1.0));
     if (transOut > 1e-6)
         vol *= std::sin(kHalfPi * std::clamp((c.dur - rel) / transOut, 0.0, 1.0));
-    return std::clamp(vol, 0.0, 2.0);
+    // Teto4.0 (=+12 dB): o export NÃO clampa (kfExpr usa o valor cru) e a
+    // UI de clipe vai até400% — o clamp2.0 aqui era a divergência que
+    // prendia o preview em200%.
+    return std::clamp(vol, 0.0, 4.0);
 }
 } // namespace
 
@@ -132,6 +135,11 @@ QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t,
         si.reverb = c->reverb;
         si.reverbMix = c->reverbMix;
         si.reverbSize = c->reverbSize;
+        si.lsReverb = c->lsReverb;
+        si.lsReverbMix = c->lsReverbMix;
+        si.lsReverbSize = c->lsReverbSize;
+        si.pitch = c->pitch;
+        si.pitchCents = c->pitchCents;
         si.trackIndex = it.value().trackIdx;
         si.isAudioTrack = it.value().isAudio;
         si.pan = it.value().pan;
@@ -151,6 +159,11 @@ QVector<AudioMixer::SourceInfo> buildMixSources(const Project* p, double t,
                 si.trackFxReverb = tr.reverb;
                 si.trackFxReverbMix = tr.reverbMix;
                 si.trackFxReverbSize = tr.reverbSize;
+                si.trackFxLsReverb = tr.lsReverb;
+                si.trackFxLsReverbMix = tr.lsReverbMix;
+                si.trackFxLsReverbSize = tr.lsReverbSize;
+                si.trackFxPitch = tr.pitch;
+                si.trackFxPitchCents = tr.pitchCents;
             }
         }
         // Paridade de índices com `topo`: um entry por fonte, na mesma ordem.
@@ -228,6 +241,11 @@ QVector<AudioMixer::SourceInfo> buildWarmSources(
                 si.reverb = c.reverb;
                 si.reverbMix = c.reverbMix;
                 si.reverbSize = c.reverbSize;
+                si.lsReverb = c.lsReverb;
+                si.lsReverbMix = c.lsReverbMix;
+                si.lsReverbSize = c.lsReverbSize;
+                si.pitch = c.pitch;
+                si.pitchCents = c.pitchCents;
                 {
                     const Track& tac = p->audioTracks[ti];
                     si.trackFxOn = tac.hasAudioFx();
@@ -242,6 +260,11 @@ QVector<AudioMixer::SourceInfo> buildWarmSources(
                     si.trackFxReverb = tac.reverb;
                     si.trackFxReverbMix = tac.reverbMix;
                     si.trackFxReverbSize = tac.reverbSize;
+                    si.trackFxLsReverb = tac.lsReverb;
+                    si.trackFxLsReverbMix = tac.lsReverbMix;
+                    si.trackFxLsReverbSize = tac.lsReverbSize;
+                    si.trackFxPitch = tac.pitch;
+                    si.trackFxPitchCents = tac.pitchCents;
                 }
                 if (audioDbg())
                     qDebug().noquote() << QStringLiteral("[audio] warm t=%1 faixa='%2' isAudio=%3 clip=%4 pos=%5")

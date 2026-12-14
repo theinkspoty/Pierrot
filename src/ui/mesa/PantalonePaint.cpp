@@ -381,7 +381,7 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
     p.save();
     const QString resLabel = QString("%1×%2").arg((int)W).arg((int)H);
     QFont f = view->font();
-    f.setPointSize(9);
+    f.setPointSize(ThemeFont::mdPt);
     f.setBold(true);
     p.setFont(f);
     p.setPen(QColor(0, 0, 0, 160));

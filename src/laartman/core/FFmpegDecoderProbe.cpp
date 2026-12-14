@@ -145,3 +145,47 @@ bool FFmpegDecoder::isAnimatedImage(const QString& filePath) {
     return animated;
 }
 
+// Capa embutida: o demuxer entrega a imagem já pronta (JPEG/PNG) em
+// `attached_pic` — sem decode, sem seek. Guard do `probe()` em cima já
+// garante que essa capa nunca seja confundida com vídeo de verdade.
+QImage FFmpegDecoder::embeddedCover(const QString& filePath) {
+    AVFormatContext* fmt = nullptr;
+    if (avformat_open_input(&fmt, filePath.toUtf8().constData(), nullptr, nullptr) != 0)
+        return QImage();
+    if (avformat_find_stream_info(fmt, nullptr) < 0) {
+        avformat_close_input(&fmt);
+        return QImage();
+    }
+    QImage img;
+    for (unsigned i = 0; i < fmt->nb_streams; ++i) {
+        AVStream* st = fmt->streams[i];
+        if (st->codecpar->codec_type != AVMEDIA_TYPE_VIDEO)
+            continue;
+        if (!(st->disposition & AV_DISPOSITION_ATTACHED_PIC))
+            continue;
+        if (st->attached_pic.data && st->attached_pic.size > 0) {
+            img.loadFromData(st->attached_pic.data, st->attached_pic.size);
+            break;
+        }
+        // Nem todo demuxer pré-carrega `attached_pic`: nesse caso o packet
+        // chega pelo av_read_frame. Limitado — o stream de capa tem um único
+        // packet e aparece cedo; sem teto, um container sem capa real
+        // varreria o arquivo inteiro à toa.
+        AVPacket* pkt = av_packet_alloc();
+        if (!pkt) break;
+        int guard = 0;
+        while (guard++ < 1024 && av_read_frame(fmt, pkt) >= 0) {
+            if (pkt->stream_index == (int)i) {
+                img.loadFromData(pkt->data, pkt->size);
+                av_packet_unref(pkt);
+                break;
+            }
+            av_packet_unref(pkt);
+        }
+        av_packet_free(&pkt);
+        break;
+    }
+    avformat_close_input(&fmt);
+    return img;
+}
+

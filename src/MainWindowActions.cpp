@@ -610,7 +610,8 @@ void MainWindow::createActions() {
     m_snapAction->setShortcut(appKey("snap", QKeySequence(Qt::Key_T)));
     m_snapAction->setToolTip(tr("Encaixar no grid e nas bordas dos clipes (T). "
                                 "Desligar o ímã também desativa o auto-juntar "
-                                "(ripple) ao cortar/excluir."));
+                                "(ripple) ao cortar/excluir E o arraste magnético "
+                                "(puxar um clipe leva os de trás junto)."));
     connect(m_snapAction, &QAction::triggered, m_timeline, &TimelineWidget::setSnap);
     toolTb->addAction(m_snapAction);
     toolTb->addSeparator();

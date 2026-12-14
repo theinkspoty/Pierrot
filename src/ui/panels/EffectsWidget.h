@@ -13,6 +13,7 @@
 
 #include <QWidget>
 #include <QTreeWidget>
+#include <QListWidget>
 #include <QHash>
 
 class QLineEdit;
@@ -29,6 +30,16 @@ class EffectTree : public QTreeWidget {
     Q_OBJECT
 public:
     using QTreeWidget::QTreeWidget;
+protected:
+    void startDrag(Qt::DropActions supportedActions) override;
+};
+
+// Grade de miniaturas (painel direito do layout dois painéis) — arrasta
+// com o MESMO payload da árvore (kMimeEffect).
+class EffectGrid : public QListWidget {
+    Q_OBJECT
+public:
+    using QListWidget::QListWidget;
 protected:
     void startDrag(Qt::DropActions supportedActions) override;
 };
@@ -59,13 +70,21 @@ private:
                                       const QString& title);
     // source: "native" (feito no Pierrot), "frei0r" ou "ofx". Define a cor/badge
     // do item para deixar a origem visível à primeira vista.
-    static void addEffectItem(QTreeWidgetItem* parent, const QString& title,
-                              const QString& id, const QString& tip = QString(),
-                              const QString& source = QStringLiteral("native"));
+    void addEffectItem(QTreeWidgetItem* parent, const QString& title,
+                       const QString& id, const QString& tip = QString(),
+                       const QString& source = QStringLiteral("native"));
+
+    // Painel por aba (árvore + grade de miniaturas) — layout dois painéis
+    // estilo browser de efeitos; índice = índice da aba.
+    struct EffectPane {
+        EffectTree* tree = nullptr;
+        EffectGrid* grid = nullptr;
+    };
 
     Project* m_project = nullptr;
     Clip* m_currentClip = nullptr;
     QTabWidget* m_tabs = nullptr;
+    QVector<EffectPane> m_panes;
     QLineEdit* m_searchBox = nullptr;
     QVector<OfxPluginInfo> m_ofxPlugins;
     QVector<Frei0rPluginInfo> m_frei0rPlugins;

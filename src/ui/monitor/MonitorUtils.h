@@ -35,7 +35,8 @@ inline QString fmtTimecode(double t, double fps) {
 }
 
 // Glifos monocromáticos do transporte do monitor — os mesmos desenhos do
-enum class MonitorGlyph { StepBack, Play, Pause, StepFwd, Loop, Safe, Fullscreen };
+enum class MonitorGlyph { StepBack, Play, Pause, StepFwd, Loop, Safe, Fullscreen,
+                          SkipBack, SkipFwd };
 
 inline QIcon makeMonitorIcon(MonitorGlyph g, const QColor& color) {
     auto draw = [g](QPainter& p, const QColor& c) {
@@ -68,6 +69,20 @@ inline QIcon makeMonitorIcon(MonitorGlyph g, const QColor& color) {
             { QPolygonF t; t << QPointF(11.5, 8.0) << QPointF(5.5, 3.5) << QPointF(5.5, 12.5);
               p.drawPolygon(t); }
             p.drawRect(QRectF(2.4, 4.0, 2.2, 8.0));
+            break;
+        case MonitorGlyph::SkipBack: // |◀ — ir ao início (Home)
+            p.setPen(Qt::NoPen);
+            p.setBrush(c);
+            p.drawRect(QRectF(2.4, 4.0, 2.2, 8.0));
+            { QPolygonF t; t << QPointF(5.2, 8.0) << QPointF(11.2, 3.5) << QPointF(11.2, 12.5);
+              p.drawPolygon(t); }
+            break;
+        case MonitorGlyph::SkipFwd: // ▶| — ir ao fim (End)
+            p.setPen(Qt::NoPen);
+            p.setBrush(c);
+            { QPolygonF t; t << QPointF(4.8, 3.5) << QPointF(10.8, 8.0) << QPointF(4.8, 12.5);
+              p.drawPolygon(t); }
+            p.drawRect(QRectF(11.4, 4.0, 2.2, 8.0));
             break;
         case MonitorGlyph::Loop:
             p.drawArc(QRectF(3.0, 3.5, 10.0, 9.0), -40 * 16, -240 * 16);

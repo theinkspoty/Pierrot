@@ -309,6 +309,11 @@ static QJsonObject clipToJson(const Clip& c) {
     o["reverb"] = c.reverb;
     o["reverbMix"] = c.reverbMix;
     o["reverbSize"] = c.reverbSize;
+    o["lsReverb"] = c.lsReverb;
+    o["lsReverbMix"] = c.lsReverbMix;
+    o["lsReverbSize"] = c.lsReverbSize;
+    o["pitch"] = c.pitch;
+    o["pitchCents"] = c.pitchCents;
     // Efeitos copiados da faixa de efeitos (origem da faixa, removidos ao sair).
     o["fromFxTrack"] = QJsonArray::fromStringList(c.fromFxTrack);
     // ── Máscaras ─────────────────────────────────────────────────────────
@@ -413,6 +418,11 @@ static Clip clipFromJson(const QJsonObject& o) {
     c.reverb = o["reverb"].toBool();
     c.reverbMix = o["reverbMix"].toDouble(0.35);
     c.reverbSize = o["reverbSize"].toDouble(0.5);
+    c.lsReverb = o["lsReverb"].toBool();
+    c.lsReverbMix = o["lsReverbMix"].toDouble(0.30);
+    c.lsReverbSize = o["lsReverbSize"].toDouble(0.5);
+    c.pitch = o["pitch"].toBool();
+    c.pitchCents = o["pitchCents"].toDouble(0.0);
     // Efeitos copiados da faixa de efeitos (origem da faixa).
     if (o["fromFxTrack"].isArray()) {
         for (const QJsonValue& v : o["fromFxTrack"].toArray())
@@ -552,6 +562,11 @@ static QJsonObject trackToJson(const Track& t) {
     o["reverb"] = t.reverb;
     o["reverbMix"] = t.reverbMix;
     o["reverbSize"] = t.reverbSize;
+    o["lsReverb"] = t.lsReverb;
+    o["lsReverbMix"] = t.lsReverbMix;
+    o["lsReverbSize"] = t.lsReverbSize;
+    o["pitch"] = t.pitch;
+    o["pitchCents"] = t.pitchCents;
     o["opacity"] = t.opacity;
     o["muted"] = t.muted;
     o["solo"] = t.solo;
@@ -631,6 +646,11 @@ static Track trackFromJson(const QJsonObject& o, bool audio) {
     t.reverb = o["reverb"].toBool();
     t.reverbMix = o["reverbMix"].toDouble(0.35);
     t.reverbSize = o["reverbSize"].toDouble(0.5);
+    t.lsReverb = o["lsReverb"].toBool();
+    t.lsReverbMix = o["lsReverbMix"].toDouble(0.30);
+    t.lsReverbSize = o["lsReverbSize"].toDouble(0.5);
+    t.pitch = o["pitch"].toBool();
+    t.pitchCents = o["pitchCents"].toDouble(0.0);
     t.opacity = o["opacity"].toDouble(1.0);
     t.muted = o["muted"].toBool();
     t.solo = o["solo"].toBool();
