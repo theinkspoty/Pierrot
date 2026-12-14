@@ -46,6 +46,8 @@ private slots:
     void cadeiaCobreOTickFinal();
     void textoUnicoMotorSemDrawtext();
     void opacidadeAnimadaNoAlfaSemEq();
+    void bakeDeTextoNaoDesenhaTextoEmCima();
+    void comandoLimitaThreadsDeFiltro();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -1144,6 +1146,101 @@ void TestExporter::opacidadeAnimadaNoAlfaSemEq() {
              qPrintable(QStringLiteral("curva complexa sem geq de alfa: %1").arg(all)));
     QVERIFY2(!all.contains(QStringLiteral("eq=brightness")),
              qPrintable(QStringLiteral("curva complexa voltou ao eq/RGB: %1").arg(all)));
+}
+
+// Paridade texto+LAINKA/OFX (relato do dono em14/12: "réplica atrás da
+// fonte", só no render — o editor está correto). Quando o bake substitui o
+// clipe, o ExportDialog limpa `isText` e aponta o mediaId para o .mov, mas o
+// `textStyle` sobrevivia → a condição de "texto anexado à mídia" desenhava o
+// texto OUTRA VEZ por cima do bake. Rede em duas frentes: o buildCommand
+// ignora texto em mídia de bake (testável aqui) e o ExportDialog limpa o
+// estilo na substituição.
+void TestExporter::bakeDeTextoNaoDesenhaTextoEmCima() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+
+    // (a) mídia = bake LAINKA com textStyle sobrevivente → SEM texto em cima.
+    MediaItem bake;
+    bake.id = QStringLiteral("mb");
+    bake.filePath = QStringLiteral("/fake/cache/Pierrot/lainka/lainka_abc12345.mov");
+    bake.hasVideo = true;
+    bake.width = 1920; bake.height = 1080; bake.fps = 30.0;
+    bake.duration = 3.0;
+    p.media.append(bake);
+
+    Clip c;
+    c.id = QStringLiteral("v1");
+    c.mediaId = QStringLiteral("mb");
+    c.pos = 0.0; c.dur = 2.0; c.in = 0.0;
+    c.text.text = QStringLiteral("interessante"); // estilo que sobreviveria
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    QString all = cmd.join(QLatin1Char(' '));
+    QVERIFY2(!all.contains(QStringLiteral("pierrot-text-")),
+             qPrintable(QStringLiteral("bake de texto ganhou camada de texto: %1").arg(all)));
+    QVERIFY2(!all.contains(QStringLiteral("overlay=0:0:eval=frame")),
+             qPrintable(QStringLiteral("bake de texto ganhou overlay de texto: %1").arg(all)));
+
+    // (b) CONTROLE: mesma mídia SEM caminho de bake → o texto anexado tem que
+    // aparecer (senão a asserção (a) seria vazia).
+    p.media[0].filePath = QStringLiteral("/fake/video/comum.mp4");
+    error.clear();
+    cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    all = cmd.join(QLatin1Char(' '));
+    QVERIFY2(all.contains(QStringLiteral("pierrot-text-")),
+             qPrintable(QStringLiteral("controle: mídia comum perdeu o texto: %1").arg(all)));
+}
+
+// Contenção de threads no grafo (medido em14/12): o default do ffmpeg cria
+// `núcleos` threads POR FILTRO — com ~46 filtros em16 núcleos são ~533 fios
+// em `futex` e o processo viva-lota (saída parada,0 I/O): foi o travamento do
+// Segmento1 e o render a92 °C. Mesmo comando: default → timeout aos300 s;
+// -filter_threads 4 →68,6 s;8 →53,8 s;12 →49,8 s. Rede: o comando tem que
+// limitar as threads de filtro (teto8) antes dos inputs.
+void TestExporter::comandoLimitaThreadsDeFiltro() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 4.0;
+    p.media.append(m);
+    Clip c;
+    c.id = QStringLiteral("v1");
+    c.mediaId = QStringLiteral("m1");
+    c.pos = 0.0; c.dur = 2.0; c.in = 0.0;
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+
+    const int iT = cmd.indexOf(QStringLiteral("-filter_threads"));
+    const int iC = cmd.indexOf(QStringLiteral("-filter_complex_threads"));
+    QVERIFY2(iT > 0 && iC > 0,
+             qPrintable(QStringLiteral("sem limite de threads de filtro: %1")
+                            .arg(cmd.join(QLatin1Char(' ')))));
+    // Antes dos inputs (opção global) e com teto8.
+    QVERIFY2(iT < cmd.indexOf(QStringLiteral("-i")),
+             qPrintable(QStringLiteral("limite depois dos inputs: %1")
+                            .arg(cmd.join(QLatin1Char(' ')))));
+    const int n = cmd.value(iT + 1).toInt();
+    QVERIFY2(n >= 2 && n <= 8,
+             qPrintable(QStringLiteral("threads fora da faixa2..8: %1").arg(n)));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de

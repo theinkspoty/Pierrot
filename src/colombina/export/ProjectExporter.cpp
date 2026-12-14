@@ -30,6 +30,7 @@
 #include <QTemporaryFile>
 #include <QProcess>
 #include <QSettings>
+#include <QThread>
 
 #include <algorithm>
 #include <climits>
@@ -432,6 +433,19 @@ QStringList ProjectExporter::buildCommand(const Project& project,
 
     args << "-y" << "-hide_banner" << "-loglevel" << "info";
 
+    // Teto de threads POR FILTRO. O default do ffmpeg cria `núcleos` threads
+    // para cada filtro fatiado: num grafo de ~46 filtros em máquina de16
+    // núcleos são ~533 fios disputando `futex` — o processo viva-lota, a
+    // saída para de crescer e o render congela (medido em14/12: Segmento1
+    // sem I/O com533 fios dormindo; o mesmo comando com -filter_threads 4
+    // completou em68,6 s, com8 em53,8 s, com12 em49,8 s, e o default deu
+    // timeout aos300 s). O teto é8 (folga: o limiar de contenção fica entre
+    // ~400 e~500 fios); em máquina de poucos núcleos usa o que houver.
+    const int filtThreads =
+        std::max(2, std::min(8, QThread::idealThreadCount()));
+    args << "-filter_threads" << QString::number(filtThreads)
+         << "-filter_complex_threads" << QString::number(filtThreads);
+
     // GPU para encode por hardware (Configurações → Encode acelerado).
     // VAAPI: -vaapi_device é opção de INPUT e precisa vir antes do primeiro -i.
     // NVENC: -gpu vai junto do encoder (mais abaixo). Só áudio: sem GPU de vídeo.
@@ -663,6 +677,16 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 || (v.m && isImageFile(v.m->filePath))
                 || (v.m && (v.m->filePath.contains(QLatin1String("/lainka/lainka_"))
                             || v.m->filePath.contains(QLatin1String("/ofx/ofx_"))));
+            // Bake pré-renderizado (LAINKA/OFX): o arquivo já contém o
+            // resultado final — no caso de clipe de TEXTO, já contém os glifos
+            // (o ExportDialog troca o mediaId pelo .mov e limpa o isText).
+            // Se o textStyle sobreviver, o bloco de texto anexado desenha o
+            // texto OUTRA VEZ por cima do bake = réplica visível atrás da
+            // fonte (relato do dono em14/12; o preview não cai nisso → era
+            // paridade, só no render). Bakes nunca têm texto anexado.
+            const bool ehBake = v.m != nullptr
+                && (v.m->filePath.contains(QLatin1String("/lainka/lainka_"))
+                    || v.m->filePath.contains(QLatin1String("/ofx/ofx_")));
             bool premultiplied = false;
             const QString scaleExpr = kfExpr(v.c->kfScale, v.c->scale, pos);
             const QString rotExpr = kfExpr(v.c->kfRotation, v.c->rotation, pos);
@@ -786,7 +810,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             // preview e dos bakes) composto por `overlay` no mesmo ponto.
             // Apenas clipes de MÍDIA com texto anexado — clipes de texto
             // independentes já entram como PNG no input loop.
-            if (v.m != nullptr && !project.textStyleFor(*v.c)->isEmpty()) {
+            if (v.m != nullptr && !ehBake && !project.textStyleFor(*v.c)->isEmpty()) {
                 const TextStyle& st = *project.textStyleFor(*v.c);
                 QImage img = renderTextImage(st, W, H);
                 QTemporaryFile tmp;

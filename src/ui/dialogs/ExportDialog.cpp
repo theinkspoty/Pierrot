@@ -423,6 +423,14 @@ void ExportDialog::startExport() {
                             // renderizados — sem isText, o buildCommand usa o
                             // caminho de mídia (que lê o .mov pré-renderizado).
                             c.isText = false;
+                            // O estilo também precisa morrer aqui: se ele
+                            // sobreviver, o bloco de "texto anexado à mídia"
+                            // do buildCommand desenha o texto OUTRA VEZ por
+                            // cima do bake — réplica visível atrás da fonte
+                            // no render (o preview não cai nisso → paridade,
+                            // relato do dono em14/12).
+                            c.text = TextStyle{};
+                            c.textResourceId.clear();
                             // O arquivo pré-renderizado começa do frame correto.
                             c.in = 0.0;
                             m_tempFiles.append(tmpPath);
@@ -490,6 +498,11 @@ void ExportDialog::startExport() {
                             // L6: o bake do TEXTO já contém os glifos — sem
                             // isText o buildCommand lê o .mov pré-renderizado.
                             c.isText = false;
+                            // Mesmo motivo do bloco LAINKA: sem limpar o
+                            // estilo, o texto sairia desenhado em cima do bake
+                            // (réplica atrás da fonte só no render).
+                            c.text = TextStyle{};
+                            c.textResourceId.clear();
                             c.in = 0.0;
                             m_tempFiles.append(tmpPath);
                         }

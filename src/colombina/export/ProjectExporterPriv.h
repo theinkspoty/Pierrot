@@ -468,21 +468,16 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                     ((i == 1) && (i + 1 >= ks.size())) ? 0.5 : 1.0;
                 const double c1 = a.value + m0 * span * iso / 3.0;
                 const double c2 = v - m3 * span * iso / 3.0;
-                // `^` vira pow() no avaliador do ffmpeg — cerca de20× uma
-                // multiplicação. kfExpr alimenta também o `geq` da opacidade,
-                // que é avaliado POR PIXEL: medido14/12, a forma com potência
-                // custa124 ms/quadro em1080p contra ~30 ms com multiplicação
-                // (o render do dono ficou lento e a CPU a92 °C). A curva é a
-                // mesma: ((1-f)*(1-f)*(1-f)) ≡ (1-f)^3.
-                const QString u = QStringLiteral("(1-(%1))").arg(f);
-                seg = QString("%1*%1*%1*%2 + 3*%1*%1*(%3)*%4"
-                              " + 3*%1*(%3)*(%3)*%5 + (%3)*(%3)*(%3)*%6")
-                          .arg(u)
-                          .arg(num(pv))
-                          .arg(f)
-                          .arg(num(c1))
-                          .arg(num(c2))
-                          .arg(num(v));
+                // Nota (14/12): testou-se trocar `^` por multiplicação para
+                // baratear o `geq` (avalia por pixel). A medição não mostrou
+                // ganho (109 vs126 ms — ruído) e a forma inline REPETE a razão
+                //3–4 vezes por termo, o que DOBROU o tamanho do graph
+                // (escala mediana1464 →3664 caracteres, +6402 literais no
+                // comando). Mantém-se a potência: expressão curta e sem perda
+                // medida.
+                seg = QString("(1-(%1))^3*%2 + 3*(1-(%1))^2*(%1)*%3"
+                              " + 3*(1-(%1))*(%1)^2*%4 + (%1)^3*%5")
+                          .arg(f).arg(num(pv)).arg(num(c1)).arg(num(c2)).arg(num(v));
             } else if (mode == KfBezier || mode == KfElastic || mode == KfBounce
                        || mode == KfBack) {
                 // Bezier paramétrico e easings (elastic/bounce/back) não têm
