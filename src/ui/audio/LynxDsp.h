@@ -34,7 +34,7 @@ private:
         float g = 0.5f;
         void setup(int length, float coeff) {
             len = length < 1 ? 1 : length;
-            buf.assign(size_t(len), 0.0f);
+            buf = QVector<float>(size_t(len), 0.0f);
             pos = 0;
             g = coeff;
         }
@@ -51,7 +51,7 @@ private:
         int pos = 0;
         void setup(int length) {
             len = length < 1 ? 1 : length;
-            buf.assign(size_t(len), 0.0f);
+            buf = QVector<float>(size_t(len), 0.0f);
             pos = 0;
         }
         inline float read() const noexcept { return buf[size_t(pos)]; }

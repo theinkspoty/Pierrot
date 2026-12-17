@@ -131,12 +131,12 @@ void PitchShiftGranular::setup(double cents, double mix) {
     // Histórico: o grão pode ler até ratio× o próprio comprimento.
     const int need = int(double(grainLen_) * std::max(1.0, ratio_)) + 64;
     histLen_ = std::min(kHistMax, std::max(grainLen_ * 2, need));
-    histL_.assign(size_t(histLen_), 0.0f);
-    histR_.assign(size_t(histLen_), 0.0f);
+    histL_ = QVector<float>(size_t(histLen_), 0.0f);
+    histR_ = QVector<float>(size_t(histLen_), 0.0f);
     histW_ = 0;
 
     // Janela seno² (zero nas pontas do grão → sem costura).
-    win_.assign(size_t(grainLen_) + 1, 0.0f);
+    win_ = QVector<float>(size_t(grainLen_) + 1, 0.0f);
     for (int i = 0; i <= grainLen_; ++i) {
         const double ph = double(i) / double(grainLen_);
         const double w = std::sin(M_PI * ph);
