@@ -4,8 +4,8 @@
   <br><br>
   <img src="imagens/pierrot-icov9.png" alt="Pierrot" width="140">
 
-  # Pierrot
-  **0.9 alpha**
+  # Pierrot0.9 alpha
+  **Aurora update**
 
   Editor de vídeo simples para Linux — workflow rápido, sem complexidade.
 
@@ -112,19 +112,26 @@ features.
   de cor/timecode.
 - **Blender** — o HUD de transformação do canvas Mesa.
 
-### Inspirados em hardware
+### Efeitos
 
-Os efeitos retrô do pacote **Aurora** emulam aparelhos e padrões reais de
-videogame e televisão — os nomes dos parâmetros são os dos artefatos do
-aparelho:
+**Efeitos nativos.** Efeitos que eu tinha desenvolvido para o **Vegas**
+como `.ofx` e que agora são **nativos** no Pierrot — feitos para aumentar a
+velocidade do meu trabalho: tudo acontece dentro do editor, sem exportar
+para processar em outro programa.
+
+**Inspirados em hardware.** Os efeitos retrô do pacote **Aurora** emulam
+aparelhos e padrões reais de videogame e televisão — os nomes dos
+parâmetros são os dos artefatos do aparelho:
 
 - **Videofita VHS** (`VHS Simulator`, Ideia #24) — o que um **aparelho de VHS**
   faz com o sinal: chave de cabeça (*head switch*), *tracking*, *wow & flutter*,
   *bleed*, *dropout* e OSD — é de lá que vem a cara suja do efeito (os nomes
   dos controles são os dos artefatos: `vhsHeadSwitch`, `vhsTracking`,
   `vhsWow`, `vhsBleed`, `vhsDropout`, `vhsOsd`);
-- **Nintendo Game Boy** (Ideia #33) — paleta e resolução do handheld;
-- **PlayStation 1** (Ideia #30) — resolução e filtragem da primeira PlayStation;
+- **Nintendo Game Boy** (Ideia #33) — a paleta de tons e a intensidade do
+  handheld (`gbPalette`, `gbAmount`);
+- **PlayStation 1** (Ideia #30) — quantização de cor de3 a8 bits e
+  dithering (`psxBits`, `psxDither`), como a primeira PlayStation fazia;
 - **Televisão 480i** (`Interlacing`, Ideia #32) — campo entrelaçado do SD/CRT.
 
 ### Estudos que moldaram decisões técnicas
@@ -178,17 +185,28 @@ não estas peças): IS-PRT-003.
 ### Execução de renderização — Capstano
 
 O **Capstano** (`src/colombina/export/Capstano.*`) é o **dono único do
-ffmpeg** — um só `QProcess`, criado uma vez e reutilizado em toda
-exportação. O nome vem do **capstan do videocassete**, e a mesma origem de
-hardware está em outras partes do projeto: transporte preciso e controlado.
+ffmpeg** no Pierrot: um só `QProcess` por aplicação, criado uma vez e
+reutilizado em toda exportação — é ele que executa os comandos montados
+pelo `buildCommand`.
 
-| Videocassete | Capstano |
-|---|---|
-| **Capstan + rolo de pressão** — puxa a fita em velocidade precisa e constante | executa os comandos do `buildCommand` com cadência controlada |
-| **Transporte único** — só o mecanismo move a fita | **dono único do ffmpeg**: nenhum outro ponto cria processo; parada e reinício passam por ele |
-| **STOP controlado** — para sem danificar a fita | watchdog de8 GB no log; cancelamento **preserva os segmentos já gravados** |
-| **Contador de fita** — mostra onde a fita está | log por segmento: `Segmento N/15 (início → fim)`, `… concluído`, `EXIT=` |
-| **Retomada** — a fita continua de onde parou | `já gravado — pulado`: render interrompido segue sem reprocessar |
+O nome vem do **transporte de um VCR (videocassete)**: no playback, a
+velocidade da fita é definida só pelo capstan — eixo com rolo de pressão,
+servo travado na fase da trilha de controle (um pulso por quadro). É a
+mesma posição no sistema: **um único ponto detém o processo**.
+
+Papéis:
+
+- **propriedade do processo**: nenhum outro ponto do código cria ffmpeg;
+  parada e reinício passam por ele;
+- **parada controlada**: watchdog de8 GB com registro no log e cancelamento
+  que **preserva os segmentos já gravados**;
+- **log por segmento**: `Segmento N/15 (início → fim)`,
+  `Segmento N/15 concluído` e o resumo `já gravado — pulado` quando o
+  segmento já existe — é o que permite **retomar** um render interrompido
+  sem reprocessar o que já está pronto (15 segmentos por render no projeto
+  de referência);
+- **interface única de erro**: a saída do ffmpeg vira linhas no log do
+  diálogo de exportação, com o `EXIT=` no fim de cada execução.
 
 ## Licença
 
