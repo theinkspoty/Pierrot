@@ -134,9 +134,26 @@ aparelho:
 
 O **Laartman** (`src/laartman/`) é o motor de codecs do Pierrot: `Decoder`,
 `FFmpegDecoder`, `Demuxer` e `PacketReader`, organizados em **camadas L0–L3**,
-com **VAAPI em execução**. Desde a reestruturação v0.4 ele **só decodifica** —
-pool, prefetch e escolha de qualidade são política do Pierrot
-(`Colombina`, L4). O contrato de hoje:
+com **VAAPI em execução**. **Versão atual: v0.5** (registrada em
+`PIERROT_LAARTMAN_VERSION`, `src/version.h`) — a anterior foi v0.4, o
+congelamento das camadas L0–L3.
+
+Desde o congelamento ele **só decodifica** — pool, prefetch e escolha de
+qualidade são política do Pierrot (`Colombina`, L4). **v0.5 foi uma revisão
+pontual dentro do congelamento** (a superfície `Decoder.h` não mudou — teste
+`facadeHeaderExposesNoOwnership`), com duas correções:
+
+- **VAAPI em runtime**: ligar/desligar "Decodificação por hardware" nas
+  Configurações passou a valer **sem reiniciar** o app — decoders já abertos
+  mantêm o que negociaram no `open()`, novos opens obedecem, e reativar limpa
+  o auto-cura (`s_hwBroken`), então um driver problemático não vira saída
+  permanente;
+- **Peaks de áudio por bucket** (`frameBuckets()`): o min/máx passou a ser
+  acumulado por amostra em cada bucket — a waveform ficou **contínua** (antes
+  era a "penteira" com buracos entre frames) e o autogain (percentil p95)
+  calcula sobre dado honesto.
+
+Contrato mantido desde v0.4:
 
 - fachada pública `Decoder` congelada (L3): sem posse/lease/política no header;
 - **contrato de leitura substituível** (`MediaReader`) e **desfecho tipado**
@@ -150,8 +167,9 @@ pool, prefetch e escolha de qualidade são política do Pierrot
   decodificada.
 
 Cobertura medida: `tst_decoder_api`, `tst_packetreader`, `tst_errorconceal` e
-`tst_realmedia` —4 das24 suítes da suíte `ctest`. Pendência conhecida no
-roadmap: **Laartman Express**, a biblioteca separada (IS-PRT-003).
+`tst_realmedia` —4 das24 suítes da suíte `ctest`. A próxima virada grande do
+roadmap é a **Laartman Express** (biblioteca separada — muda o embasamento,
+não estas peças): IS-PRT-003.
 
 ### Execução de renderização — Capstano
 

@@ -18,7 +18,7 @@ de opacidade (36,2 s e 533,7 s), confirmados como intencionais em 14/12.
 | IS-PRT-000 | [Apresentação](00-Apresentação.md) | Política de origem, componentes, princípios, resultado de referência, estado | Concluído |
 | IS-PRT-001 | [Arquitetura](01-Arquitetura.md) | Organização do Pierrot: camadas, módulos, fluxos, invariantes, números | Concluído |
 | IS-PRT-002 | Colombina | Domínio e modelo de dados: `Project`, `Track`, `Clip`, `MesaComposition`, semântica de tempo | Em elaboração |
-| IS-PRT-003 | Laartman | Motor de codecs: contrato `Decoder`, camadas L0–L3, VAAPI em execução, forma de onda | Em elaboração |
+| IS-PRT-003 | Laartman | Motor de codecs **v0.5**: contrato `Decoder`, camadas L0–L3 congeladas, VAAPI em runtime, peaks de áudio por bucket (waveform contínua) | Em elaboração |
 | IS-PRT-004 | Mesa | Composição 2D/3D: câmera, máscaras, bandas de exportação | Em elaboração |
 | IS-PRT-005 | Capstano | Processo ffmpeg único: propriedade do processo, parada controlada, log por segmento (`Segmento N/15 … concluído`) | Em elaboração |
 | IS-PRT-006 | Segmentação | Janelamento temporal, garantia K ≤ N, re-base de keyframes, retomada (`já gravado — pulado`) — em produção: 15 segmentos por render | Em elaboração |
