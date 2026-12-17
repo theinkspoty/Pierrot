@@ -25,7 +25,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral(" px"), QStringLiteral(" px") },
         { QStringLiteral(" s"), QStringLiteral(" s") },
         { QStringLiteral(" °"), QStringLiteral(" °") },
-        { QStringLiteral(" — Protótipo 4<br>Motores: <b>Colombina</b> v"), QStringLiteral(" — Prototype 4<br>Engines: <b>Colombina</b> v") },
+        { QStringLiteral(" — alfa<br>Motores: <b>Colombina</b> v"), QStringLiteral(" — alpha<br>Engines: <b>Colombina</b> v") },
         { QStringLiteral("%1 (cópia)"), QStringLiteral("%1 (copy)") },
         { QStringLiteral("%1 *"), QStringLiteral("%1 *") },
         { QStringLiteral("%1 itens"), QStringLiteral("%1 items") },

@@ -508,7 +508,7 @@ void MainWindow::createActions() {
             tr("<b>Pierrot</b> — editor de vídeo de código aberto<br>"
                "Versão ") +
             QString::fromLatin1(PIERROT_VERSION) +
-            tr(" — Protótipo 4<br>"
+            tr(" — alfa<br>"
                "Motores: <b>Colombina</b> v" PIERROT_COLOMBINA_VERSION
                " (kernel) · <b>Laartman</b> v" PIERROT_LAARTMAN_VERSION
                " (codecs)<br><br>"
@@ -532,7 +532,9 @@ void MainWindow::createActions() {
                "configurações e o visual de cor/timecode.</li>"
                "<li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li>"
                "</ul>"
-               "<a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a>"));
+               "<a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a>"
+               "<br>YouTube: <a href='https://www.youtube.com/@Inkspoty'>"
+               "youtube.com/@Inkspoty</a>"));
         box.setTextInteractionFlags(Qt::TextBrowserInteraction);
         box.exec();
     });
