@@ -99,6 +99,10 @@ Pierrot é inspirado em **2 programas**: **Sony Vegas 8** e **Final Cut Express
 2003** — totalmente escrito pra Linux, para uso pessoal, baseado nas ferramentas
 que eu acho úteis.
 
+As referências desta seção foram estudadas para **entender como um editor de
+vídeo funciona** — nada foi copiado. O Pierrot é escrito do zero, sob GPL-3.0;
+o crédito é pela ideia, não por código.
+
 Agradecimentos especiais a **Gumduck**, por ajudar a desenvolver o áudio e
 features.
 
@@ -174,21 +178,17 @@ não estas peças): IS-PRT-003.
 ### Execução de renderização — Capstano
 
 O **Capstano** (`src/colombina/export/Capstano.*`) é o **dono único do
-ffmpeg** no Pierrot: um só `QProcess` por aplicação, criado uma vez e
-reutilizado em toda exportação — é ele que executa os comandos montados pelo
-`buildCommand`. Papéis:
+ffmpeg** — um só `QProcess`, criado uma vez e reutilizado em toda
+exportação. O nome vem do **capstan do videocassete**, e a mesma origem de
+hardware está em outras partes do projeto: transporte preciso e controlado.
 
-- **propriedade do processo**: nenhum outro ponto do código cria ffmpeg;
-  parada e reinício passam por ele;
-- **parada controlada**: watchdog de8 GB com registro no log e cancelamento
-  que **preserva os segmentos já gravados**;
-- **log por segmento**: `Segmento N/15 (início → fim)`,
-  `Segmento N/15 concluído` e o resumo `já gravado — pulado` quando o
-  segmento já existe — é o que permite **retomar** um render interrompido
-  sem reprocessar o que já está pronto (15 segmentos por render no projeto
-  de referência);
-- **interface única de erro**: a saída do ffmpeg vira linhas no log do
-  diálogo de exportação, com o `EXIT=` no fim de cada execução.
+| Videocassete | Capstano |
+|---|---|
+| **Capstan + rolo de pressão** — puxa a fita em velocidade precisa e constante | executa os comandos do `buildCommand` com cadência controlada |
+| **Transporte único** — só o mecanismo move a fita | **dono único do ffmpeg**: nenhum outro ponto cria processo; parada e reinício passam por ele |
+| **STOP controlado** — para sem danificar a fita | watchdog de8 GB no log; cancelamento **preserva os segmentos já gravados** |
+| **Contador de fita** — mostra onde a fita está | log por segmento: `Segmento N/15 (início → fim)`, `… concluído`, `EXIT=` |
+| **Retomada** — a fita continua de onde parou | `já gravado — pulado`: render interrompido segue sem reprocessar |
 
 ## Licença
 
