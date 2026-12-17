@@ -37,7 +37,7 @@ double rms(const std::vector<int16_t>& buf) {
 // aproximado para um seno puro).
 double estFreq(const std::vector<int16_t>& buf, double fs) {
     int zc = 0;
-    for (size_t i = 1; i < buf.size(); i += 2) {
+    for (size_t i = 2; i < buf.size(); i += 2) {
         if (buf[i - 2] < 0 && buf[i] >= 0) ++zc;
     }
     const double seconds = double(buf.size() / 2) / fs;
