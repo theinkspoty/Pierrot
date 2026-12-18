@@ -4,7 +4,7 @@
   <br><br>
   <img src="imagens/pierrot-icov9.png" alt="Pierrot" width="140">
 
-  # Pierrot0.9 alpha
+  # Pierrot v0.9.1 alpha
   **Aurora update**
 
   Editor de vídeo simples para Linux — workflow rápido, sem complexidade.
