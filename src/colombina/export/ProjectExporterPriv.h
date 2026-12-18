@@ -279,6 +279,15 @@ QString num(double v) {
     return QString::number(v, 'f', 3);
 }
 
+// Precisão para VALORES de keyframe nas expressões de kfExpr (escala, pan,
+// volume…). `num()` (3 casas) colapsava o fundo de uma curva Bezier/easing
+// em segmentos de inclinação ZERO (`0.658+(0.658-0.658)*…`): o zoom
+// congelava ~8 quadros no meio da animação (probe-zoom-frames, 17/12).
+// Tempos das janelas continuam em num()/numFloor3/numCeil3 (1 ms basta).
+QString numV(double v) {
+    return QString::number(v, 'f', 6);
+}
+
 // Janelas de `enable` arredondadas PRA FORA — piso no início, teto no fim.
 // `num()` (3 casas) arredondava pra CIMA na fronteira do corte e o frame do
 // corte ficava sem camada nenhuma: o clipe de entrada desativado
@@ -409,7 +418,7 @@ constexpr double kPi = 3.14159265358979323846;
 // `offset`. Suave = Catmull-Rom; bezier = handles manuais (mesmo cálculo do
 // preview, em Project.h::kfValue).
 QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
-    if (keys.isEmpty()) return num(base);
+    if (keys.isEmpty()) return numV(base);
     // Ordena por tempo: keyframes fora de ordem geram uma expressão malformada
     // (o ffmpeg falha no setup do filtro com erro "filter graph").
     QVector<Keyframe> sorted = keys;
@@ -436,9 +445,9 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
     const QString t0Ceil = numCeil3(offset + ks[0].time);
     QString e = QString("if(lt(t,%1),%2,if(lte(t,%3),%4")
                     .arg(t0Floor)
-                    .arg(num(base))
+                    .arg(numV(base))
                     .arg(t0Ceil)
-                    .arg(num(ks[0].value));
+                    .arg(numV(ks[0].value));
     double pt = offset + ks[0].time;
     double pv = ks[0].value;
     for (int i = 1; i < ks.size(); ++i) {
@@ -447,12 +456,12 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
         const double span = t - pt;
         QString seg;
         if (span <= 1e-9) {
-            seg = num(v);
+            seg = numV(v);
         } else {
             const int mode = ks[i - 1].interp;
             const QString f = QString("(t-%1)/%2").arg(num(pt)).arg(num(span));
             if (mode == KfStep) {
-                seg = num(pv);
+                seg = numV(pv);
             } else if (mode == KfSmooth) {
                 const Keyframe& a = ks[i - 1];
                 const Keyframe& b = ks[i];
@@ -477,7 +486,8 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                 // medida.
                 seg = QString("(1-(%1))^3*%2 + 3*(1-(%1))^2*(%1)*%3"
                               " + 3*(1-(%1))*(%1)^2*%4 + (%1)^3*%5")
-                          .arg(f).arg(num(pv)).arg(num(c1)).arg(num(c2)).arg(num(v));
+                          .arg(f).arg(numV(pv)).arg(numV(c1)).arg(numV(c2))
+                          .arg(numV(v));
             } else if (mode == KfBezier || mode == KfElastic || mode == KfBounce
                        || mode == KfBack) {
                 // Bezier paramétrico e easings (elastic/bounce/back) não têm
@@ -487,6 +497,8 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                 // 1,81% da faixa (≈9 px num pan de500 px — visível contra o
                 // preview em double); N=32 → 0,27% (6,7× menor). Custo:
                 // expressão ~2,7× maior — irrelevante para o grafo.
+                // Valores em numV (6 casas): com num() (3) o fundo da curva
+                // virava `a+(a-a)*…` = rampa plana = zoom congelado.
                 constexpr int N = 32;
                 QVector<double> kts(N + 1), kvs(N + 1);
                 for (int s = 0; s <= N; ++s) {
@@ -494,27 +506,32 @@ QString kfExpr(const QVector<Keyframe>& keys, double base, double offset) {
                     kvs[s] = kfValue(sorted, base, kts[s]);
                 }
                 QString sub = QString("%1 + (%2-%1)*(t-%3)/%4")
-                                  .arg(num(kvs[N - 1])).arg(num(kvs[N]))
-                                  .arg(num(offset + kts[N - 1])).arg(num(kts[N] - kts[N - 1]));
+                                  .arg(numV(kvs[N - 1])).arg(numV(kvs[N]))
+                                  .arg(num(offset + kts[N - 1]))
+                                  .arg(num(kts[N] - kts[N - 1]));
                 for (int s = N - 1; s >= 1; --s) {
-                    const QString lin = QString("%1 + (%2-%1)*(t-%3)/%4")
-                                            .arg(num(kvs[s - 1])).arg(num(kvs[s]))
-                                            .arg(num(offset + kts[s - 1]))
-                                            .arg(num(kts[s] - kts[s - 1]));
+                    const QString lin =
+                        QString("%1 + (%2-%1)*(t-%3)/%4")
+                            .arg(numV(kvs[s - 1])).arg(numV(kvs[s]))
+                            .arg(num(offset + kts[s - 1]))
+                            .arg(num(kts[s] - kts[s - 1]));
                     sub = QString("if(lte(t,%1),%2,%3)")
                               .arg(num(offset + kts[s])).arg(lin).arg(sub);
                 }
                 seg = sub;
             } else {
-                const double m = (v - pv) / span;
-                seg = QString("%1+%2*(t-%3)").arg(num(pv)).arg(num(m)).arg(num(pt));
+                // Forma com delta explícito (não slope arredondado): um
+                // `m` minúsculo virava "0.000" com num() e travava o trecho.
+                seg = QString("%1+(%2-%1)*(t-%3)/%4")
+                          .arg(numV(pv)).arg(numV(v)).arg(num(pt))
+                          .arg(num(span));
             }
         }
         e += QString(",if(lte(t,%1),%2").arg(num(t)).arg(seg);
         pt = t;
         pv = v;
     }
-    e += QString(",%1").arg(num(pv));
+    e += QString(",%1").arg(numV(pv));
     e += QString(ks.size() + 1, QLatin1Char(')'));
     return e;
 }
