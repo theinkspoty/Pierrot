@@ -464,6 +464,8 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     // de sempre, com custo idêntico ao atual. Medição da linha de base em
     // ~/Pierrot-medicoes/relatorios/suavidade-baseline-20261217.md
     // (congelados22,1%→4,5%; bordas no zoom4,405→3,117 = −29%).
+    // PRONTO (não aplicado): Fase1.1 do plano "igualar-render-ao-preview" —
+    // RFPS×4 + tmix=frames=4; entrou por último na fila por custo (×4).
     const auto motionKf = [](const QVector<Keyframe>& k) { return k.size() >= 2; };
     const auto motionTrans = [](const QString& t) {
         return t == QStringLiteral("slide") || t.startsWith(QStringLiteral("wipe"))
@@ -488,6 +490,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                    && s.format != ExportSettings::GIF;
     // RFPS = taxa das cadeias de vídeo. Com suavização é2× o fps do projeto;
     // a volta para FPS acontece no tblend final (fps=FPS).
+    // (Fase1.1 pré-pronta: trocar para FPS*4 + tmix — só com aval, custo×4.)
     const int RFPS = smoothMotion ? FPS * 2 : FPS;
 
     // Input 0: background color. Then video clips, then audio clips.
@@ -1749,6 +1752,8 @@ QStringList ProjectExporter::buildCommand(const Project& project,
     // projeto (RFPS) e o tblend devolve a metade suavizada (borrão de
     // movimento + passos de posição2× mais finos) na taxa original.
     // Sem movimento animado (ou em GIF) o graph fica exatamente como antes.
+    // (Fase1.1 pré-pronta: trocar por tmix=frames=4:weights='1 1 1 1' junto
+    // com RFPS*4 — só com aval, custo×4.)
     if (smoothMotion)
         fc << QStringLiteral("[vout]tblend=all_mode=average,fps=%1[voutm]").arg(num(FPS));
     if (!fc.isEmpty()) {
