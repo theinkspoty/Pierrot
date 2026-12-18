@@ -458,6 +458,41 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             args << QStringLiteral("-vaapi_device") << hwDev.mid(6);
     }
 
+    // ── Suavização (A): render intermediário a2× a taxa do projeto e média
+    // de pares (tblend) no fim — motion blur e passos de posição2× mais
+    // finos. Só quando há MOVIMENTO animado: projeto parado mantém o caminho
+    // de sempre, com custo idêntico ao atual. Medição da linha de base em
+    // ~/Pierrot-medicoes/relatorios/suavidade-baseline-20261217.md
+    // (congelados22,1%→4,5%; bordas no zoom4,405→3,117 = −29%).
+    // PRONTO (não aplicado): Fase1.1 do plano "igualar-render-ao-preview" —
+    // RFPS×4 + tmix=frames=4; entrou por último na fila por custo (×4).
+    const auto motionKf = [](const QVector<Keyframe>& k) { return k.size() >= 2; };
+    const auto motionTrans = [](const QString& t) {
+        return t == QStringLiteral("slide") || t.startsWith(QStringLiteral("wipe"))
+               || t == QStringLiteral("zoom") || t == QStringLiteral("spin");
+    };
+    bool smoothMotion = false;
+    for (const VideoClipRef& v : vclips) {
+        const Clip* c = v.c;
+        if (motionKf(c->kfTx) || motionKf(c->kfTy) || motionKf(c->kfScale)
+            || motionKf(c->kfScaleX) || motionKf(c->kfScaleY) || motionKf(c->kfRotation)
+            || motionKf(c->kfAngle) || motionKf(c->kfAnchorX) || motionKf(c->kfAnchorY)
+            || motionKf(c->kfClipRotX)
+            || motionKf(c->kfClipRotY) || motionKf(c->kfClipZ) || motionKf(c->kfCropL)
+            || motionKf(c->kfCropR) || motionKf(c->kfCropT) || motionKf(c->kfCropB)
+            || motionTrans(c->transition.type)) {
+            smoothMotion = true;
+            break;
+        }
+    }
+    // GIF tem caminho próprio (paleta) e é pré-visualização: sem suavização.
+    smoothMotion = smoothMotion && !audioOnly && !vclips.isEmpty()
+                   && s.format != ExportSettings::GIF;
+    // RFPS = taxa das cadeias de vídeo. Com suavização é2× o fps do projeto;
+    // a volta para FPS acontece no tblend final (fps=FPS).
+    // (Fase1.1 pré-pronta: trocar para FPS*4 + tmix — só com aval, custo×4.)
+    const int RFPS = smoothMotion ? FPS * 2 : FPS;
+
     // Input 0: background color. Then video clips, then audio clips.
     // No modo transparente a cor de fundo precisa nascer já em rgba (com alfa 0)
     // — o `format=rgba` precisa estar DENTRO da entrada lavfi, senão a fonte
@@ -466,9 +501,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
         args << "-f" << "lavfi"
              << "-i" << (transparent
                              ? QString("color=c=black@0.0:s=%1x%2:r=%3:d=%4,format=rgba")
-                                   .arg(W).arg(H).arg(FPS).arg(num(total))
+                                   .arg(W).arg(H).arg(RFPS).arg(num(total))
                              : QString("color=c=black:s=%1x%2:r=%3:d=%4")
-                                   .arg(W).arg(H).arg(FPS).arg(num(total)));
+                                   .arg(W).arg(H).arg(RFPS).arg(num(total)));
 
     for (int i = 0; i < (int)vclips.size(); ++i) {
         if (audioOnly) break; // sem inputs de vídeo no export de só áudio
@@ -616,7 +651,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 QString chain =
                     QStringLiteral("[%1:v]fps=%2,settb=AVTB,setpts=(PTS-STARTPTS)+%3/TB,"
                                    "trim=duration=%4,format=rgba")
-                        .arg(inIdx).arg(FPS).arg(num(bStart)).arg(num(bDur + chainSlack));
+                        .arg(inIdx).arg(RFPS).arg(num(bStart)).arg(num(bDur + chainSlack));
                 chain += QStringLiteral(",premultiply=inplace=1");
                 if (W != project.width || H != project.height) {
                     // Resolução diferente da do projeto: contém + letterbox
@@ -627,14 +662,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                  "force_divisible_by=2,"
                                  "pad=%1:%2:(ow-iw)/2:(oh-ih)/2:color=black@0,"
                                  "fps=%3,format=rgba")
-                                 .arg(W).arg(H).arg(FPS);
+                                 .arg(W).arg(H).arg(RFPS);
                 }
                 chain += QStringLiteral(",unpremultiply=inplace=1,format=rgba");
                 if (v.trackOpacity < 1.0)
                     chain += QStringLiteral(",colorchannelmixer=aa=%1").arg(num(v.trackOpacity));
                 fc << chain + QStringLiteral("[%1]").arg(lbl);
                 if (v.blend == QStringLiteral("normal")) {
-                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
+                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame:format=rgb[%5]")
                                .arg(vout, lbl).arg(numFloor3(bStart)).arg(numCeil3(bEnd)).arg(outLbl);
                 } else {
                     const QString rs = QStringLiteral("rs%1").arg(n);
@@ -649,7 +684,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                .arg(rs, cs, v.blend, bs);
                     fc << QStringLiteral("[%1]setpts=PTS-STARTPTS+%2/TB[%3]")
                                .arg(bs).arg(num(bStart)).arg(pl);
-                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
+                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame:format=rgb[%5]")
                                .arg(vout, pl).arg(numFloor3(bStart)).arg(numCeil3(bEnd)).arg(outLbl);
                 }
                 vout = QStringLiteral("[%1]").arg(outLbl);
@@ -721,7 +756,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 // ficar ~N× mais rápida no render (so texto, onde há keyframes).
                 chain = QStringLiteral("[%1:v]fps=%2,settb=AVTB,setpts=(PTS-STARTPTS)/%3+%4/TB,"
                                        "trim=duration=%5,format=rgba")
-                            .arg(inIdx).arg(FPS).arg(num(speed)).arg(num(pos))
+                            .arg(inIdx).arg(RFPS).arg(num(speed)).arg(num(pos))
                             .arg(num(dur + chainSlack));
                 if (alphaMedia) {
                     chain += QStringLiteral(",premultiply=inplace=1");
@@ -734,7 +769,7 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     // e à banda Mesa), evitando desvio do image2.
                     chain = QStringLiteral("[%1:v]fps=%2,settb=AVTB,setpts=(PTS-STARTPTS)+%3/TB,"
                                            "trim=duration=%4")
-                                .arg(inIdx).arg(FPS).arg(num(pos)).arg(num(dur + chainSlack));
+                                .arg(inIdx).arg(RFPS).arg(num(pos)).arg(num(dur + chainSlack));
                 } else {
                     chain = QStringLiteral("[%1:v]setpts=(PTS-STARTPTS)/%2+%3/TB,trim=duration=%4")
                                 .arg(inIdx).arg(num(speed)).arg(num(pos))
@@ -763,13 +798,13 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                                  ",scale=%1:%2:force_original_aspect_ratio=decrease:"
                                  "force_divisible_by=2,"
                                  "pad=%1:%2:(ow-iw)/2:(oh-ih)/2:color=%3,fps=%4,format=rgba")
-                                 .arg(W).arg(H).arg(padColor).arg(FPS);
+                                 .arg(W).arg(H).arg(padColor).arg(RFPS);
                 } else {
                     chain += QStringLiteral(
                                  ",scale=%1:%2:force_original_aspect_ratio=decrease:"
                                  "force_divisible_by=2,"
                                  "pad=%1:%2:(ow-iw)/2:(oh-ih)/2:color=%3,fps=%4,format=rgba")
-                                 .arg(W).arg(H).arg(padColor).arg(FPS);
+                                 .arg(W).arg(H).arg(padColor).arg(RFPS);
                 }
             }
             fc << chain;
@@ -834,10 +869,10 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                     fc.last().append(QStringLiteral(
                         "[tx%1];[%2:v]fps=%3,settb=AVTB,setpts=(PTS-STARTPTS)/%4+%5/TB,"
                         "trim=duration=%6,format=rgba[tx%1t];[tx%1][tx%1t]"
-                        "overlay=0:0:eval=frame")
+                        "overlay=0:0:eval=frame:format=rgb")
                         .arg(inIdx)
                         .arg(txtIdx)
-                        .arg(FPS)
+                        .arg(RFPS)
                         .arg(num(speed))
                         .arg(num(pos))
                         .arg(num(dur + chainSlack)));
@@ -947,14 +982,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                         ++nCanvases;
                         args << "-f" << "lavfi"
                              << "-i" << QString("color=c=black@0.0:s=%1x%2:r=%3:d=%4,format=rgba")
-                                        .arg(cvW).arg(cvH).arg(FPS).arg(num(total));
+                                        .arg(cvW).arg(cvH).arg(RFPS).arg(num(total));
                         // Fecha a cadeia no `scale` ([pxN]) e compõe o conteúdo
                         // CENTRADO (main_w/overlay_w — `iw` NÃO existe no
                         // contexto do overlay, só pad); os `,` seguintes seguem
                         // encadeados na SAÍDA do overlay; o label final da
                         // cadeia fecha essa saída.
                         fc.last().append(QStringLiteral(
-                            "[px%1];[%2:v][px%3]overlay=x='(main_w-overlay_w)/2':y='(main_h-overlay_h)/2':eof_action=pass")
+                            "[px%1];[%2:v][px%3]overlay=x='(main_w-overlay_w)/2':y='(main_h-overlay_h)/2':eof_action=pass:format=rgb")
                             .arg(inIdx).arg(cvIdx).arg(inIdx));
                     }
                 } else {
@@ -1123,7 +1158,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 const double effectiveFps = (v.c->lainkaTargetFps > 0)
                     ? std::clamp((double)v.c->lainkaTargetFps, 1.0, pfps)
                     : pfps / std::max(1, v.c->lainkaSkip);
-                if (effectiveFps < pfps - 0.5)
+                // Com suavização a cadeia está a2× do fps do projeto (RFPS);
+                // comparar com RFPS mantém o stop-motion no alvo do projeto.
+                if (effectiveFps < RFPS - 0.5)
                     fc.last().append(QStringLiteral(",fps=fps=%1").arg(num(effectiveFps)));
 
                 if (v.c->lainkaJitterPos > 1e-6) {
@@ -1234,27 +1271,39 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             }
             const bool isSlide = !slideX.isEmpty() || !slideY.isEmpty();
             if (hasT) {
-                // S2/O1: nearest-even — o overlay arredonda x/y ao PAR medido
-                // (11,2→10 = degrau de2px enviesado p/ baixo); 2*floor((v+1)/2)
-                // escolhe o par MAIS PRÓXIMO → erro ≤1px, sem viés de atraso
-                // (medido em T18/E4 do Relatorio-Export-Sintomas).
-                QString x = QStringLiteral("2*floor((main_w/2-overlay_w/2+%1+1)/2)")
-                                .arg(txExpr);
-                QString y = QStringLiteral("2*floor((main_h/2-overlay_h/2+%1+1)/2)")
-                                .arg(tyExpr);
+                // S2/O1 (REVISADO em17/12/2026 — suavidade): com `format=rgb`
+                // no overlay, o normalize_xy do ffmpeg não mascara mais o bit
+                // de chroma (vf_overlay.c:89-94: chroma_sub=0 → a máscara é
+                // identidade) e a posição pode ser ÍMPAR. O arredondamento passa
+                // a ser do inteiro MAIS PRÓXIMO — floor(v+0.5), erro ≤0,5 px
+                // sem viés — em vez do par mais próximo (erro ≤1 px): o grão
+                // da animação cai de2 px para1 px. O nearest-even antigo
+                // (T18/E4 do Relatorio-Export-Sintomas) era contorno do
+                // arredondamento do próprio filtro; com format=rgb ele não
+                // existe mais. Medição: suavidade-baseline-20261217.md.
+                QString x = QStringLiteral("main_w/2-overlay_w/2+(%1)").arg(txExpr);
+                QString y = QStringLiteral("main_h/2-overlay_h/2+(%1)").arg(tyExpr);
                 if (!slideX.isEmpty()) x += slideX;
                 if (!slideY.isEmpty()) y += slideY;
-                fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
+                x = QStringLiteral("floor((%1)+0.5)").arg(x);
+                y = QStringLiteral("floor((%1)+0.5)").arg(y);
+                fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame:format=rgb[%7]")
                            .arg(vout, lbl, x, y).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
             } else if (v.blend == QStringLiteral("normal")) {
                 if (isSlide) {
-                    fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
-                               .arg(vout, lbl,
-                                    slideX.isEmpty() ? QStringLiteral("0") : slideX,
-                                    slideY.isEmpty() ? QStringLiteral("0") : slideY)
+                    // Mesmo arredondamento ao inteiro mais próximo do ramo
+                    // hasT (format=rgb — grão de1 px; ver nota acima).
+                    const QString sx = slideX.isEmpty()
+                        ? QStringLiteral("0")
+                        : QStringLiteral("floor((%1)+0.5)").arg(slideX);
+                    const QString sy = slideY.isEmpty()
+                        ? QStringLiteral("0")
+                        : QStringLiteral("floor((%1)+0.5)").arg(slideY);
+                    fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame:format=rgb[%7]")
+                               .arg(vout, lbl, sx, sy)
                                .arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 } else {
-                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
+                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame:format=rgb[%5]")
                                .arg(vout, lbl).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 }
             } else {
@@ -1271,13 +1320,17 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 fc << QStringLiteral("[%1]setpts=PTS-STARTPTS+%2/TB[%3]")
                            .arg(bs).arg(num(pos)).arg(pl);
                 if (isSlide) {
-                    fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame[%7]")
-                               .arg(vout, pl,
-                                    slideX.isEmpty() ? QStringLiteral("0") : slideX,
-                                    slideY.isEmpty() ? QStringLiteral("0") : slideY)
+                    const QString sx = slideX.isEmpty()
+                        ? QStringLiteral("0")
+                        : QStringLiteral("floor((%1)+0.5)").arg(slideX);
+                    const QString sy = slideY.isEmpty()
+                        ? QStringLiteral("0")
+                        : QStringLiteral("floor((%1)+0.5)").arg(slideY);
+                    fc << QStringLiteral("%1[%2]overlay=x='%3':y='%4':eof_action=pass:enable='between(t,%5,%6)':eval=frame:format=rgb[%7]")
+                               .arg(vout, pl, sx, sy)
                                .arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 } else {
-                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame[%5]")
+                    fc << QStringLiteral("%1[%2]overlay=0:0:eof_action=pass:enable='between(t,%3,%4)':eval=frame:format=rgb[%5]")
                                .arg(vout, pl).arg(numFloor3(pos)).arg(numCeil3(end)).arg(outLbl);
                 }
             }
@@ -1695,6 +1748,14 @@ QStringList ProjectExporter::buildCommand(const Project& project,
                 "[gbase2][gpal]paletteuse=dither=bayer:bayer_scale=5[gvout]");
         }
     }
+    // Suavização (A): média de pares — a composição chega a2× o fps do
+    // projeto (RFPS) e o tblend devolve a metade suavizada (borrão de
+    // movimento + passos de posição2× mais finos) na taxa original.
+    // Sem movimento animado (ou em GIF) o graph fica exatamente como antes.
+    // (Fase1.1 pré-pronta: trocar por tmix=frames=4:weights='1 1 1 1' junto
+    // com RFPS*4 — só com aval, custo×4.)
+    if (smoothMotion)
+        fc << QStringLiteral("[vout]tblend=all_mode=average,fps=%1[voutm]").arg(num(FPS));
     if (!fc.isEmpty()) {
         // Limite do Linux: MAX_ARG_STRLEN = 131072 bytes POR argumento.
         // Acima disso o exec falha com E2BIG e o QProcess NEM NASCE — o
@@ -1756,7 +1817,9 @@ QStringList ProjectExporter::buildCommand(const Project& project,
         return args;
     }
 
-    args << "-map" << (isGif ? QStringLiteral("[gvout]") : QStringLiteral("[vout]"));
+    // Com suavização o graph termina em [voutm] (tblend+fps); sem ela, em [vout].
+    const QString vmap = smoothMotion ? QStringLiteral("[voutm]") : QStringLiteral("[vout]");
+    args << "-map" << (isGif ? QStringLiteral("[gvout]") : vmap);
     if (!isGif && !aout.isEmpty()) args << "-map" << aout;
     else args << "-an";
 

@@ -17,7 +17,7 @@
 %global debug_package %{nil}
 
 Name:           pierrot
-Version:        0.8
+Version:        0.9
 Release:        1%{?dist}
 Summary:        Editor de vídeo estilo Vegas Pro para Linux
 
@@ -64,6 +64,10 @@ DESTDIR=%{buildroot} cmake --install build
 %{_datadir}/icons/hicolor/scalable/apps/pierrot.svg
 
 %changelog
+* Fri Dec 18 2026 theinkspoty <theinkspoty@users.noreply.github.com> - 0.9-1
+- Pierrot 0.9 (Aurora): suavidade de render (render 2x + tblend, overlays
+  format=rgb com grão de 1 px, keyframes com 6 casas decimais), áudio
+  (fix Qt 6.4 e loop do tst_lynxdsp), README 0.9.
 * Tue Oct 20 2026 theinkspoty <theinkspoty@users.noreply.github.com> - 0.8-1
 - Pierrot 0.8: fechamento da transição Laartman v0.4 (motor de codecs só
   decode, PacketReader com contexto próprio, áudio em paralelo), memo de

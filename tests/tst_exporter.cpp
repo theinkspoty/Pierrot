@@ -48,6 +48,7 @@ private slots:
     void opacidadeAnimadaNoAlfaSemEq();
     void bakeDeTextoNaoDesenhaTextoEmCima();
     void comandoLimitaThreadsDeFiltro();
+    void bezierFundoNaoGelaEscala();
 };
 
 void TestExporter::emptyOutputPathFails() {
@@ -361,8 +362,9 @@ void TestExporter::audioEnvelopeBaseAndPanCenter() {
     const QString all = cmd.join(QLatin1Char(' '));
 
     // (1) base antes do 1º key COM PISO: lt(t,0.066) — o frame 0,0667 não
-    // pode cair no ramo da base (seria "resetado" por 1 frame).
-    QVERIFY2(all.contains(QStringLiteral("if(lt(t,0.066),1.000,")),
+    // pode cair no ramo da base (seria "resetado" por 1 frame). O valor é
+    // numV (6 casas, ver bezierFundoNaoGelaEscala); o TEMPO segue numFloor3.
+    QVERIFY2(all.contains(QStringLiteral("if(lt(t,0.066),1.000000,")),
              qPrintable(QStringLiteral("fronteira sem piso: %1").arg(all)));
     QVERIFY2(all.contains(QStringLiteral("if(lte(t,0.067),")),
              qPrintable(QStringLiteral("ramo V0 sem teto: %1").arg(all)));
@@ -1241,6 +1243,59 @@ void TestExporter::comandoLimitaThreadsDeFiltro() {
     const int n = cmd.value(iT + 1).toInt();
     QVERIFY2(n >= 2 && n <= 8,
              qPrintable(QStringLiteral("threads fora da faixa2..8: %1").arg(n)));
+}
+
+// Fundo da Bezier do zoom (clipe do render de suavidade): com num() de 3
+// casas as amostras N=32 colapsavam em `0.658+(0.658-0.658)*…` — rampa
+// plana = escala congelada ~8 quadros no meio da animação. numV (6 casas)
+// preserva a diferença entre amostras vizinhas e o slope nunca é zero.
+void TestExporter::bezierFundoNaoGelaEscala() {
+    Project p;
+    p.width = 1920; p.height = 1080; p.fps = 30.0;
+    p.addTrack(false);
+    MediaItem m;
+    m.id = QStringLiteral("m1");
+    m.filePath = QStringLiteral("/fake/v.mp4");
+    m.hasVideo = true;
+    m.width = 1920; m.height = 1080; m.fps = 30.0;
+    m.duration = 4.0;
+    p.media.append(m);
+
+    Clip c;
+    c.id = QStringLiteral("v1");
+    c.mediaId = QStringLiteral("m1");
+    c.pos = 0.0; c.dur = 3.0; c.in = 0.0;
+    c.scale = 0.6818181818181818;
+    Keyframe k0;
+    k0.time = 0.0;
+    k0.value = 0.913;
+    k0.interp = KfBezier;
+    k0.ox = 0.0;
+    k0.oy = -0.36572626394493235; // handle que afunda a curva em ~0.6577
+    Keyframe k1;
+    k1.time = 3.0;
+    k1.value = 0.6818181818181818;
+    k1.interp = KfLinear;
+    c.kfScale = {k0, k1};
+    p.videoTracks[0].clips.append(c);
+
+    ExportSettings s;
+    s.outputPath = QStringLiteral("/tmp/saida.mp4");
+    s.width = 1920; s.height = 1080; s.fps = 30;
+    QString error;
+    const QStringList cmd = ProjectExporter::buildCommand(p, s, &error);
+    QVERIFY2(!cmd.isEmpty(), qPrintable(error));
+    const QString all = cmd.join(QLatin1Char(' '));
+
+    // O padrão antigo (3 casas) sumiu dos valores da amostragem.
+    QVERIFY2(!all.contains(QStringLiteral("(0.658-0.658)")),
+             qPrintable(QStringLiteral("rampa plana voltou (num 3 casas): %1")
+                            .arg(all.left(500))));
+    // Amostras do fundo da curva ficam distintas em 6 casas.
+    QVERIFY2(all.contains(QStringLiteral("0.657716")),
+             qPrintable(QStringLiteral("sem amostra 0.657716 do fundo da "
+                                       "Bezier: %1")
+                            .arg(all.left(500))));
 }
 
 // QTEST_MAIN (QGuiApplication) e não APPLESS: buildCommand de um clipe de
