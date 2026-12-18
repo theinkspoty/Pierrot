@@ -1,5 +1,107 @@
 # Changelog
 
+## 0.9 alpha — Aurora update (2026-12-18)
+
+**41 commits desde o v0.8** — a maior atualização do projeto até aqui
+(PR #18 com31 commits +10 na main: versão, documentação, CI e suavidade).
+
+### Aurora — atualização visual (PR #18)
+
+- **Header estilo Vegas** — slider + menu no cabeçalho com **Vol/Pan**
+  integrados (4c0f90a); **preview compacto** com header fundido (8517800);
+  **minimizado estilo Vegas (36 px)** e **Slim Pass (A+B+C)** (cb1ad50).
+- **Mixer reformado em cards** com chip numerado (70e76d3,8517800) e
+  **Program Monitor em duas linhas** (70e76d3).
+- **Escala tipográfica**, tema sem valores hardcoded, **reforma Tier1**,
+  **block view** e **lanes** da timeline (37da223).
+- **Dock de efeitos em dois painéis** com arte da thumb (bec2d45) e
+  **miniaturas de preview dos efeitos (#23)** + **Slim D** (24d9b8f).
+- **Efeitos retrô completos**: **VHS Simulator** (#24, cd8caba) — head
+  switch, tracking, wow & flutter, bleed, dropout, OSD — + polimento §7
+  da aparência · **Nintendo Game Boy** (#33) e **Fantasma de Fósforo** (#36)
+  (8f96201) · **Televisão480i/Interlacing** (#32) e **PlayStation1** (#30,
+  quantização `psxBits`3–8 bits + dithering) (77089ca).
+- **Technicolor reformado** + mínimo do slider global (78898c6,4c0f90a);
+  **faixa selecionada branca** e fix de menus fechando com ação fantasma
+  (fbe8f75); **tooltip do ímã** coerente com o arraste magnético (1f9e547).
+- **Identidade**: banner do README, ícone novo `pierrot.png` + `.ico`
+  multi-tamanho com qrc atualizado (00cd0cf, cdad27e).
+
+### Renderização — Capstano e reparos do export
+
+- **Capstano (F1)** — dono único do ffmpeg: um só `QProcess` por
+  aplicação, **watchdog de8 GB** com cancelamento que **preserva segmentos
+  já gravados**, **log por segmento** (`Segmento N/15`) com retomada
+  (`já gravado — pulado`) e interface única de erro (`EXIT=`) (5bddf4a).
+- **Segmentação S3/F2 + F3** — export em segmentos com barra de
+  progresso, saneamento de PTS e **capa de áudio** (2de6870,5bddf4a);
+  fix do **E2BIG**: `-filter_complex` partido em pedaços de≤96 KB
+  (276 clipes =209 KB quebravam o `exec`).
+- **Motor único de texto** (a0d51a3) — texto sempre em PNG no export
+  (paridade preview×export), **opacidade no alfa** (não no fundo), folga
+  de cadeia e fim da **réplica dos5 textos** com bake (22bc344).
+- **Empilhamento por faixa, janelas `enable` para fora** e **hold no
+  preview** (f42fdf8) — cortes nas bordas não perdem mais camada.
+- **Teto de `-filter_threads=8` medido** (default: timeout300 s sem I/O;
+ 4→68,6 s ·8→53,8 s ·12→49,8 s). Fades em36,2 s e533,7 s confirmados
+  como intencionais (f1898ad).
+
+### Suavidade de render (branch `feature/suavidade`, no pacote da0.9)
+
+- **Motion blur no export (A)** — projetos **com animação** renderizam a
+  **2× a taxa do projeto** e voltam com **média de pares**
+  (`tblend=all_mode=average,fps=FPS`): borrão de movimento e passos de
+  posição2× mais finos. Custo:2× só onde há movimento (projeto parado =
+  caminho idêntico ao anterior).
+- **Grão de posição1 px (E'')** — os9 `overlay` recebem `format=rgb`
+  (o `normalize_xy` do ffmpeg não mascara mais o bit de chroma;
+  `vf_overlay.c:89-94`, ticket #7819) e a posição passa de nearest-even
+  (`2*floor`, erro≤1 px) para `floor(v+0.5)` (inteiro mais próximo,
+  erro≤0,5 px) — inclusive nos slides.
+- **`numV()` — precisão da curva** — valores de keyframe com6 casas em
+  `kfExpr` (antes `num()` de3 casas colapsava o fundo da curva Bezier em
+  inclinação zero `0.658+(0.658-0.658)*…` e congelava~8 quadros do zoom
+  no meio da animação) + testes em `tst_exporter`.
+- **Medição**: baseline em
+  `~/Pierrot-medicoes/relatorios/suavidade-baseline-20261217.md`; em teste
+  de60 fps o render saiu **3,1× realtime** com pan congelando18,2% (era36%).
+
+### Áudio
+
+- **Reverb LS (plate)** + **Pitch Shift granular** — modelo completo
+  (074f414); caminho A do **Reverb EX por convolução** no preview; a
+  convolução do EX foi **removida** como base para reestruturação segura
+  (revert dc4c62c).
+- **Mixer +12 dB** para áudios baixos e **ímã magnético** no arraste de
+  clipe (d85f54a).
+
+### Estabilidade e CI
+
+- **SIGABRT ao abrir áudio no Source** —4 defesas no seek (dfb4828).
+- **Compatibilidade Qt6.4** (CI ubuntu-24.04): `QVector::assign` não existe
+  antes do Qt6.12 → construtor (5 ocorrências no Reverb LS) e **underflow
+  de `size_t`** no `tst_lynxdsp` (loop iniciava em `i=1` e lia `buf[i-2]`)
+  — a CI vermelha desde14/12 volta a verde.
+- **Worker do conform** descarta pedido de arquivo inabriível; **dedupe**
+  do aviso de plugin OFX quebrado.
+
+### Documentação
+
+- **README revisão1.1** — inspirações de hardware declaradas (VHS,
+  Game Boy, PS1, TV480i), **Laartman v0.5** (versão real + correções),
+  **Capstano** documentado (origem no capstan do VCR: transporte preciso),
+  seção de efeitos (nativos `.ofx` + hardware) e origem das inspirações
+  ("estudadas para entender, nada foi copiado").
+- **IS-PRT-000/001 revisão1.1** + registro do segundo lote; caderno de
+  polimento com o bloco pedido pelo dono.
+
+### Versão
+
+- `PIERROT_VERSION` → **0.9**; caixa **Sobre** com versão e link do canal;
+  AppImage default atualizado.
+
+---
+
 ## 0.8 (2026-10-20)
 
 ### Interface — tradução em inglês (2026-10-21)
