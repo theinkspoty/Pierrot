@@ -12,6 +12,8 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QElapsedTimer>
+#include <QDateTime>
 #include <QStyle>
 #include <QStyleOption>
 #include <QGroupBox>
@@ -223,6 +225,12 @@ void PantaloneWidget::applyZoomTo(double sNew, const QPointF& centerSrc) {
 }
 
 void PantaloneWidget::paintViewfinder(QWidget* view) {
+    // Perfil de peso do pivot (P12): PIERROT_PANTALONE_PROF=1 liga o log
+    // por frame. Cenários: (A) parado, (B) arrastando rotação, (C)
+    // arrastando escala — ms totais + ms só da imagem rasterizada.
+    const bool prof = qEnvironmentVariableIsSet("PIERROT_PANTALONE_PROF");
+    QElapsedTimer tAll, tImg;
+    if (prof) tAll.start();
     QPainter p(view);
     // Fundo quadriculado sutil (estilo DaVinci/After Effects) atrás do frame.
     const QColor tileA(42, 44, 50);
@@ -271,7 +279,9 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
     p.translate(disp.center());
     p.rotate(rot);
     p.translate(-disp.center());
+    if (prof) tImg.start();
     p.drawImage(QRectF(disp.left(), disp.top(), disp.width(), disp.height()), m_frame);
+    const qint64 imgNs = prof ? tImg.nsecsElapsed() : 0;
 
     // Janela de saída (borda azul-ciano de destaque) e caixas/gizmos.
     const QRectF cropDisp(toDisp(cropS.left(), cropS.top()),
@@ -452,6 +462,17 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
                    zoomLabel);
     }
     p.restore();
+    if (prof) {
+        static int s_paintN = 0;
+        ++s_paintN;
+        qInfo().noquote() << QString(
+            QStringLiteral("[PANTALONE] %1 paint #%2: %3 ms (imagem %4 ms)")
+                .arg(QDateTime::currentDateTime().toString(
+                    QStringLiteral("HH:mm:ss.zzz")))
+                .arg(s_paintN)
+                .arg(tAll.nsecsElapsed() / 1e6, 0, 'f', 2)
+                .arg(imgNs / 1e6, 0, 'f', 2));
+    }
 }
 
 

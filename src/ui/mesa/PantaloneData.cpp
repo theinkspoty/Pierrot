@@ -12,6 +12,8 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QElapsedTimer>
+#include <QDateTime>
 #include <QGroupBox>
 #include <QPushButton>
 #include <QToolButton>
@@ -106,6 +108,16 @@ Clip* PantaloneWidget::activeClip() {
 }
 
 void PantaloneWidget::loadFrame() {
+    // Perfil de peso do pivot (P12): marca CHAMADAS + duração dos pontos
+    // caros (decode720p síncrono na UI, render de texto) sob
+    // PIERROT_PANTALONE_PROF=1 — se o log aparecer durante um arrasto de
+    // slider, é o decode re-entrando no gesto (peso1).
+    const bool prof = qEnvironmentVariableIsSet("PIERROT_PANTALONE_PROF");
+    if (prof)
+        qInfo().noquote() << QString("[PANTALONE] %1 loadFrame chamado")
+                                 .arg(QDateTime::currentDateTime().toString(
+                                     QStringLiteral("HH:mm:ss.zzz")));
+    QElapsedTimer tProf;
     // O dock do pantalone nasce escondido (MainWindow), mas continua ligado ao
     // playhead e à seleção da timeline. Sem esta guarda, TODO arasto do
     // playhead disparava uma decodificação VAAPI SÍNCRONA no thread da UI,
@@ -132,7 +144,14 @@ void PantaloneWidget::loadFrame() {
         const double s = kfValue(c->kfScale, c->scale, rel);
         const double sX = kfValue(c->kfScaleX, c->scaleX, rel);
         const double sY = kfValue(c->kfScaleY, c->scaleY, rel);
+        if (prof) tProf.start();
         renderTextStyleFrame(img, st, tx, ty, rot, s, sX, sY);
+        if (prof)
+            qInfo().noquote()
+                << QString("[PANTALONE] %1 text render: %2 ms")
+                       .arg(QDateTime::currentDateTime().toString(
+                           QStringLiteral("HH:mm:ss.zzz")))
+                       .arg(tProf.nsecsElapsed() / 1e6, 0, 'f', 2);
         m_frame = img;
         m_framePath.clear();
         return;
@@ -161,7 +180,14 @@ void PantaloneWidget::loadFrame() {
     // Ponto único de decode na UI (uidecode::decode): gate de visibilidade,
     // reabertura só na troca de arquivo e releaseBuffers() pós-frame — antes
     // essas regras moravam duplicadas aqui e no PivotCanvas.
+    if (prof) tProf.start();
     m_frame = uidecode::decode(this, m_decoder, vpath, t, 720);
+    if (prof)
+        qInfo().noquote()
+            << QString("[PANTALONE] %1 decode: %2 ms")
+                   .arg(QDateTime::currentDateTime().toString(
+                       QStringLiteral("HH:mm:ss.zzz")))
+                   .arg(tProf.nsecsElapsed() / 1e6, 0, 'f', 2);
     if (m_frame.isNull()) m_framePath.clear();
     else m_framePath = mi->filePath;
 }
