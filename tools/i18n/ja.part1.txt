@@ -90,6 +90,7 @@ Agudos (6 kHz):	高域（6 kHz）:
 Agudos:	高域:
 Ajusta luminosidade (brilho) da imagem	画像の明るさ（ブライトネス）を調整します
 Ajustar	調整
+Ajustar a imagem ao quadro (conter, sem cortar)	画像をフレームに合わせる（フィット・トリミングなし）
 Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1	一部の Reel に絶対パスがなく、メディアがありません:\n%1
 Alinhamento:	配置:
 Alinhar	整列
@@ -1141,6 +1142,7 @@ Zera recorte, zoom, posição, rotação, achatamento e âncora do clipe	クリ�
 Zera transform 2D/3D do clipe	クリップの 2D/3D トランスフォームをリセット
 Zoom do preview	プレビューのズーム
 Zoom e Posição	ズームと位置
+Zoom natural — 100% dos pixels da mídia	自然なズーム — メディアの100%ピクセル
 Zoom, posição, rotação e âncora	ズーム・位置・回転・アンカー
 Zoom:	ズーム:
 ativa	オン

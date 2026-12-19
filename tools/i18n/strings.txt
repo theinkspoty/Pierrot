@@ -99,6 +99,7 @@ Agudos (6 kHz):
 Agudos:
 Ajusta luminosidade (brilho) da imagem
 Ajustar
+Ajustar a imagem ao quadro (conter, sem cortar)
 Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1
 Alinhamento:
 Alinhar
@@ -1367,6 +1368,7 @@ Zera transform 2D/3D do clipe
 Zoom
 Zoom do preview
 Zoom e Posição
+Zoom natural — 100% dos pixels da mídia
 Zoom, posição, rotação e âncora
 Zoom:
 \"Pierrot\" é o perfil padrão e não pode ser sobrescrito.

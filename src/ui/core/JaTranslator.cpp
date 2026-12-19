@@ -11,7 +11,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → 日本語. Gerada por
         // tools/i18n/gen_ja.py — não editar manualmente.
-        // Entradas: 1189
+        // Entradas: 1191
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  （%1 件をスキップ）") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  エラー: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  ffmpeg を起動できませんでした。") },
@@ -106,6 +106,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Agudos:"), QStringLiteral("高域:") },
         { QStringLiteral("Ajusta luminosidade (brilho) da imagem"), QStringLiteral("画像の明るさ（ブライトネス）を調整します") },
         { QStringLiteral("Ajustar"), QStringLiteral("調整") },
+        { QStringLiteral("Ajustar a imagem ao quadro (conter, sem cortar)"), QStringLiteral("画像をフレームに合わせる（フィット・トリミングなし）") },
         { QStringLiteral("Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1"), QStringLiteral("一部の Reel に絶対パスがなく、メディアがありません:\n%1") },
         { QStringLiteral("Alinhamento:"), QStringLiteral("配置:") },
         { QStringLiteral("Alinhar"), QStringLiteral("整列") },
@@ -1165,6 +1166,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Zera transform 2D/3D do clipe"), QStringLiteral("クリップの 2D/3D トランスフォームをリセット") },
         { QStringLiteral("Zoom do preview"), QStringLiteral("プレビューのズーム") },
         { QStringLiteral("Zoom e Posição"), QStringLiteral("ズームと位置") },
+        { QStringLiteral("Zoom natural — 100% dos pixels da mídia"), QStringLiteral("自然なズーム — メディアの100%ピクセル") },
         { QStringLiteral("Zoom, posição, rotação e âncora"), QStringLiteral("ズーム・位置・回転・アンカー") },
         { QStringLiteral("Zoom:"), QStringLiteral("ズーム:") },
         { QStringLiteral("ativa"), QStringLiteral("オン") },

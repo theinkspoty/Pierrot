@@ -94,6 +94,7 @@ Agudos (6 kHz):	Highs (6 kHz):
 Agudos:	Highs:
 Ajusta luminosidade (brilho) da imagem	Adjusts image brightness
 Ajustar	Adjust
+Ajustar a imagem ao quadro (conter, sem cortar)	Fit image to frame (contain, no cropping)
 Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1	Some Reels had no absolute path and were left without media:\n%1
 Alinhamento:	Alignment:
 Alinhar	Align
@@ -1207,6 +1208,7 @@ Zera recorte, zoom, posição, rotação, achatamento, âncora e opacidade do cl
 Zera transform 2D/3D do clipe	Resets the clip 2D/3D transform
 Zoom do preview	Preview zoom
 Zoom e Posição	Zoom and Position
+Zoom natural — 100% dos pixels da mídia	Natural zoom — 100% of the media's pixels
 Zoom, posição, rotação e âncora	Zoom, position, rotation and anchor
 Zoom:	Zoom:
 \"Pierrot\" é o perfil padrão e não pode ser sobrescrito.	\"Pierrot\" is the default profile and cannot be overwritten.

@@ -10,7 +10,7 @@ const QHash<QString, QString>& enTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → English. Gerada por
         // tools/i18n/gen_en.py — não editar manualmente.
-        // Entradas: 1277
+        // Entradas: 1279
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  (%1 ignored)") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  Error: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  Could not start ffmpeg.") },
@@ -109,6 +109,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Agudos:"), QStringLiteral("Highs:") },
         { QStringLiteral("Ajusta luminosidade (brilho) da imagem"), QStringLiteral("Adjusts image brightness") },
         { QStringLiteral("Ajustar"), QStringLiteral("Adjust") },
+        { QStringLiteral("Ajustar a imagem ao quadro (conter, sem cortar)"), QStringLiteral("Fit image to frame (contain, no cropping)") },
         { QStringLiteral("Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1"), QStringLiteral("Some Reels had no absolute path and were left without media:\n%1") },
         { QStringLiteral("Alinhamento:"), QStringLiteral("Alignment:") },
         { QStringLiteral("Alinhar"), QStringLiteral("Align") },
@@ -1234,6 +1235,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Zera transform 2D/3D do clipe"), QStringLiteral("Resets the clip 2D/3D transform") },
         { QStringLiteral("Zoom do preview"), QStringLiteral("Preview zoom") },
         { QStringLiteral("Zoom e Posição"), QStringLiteral("Zoom and Position") },
+        { QStringLiteral("Zoom natural — 100% dos pixels da mídia"), QStringLiteral("Natural zoom — 100% of the media's pixels") },
         { QStringLiteral("Zoom, posição, rotação e âncora"), QStringLiteral("Zoom, position, rotation and anchor") },
         { QStringLiteral("Zoom:"), QStringLiteral("Zoom:") },
         { QStringLiteral("\"Pierrot\" é o perfil padrão e não pode ser sobrescrito."), QStringLiteral("\"Pierrot\" is the default profile and cannot be overwritten.") },
