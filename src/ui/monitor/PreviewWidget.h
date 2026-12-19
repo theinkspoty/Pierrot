@@ -266,6 +266,9 @@ private:
     // Recalcula m_videoRect do miolo REAL do layout (no resize e de novo
     // no paint, pós-layout) — ver a definição em PreviewWidget.cpp.
     void updateVideoRect();
+    // V7a: esconde controles de menor prioridade na barra inferior quando
+    // falta largura (transporte > zoom > segurança/tela cheia).
+    void updateBottomBarPriority();
     QRect m_videoRect;
     // Último canvas (retângulo do quadro no monitor) computado pelo
     // renderFrame — a margem de segurança é desenhada no paintEvent por cima

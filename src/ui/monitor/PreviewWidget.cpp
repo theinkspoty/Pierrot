@@ -496,7 +496,11 @@ PreviewWidget::PreviewWidget(QWidget* parent) : QWidget(parent) {
     // fora do caminho do play, que era onde esse custo aparecia como freeze.
     QTimer::singleShot(0, this, [this]() { prewarmAudioSink(); });
 
-    setMinimumSize(320, 200);
+    // Piso dinâmico (V7a): NÃO há mínimo fixo — o piso vem dos filhos via
+    // minimumSizeHint, e a barra inferior esconde os controles de MENOR
+    // prioridade (tela cheia → segurança) antes de qualquer corte. Um
+    // mínimo fixo abaixo do conteúdo (era320×200) deixava os controles da
+    // barra invadirem a região uns dos outros.
 }
 
 PreviewWidget::~PreviewWidget() {
@@ -636,6 +640,39 @@ PreviewWidget::AudioLevels PreviewWidget::audioLevels() const {
 
 void PreviewWidget::resizeEvent(QResizeEvent*) {
     updateVideoRect();
+    updateBottomBarPriority();
+}
+
+// V7a — prioridade na barra inferior: transporte > zoom > qualidade/tela
+// cheia. Quando falta LARGURA, esconde os de menor prioridade em vez de
+// espremer/cortar; volta a mostrar quando TUDO volta a caber com folga de
+//8 px (faixa morta — sem oscilação e sem toggle show/hide a cada paint).
+void PreviewWidget::updateBottomBarPriority() {
+    if (!m_bottomBar || !m_gridBtn || !m_fullscreenBtn) return;
+    QLayout* l = m_bottomBar->layout();
+    if (!l) return;
+    const int avail = m_bottomBar->width();
+    const bool allShown = m_gridBtn->isVisible() && m_fullscreenBtn->isVisible();
+    if (allShown) {
+        if (l->totalMinimumSize().width() <= avail) return; // cabe tudo
+        m_fullscreenBtn->hide(); //1ª vítima: tela cheia
+        if (l->totalMinimumSize().width() > avail)
+            m_gridBtn->hide(); //2ª vítima: margens de segurança
+        return;
+    }
+    // Estado escondido: restaura só se TODO o conteúdo couber + folga —
+    // a folga impede ida e volta na fronteira exata.
+    int need = l->totalMinimumSize().width(); // só os visíveis
+    if (!m_fullscreenBtn->isVisible())
+        need += m_fullscreenBtn->minimumSizeHint().width() + l->spacing();
+    if (!m_gridBtn->isVisible())
+        need += m_gridBtn->minimumSizeHint().width() + l->spacing();
+    if (need + 8 <= avail) {
+        m_gridBtn->show();
+        m_fullscreenBtn->show();
+    }
+    // Resto (transporte + timecode + zoom) tem prioridade — em aperto
+    // extremo o timecode é o que cede (clipa), nunca os botões.
 }
 
 // Área do vídeo = miolo REAL do layout: topBar em cima; embaixo, scrubBar +
@@ -653,6 +690,11 @@ void PreviewWidget::updateVideoRect() {
     if (m_bottomBar) bottom += m_bottomBar->height();
     if (m_infoBar) bottom += m_infoBar->height();
     m_videoRect = QRect(0, top, width(), std::max(0, height() - top - bottom));
+    // V7a: a prioridade da barra acompanha o resize E o paint — nas
+    // primeiras ativações do layout a largura da barra só fica certa
+    // depois do layout rodar (idempotente: show/hide do mesmo estado
+    // não gera repaint).
+    updateBottomBarPriority();
 }
 
 QString PreviewWidget::resolvePreviewVideo(const QString& srcPath) {

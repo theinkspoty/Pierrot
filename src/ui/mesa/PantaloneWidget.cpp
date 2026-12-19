@@ -483,6 +483,11 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     kfBar->addWidget(m_kfAuto);
 
     m_view = new Viewport(this);
+    // Piso do viewer (P1): prioridade ao CONTEÚDO — sem isso, com a
+    // sidebar no piso de262, uma dock estreita podia espremer o viewport
+    // até sumir. Piso de140 +262 sidebar +16 toggle +10 margens = a dock
+    // para em ~438 px, com os dois painéis visíveis.
+    m_view->setMinimumWidth(140);
     m_strip = new KeyframeStrip(this);
     m_strip->setToolTip(tr("Arraste um keyframe para a esquerda/direita para "
                            "mover sua posição no tempo"));
@@ -545,7 +550,11 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scroll->setMinimumWidth(0);
+    // P1: piso = largura do PROJETO das seções (o mesmo do teto maxW262) —
+    // com min0 a sidebar sumia sozinha em dock estreita (as seções de
+    // recorte/mover/girar/malha ficavam invisíveis sem o usuário pedir).
+    // O recorte deliberado continua sendo o botão ».
+    scroll->setMinimumWidth(262);
     scroll->setMaximumWidth(262);
 
     auto* sbToggle = new QToolButton(this);
