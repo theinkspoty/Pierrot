@@ -118,10 +118,11 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         b->setCursor(Qt::PointingHandCursor);
         b->setToolTip(tr("Alternar keyframe no playhead"));
         b->setStyleSheet(QStringLiteral(
-            "QPushButton{color:%1; border:none; background:transparent; font-size:14px;}"
+            "QPushButton{color:%1; border:none; background:transparent; font-size:%3px;}"
             "QPushButton:hover{color:%2;}")
             .arg(themeColors().iconMuted.name(),
-                 themeColors().accent.name()));
+                 themeColors().accent.name())
+            .arg(ThemeFont::lg)); // escala da casa (a)
         connect(b, &QPushButton::clicked, this, [this, prop]() { toggleKeyframe(prop); });
         m_kfDiamonds[prop] = b;
         return b;
@@ -133,10 +134,11 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         b->setCursor(Qt::PointingHandCursor);
         b->setToolTip(tr("Redefinir esta propriedade"));
         b->setStyleSheet(QStringLiteral(
-            "QToolButton{color:%1; border:none; background:transparent; font-size:14px;}"
+            "QToolButton{color:%1; border:none; background:transparent; font-size:%3px;}"
             "QToolButton:hover{color:%2;}")
             .arg(themeColors().iconMuted.name(),
-                 themeColors().accent.name()));
+                 themeColors().accent.name())
+            .arg(ThemeFont::lg)); // escala da casa (a)
         m_resetBtns[prop] = b;
         return b;
     };
@@ -271,7 +273,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     m_maskDelBtn->setText(QStringLiteral("Remover"));
     m_maskDelBtn->setToolTip(tr("Remover a máscara selecionada"));
     auto* maskBtns = new QHBoxLayout;
-    maskBtns->setSpacing(3);
+    maskBtns->setSpacing(4);
     maskBtns->addWidget(addRectBtn);
     maskBtns->addWidget(addEllBtn);
     maskBtns->addStretch(1);
@@ -281,7 +283,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     m_maskEnabled = new QCheckBox(tr("Habilitada"), maskSec.body);
     m_maskInvert = new QCheckBox(tr("Inverter"), maskSec.body);
     auto* maskFlags = new QHBoxLayout;
-    maskFlags->setSpacing(10);
+    maskFlags->setSpacing(8);
     maskFlags->addWidget(m_maskEnabled);
     maskFlags->addWidget(m_maskInvert);
     maskFlags->addStretch(1);
@@ -548,7 +550,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     auto* sidebar = new QWidget(this);
     auto* sbLay = new QVBoxLayout(sidebar);
     sbLay->setContentsMargins(0, 0, 0, 0);
-    sbLay->setSpacing(5);
+    sbLay->setSpacing(4);
     sbLay->addWidget(cropSec.container);
     sbLay->addWidget(moveSec.container);
     sbLay->addWidget(rotSec.container);
@@ -597,12 +599,12 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     auto* bottom = new QWidget(this);
     auto* botLay = new QHBoxLayout(bottom);
     botLay->setContentsMargins(0, 0, 0, 0);
-    botLay->setSpacing(10);
+    botLay->setSpacing(8);
     maskSec.container->setMaximumWidth(230); // máscara compacta; timeline domina
     botLay->addWidget(maskSec.container, 1);
     auto* tlCol = new QVBoxLayout;
     tlCol->setContentsMargins(0, 0, 0, 0);
-    tlCol->setSpacing(3);
+    tlCol->setSpacing(4);
     tlCol->addLayout(kfBar);
     tlCol->addWidget(m_strip, 1);
     botLay->addLayout(tlCol, 5);
@@ -612,7 +614,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     modeWrap->setObjectName(QStringLiteral("modeBarWrap"));
     auto* modeBar = new QHBoxLayout(modeWrap);
     modeBar->setContentsMargins(3, 3, 3, 3);
-    modeBar->setSpacing(3);
+    modeBar->setSpacing(4);
     auto makeMode = [&](const QString& label, ViewMode m, const QString& tip) {
         auto* b = new QToolButton(modeWrap);
         b->setText(label);
@@ -678,8 +680,8 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
 
     // Raiz: vertical [ modos | viewer/sidebar | máscaras/timeline ].
     auto* lay = new QVBoxLayout(this);
-    lay->setContentsMargins(5, 5, 5, 5);
-    lay->setSpacing(6);
+    lay->setContentsMargins(8, 8, 8, 8); // respiro da janela (escala4/8)
+    lay->setSpacing(8);
     lay->addLayout(modeRow);
     lay->addWidget(top, 1);
     lay->addWidget(bottom, 0);
@@ -699,18 +701,18 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
 
         "QToolButton#sectionHeader{background:rgba(255,255,255,8); border:1px solid %2;"
         " border-radius:4px; color:%3; font-weight:bold;"
-        " font-size:11px; padding:5px 8px; text-align:left;}"
+        " font-size:%12px; padding:5px 8px; text-align:left;}"
         "QToolButton#sectionHeader:hover{color:%4; border-color:%5;}"
         "QToolButton#sectionHeader:checked{color:%4;}"
 
         "QPushButton{border:1px solid %2; background:%11; color:%6;"
-        " border-radius:3px; padding:3px 8px; font-size:11px;}"
+        " border-radius:3px; padding:3px 8px; font-size:%13px;}"
         "QPushButton:hover{background:%7; color:%4; border-color:%5;}"
         "QPushButton:pressed{background:%8;}"
         "QPushButton:checked{background:%5; color:%4; border-color:%5;}"
 
         "QToolButton{border:none; background:transparent; color:%6;"
-        " border-radius:3px; padding:2px 6px; font-size:11px;}"
+        " border-radius:3px; padding:2px 6px; font-size:%13px;}"
         "QToolButton:hover{background:%7; color:%4;}"
         "QToolButton:pressed{background:%8;}"
         "QToolButton:checked{color:%5;}"
@@ -728,7 +730,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         "QLabel#valBadge{color:%3; border-radius:3px; padding:1px 4px;}"
         "QLabel#valBadge:hover{background:%7; color:%4;}"
         "QLineEdit#valEdit{background:%11; color:%4; border:1px solid %5;"
-        " border-radius:3px; padding:0px 3px; font-size:11px;}"
+        " border-radius:3px; padding:0px 3px; font-size:%13px;}"
 
         // Linhas mais fininhas (dono,19/12): groove3→2 px; handle
         // transparente — o losango é pintado pela subclasse DiamondSlider.
@@ -736,7 +738,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         "QSlider::sub-page:horizontal{background:%5; border-radius:1px;}"
         "QSlider::handle:horizontal{width:12px; height:12px; margin:-5px 0;"
         " background:transparent; border:none;}"
-        "QLabel{color:%6; font-size:11px;}")
+        "QLabel{color:%6; font-size:%13px;}")
         .arg(tc.pantaloneBg.name(),       // %1 fundo do painel
              tc.trackBorder.name(),     // %2 divisor / groove
              tc.text.name(),            // %3 título da seção / valor
@@ -747,7 +749,9 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
              tc.trackLabelBg.name(),    // %8 pressed
              QColor(Qt::white).name(),  // %9 alça do slider
              tc.spinText.name(),        // %10 alça hover
-             tc.trackBg.name()));       // %11 fundo escuro de inputs/cards
+             tc.trackBg.name())               // %11 fundo escuro de inputs/cards
+            .arg(ThemeFont::lg)                // %12 títulos de seção (escala da casa)
+            .arg(ThemeFont::md));              // %13 corpo/base
 
     refreshDiamonds();
     setViewMode(m_mode); // sincroniza o estado dos botões de modo

@@ -116,15 +116,17 @@ void PantaloneWidget::gotoKeyframe(int dir) {
 void PantaloneWidget::refreshDiamonds() {
     const double rel = relPlayhead();
     const QString on =
-        QStringLiteral("QPushButton{color:%1; border:none; background:transparent; font-size:14px;}"
+        QStringLiteral("QPushButton{color:%1; border:none; background:transparent; font-size:%3px;}"
                        "QPushButton:hover{color:%2;}")
             .arg(themeColors().accentGold.name(),
-                 themeColors().accentGold.lighter(130).name());
+                 themeColors().accentGold.lighter(130).name())
+            .arg(ThemeFont::lg); // escala da casa (a)
     const QString off =
-        QStringLiteral("QPushButton{color:%1; border:none; background:transparent; font-size:14px;}"
+        QStringLiteral("QPushButton{color:%1; border:none; background:transparent; font-size:%3px;}"
                        "QPushButton:hover{color:%2;}")
             .arg(themeColors().iconMuted.name(),
-                 themeColors().text.name());
+                 themeColors().text.name())
+            .arg(ThemeFont::lg);
     for (auto it = m_kfDiamonds.begin(); it != m_kfDiamonds.end(); ++it) {
         bool active = false;
         if (rel >= 0.0) {
