@@ -637,6 +637,7 @@ Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e 
 Lento	Slow
 Lift	Lift
 Lift = sombras · Gamma = meios · Gain = realces	Lift = shadows · Gamma = mids · Gain = highlights
+Limites: %1–%2 × %3–%4 px · %5–%6 fps	Limits: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar	Clear
 Limpar loop	Clear loop
 Limpar região de loop	Clear loop region

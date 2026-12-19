@@ -17,6 +17,9 @@
 #include <QCheckBox>
 #include <QPushButton>
 
+#include <algorithm>
+#include <climits>
+
 namespace {
 int gcd(int a, int b) { while (b) { int t = a % b; a = b; b = t; } return a; }
 }
@@ -58,11 +61,21 @@ ProjectSettingsDialog::ProjectSettingsDialog(int width, int height, int fps,
         m_fps->addItem(QString("%1 fps").arg(f), f);
     const int idx = m_fps->findData(fps);
     if (idx >= 0) m_fps->setCurrentIndex(idx);
+    else if (fps > 0) {
+        // Projeto com fps fora da lista padrão: mostra o VALOR REAL em vez
+        // de cair em24 em silêncio (o OK salvaria24 errado). Mesmo formato
+        // da lista, sem tr (precedente da linha acima).
+        m_fps->addItem(QString("%1 fps").arg(fps), fps);
+        m_fps->setCurrentIndex(m_fps->count() - 1);
+    }
 
-    // Rótulo da proporção (ex.: 16:9).
+    // Rótulo da proporção (ex.: 16:9). Dourado quando a proporção NOVA
+    // difere da do projeto — mostra na hora o que muda ao trocar (PJ2).
     m_aspect = new QLabel(this);
     m_aspect->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_aspect->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().iconMuted.name()));
+    m_aspect->setStyleSheet(QStringLiteral("color:%1;").arg(themeColors().placeholderText.name()));
+    m_origW = width;
+    m_origH = height;
 
     // Detecta qual preset corresponde às configurações atuais.
     for (int i = 0; i < kPresetCount - 1; ++i)
@@ -94,6 +107,22 @@ ProjectSettingsDialog::ProjectSettingsDialog(int width, int height, int fps,
     vidForm->addRow(tr("Resolução:"), resLay);
     vidForm->addRow(tr("Proporção:"), m_aspect);
     vidForm->addRow(tr("Quadros/s:"), m_fps);
+    // Limites VISÍVEIS (PJ2): o que os campos aceitam, sem precisar
+    // descobrir empurrando o spin até o fim.
+    int fpsLo = INT_MAX, fpsHi = 0;
+    for (int i = 0; i < m_fps->count(); ++i) {
+        const int f = m_fps->itemData(i).toInt();
+        fpsLo = std::min(fpsLo, f);
+        fpsHi = std::max(fpsHi, f);
+    }
+    auto* rangeHint = new QLabel(this);
+    rangeHint->setStyleSheet(QStringLiteral("color:%1;")
+                                 .arg(themeColors().placeholderText.name()));
+    rangeHint->setText(tr("Limites: %1–%2 × %3–%4 px · %5–%6 fps")
+                           .arg(m_w->minimum()).arg(m_w->maximum())
+                           .arg(m_h->minimum()).arg(m_h->maximum())
+                           .arg(fpsLo).arg(fpsHi));
+    vidForm->addRow(QString(), rangeHint);
 
     auto* videoBox = new QGroupBox(tr("Vídeo"), this);
     videoBox->setLayout(vidForm);
@@ -140,6 +169,14 @@ void ProjectSettingsDialog::updateAspect() {
     const int g = gcd(qMax(1, w), qMax(1, h));
     const QString ratio = (g > 0) ? QString("%1:%2").arg(w / g).arg(h / g) : QStringLiteral("-");
     m_aspect->setText(QString("%1 × %2 (%3)").arg(w).arg(h).arg(ratio));
+    // Destaque quando a proporção difere da do projeto (PJ2): o usuário
+    // vê na hora, em dourado, que o FORMATO vai mudar ao confirmar.
+    const int go = gcd(qMax(1, m_origW), qMax(1, m_origH));
+    const QString ratioOrig = (go > 0) ? QString("%1:%2").arg(m_origW / go).arg(m_origH / go)
+                                       : QStringLiteral("-");
+    const QColor c = (ratio != ratioOrig) ? themeColors().accentGold
+                                          : themeColors().placeholderText;
+    m_aspect->setStyleSheet(QStringLiteral("color:%1;").arg(c.name()));
 }
 
 int ProjectSettingsDialog::width() const { return m_w->value(); }

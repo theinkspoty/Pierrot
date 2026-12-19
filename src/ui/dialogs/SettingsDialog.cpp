@@ -191,6 +191,12 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Configurações"));
     setMinimumSize(860, 600);
 
+    // S1: mesmo stylesheet dos demais diálogos (Export/Config do projeto) —
+    // era o único diálogo grande sem ele, e era essa a sensação de
+    // "desatualizado" do dono: grupos com hierarquia (título em600,
+    // borda/radius), inputs e estados :focus/:hover padrão aurora.
+    setStyleSheet(dialogStyleSheet());
+
     QSettings s;
 
     m_mkvWarn = new QCheckBox(tr("Avisar ao importar arquivos MKV (experimental)"), this);

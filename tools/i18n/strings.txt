@@ -1,8 +1,8 @@
   (%1 ignorado(s))
   Erro: %1
-  Não foi possível iniciar o ffmpeg.
   ✓ Concluído.
   ✗ Falhou (código %1).
+  ✗ Interrompido por limite de memória.
  %
  (deslig.)
  (formato anterior ao versionamento por grupo)
@@ -11,10 +11,12 @@
  min
  px
  s
+ st
  °
- — Protótipo 4<br>Motores: <b>Colombina</b> v
+ — alfa<br>Motores: <b>Colombina</b> v
 %1 (cópia)
 %1 *
+%1 arquivo(s) já estavam no projeto e foram ignorados.
 %1 itens
 %1 itens · %2 selecionados
 %1 · %2 s — arraste para mover no tempo
@@ -48,6 +50,7 @@
 <b>Pierrot</b> — editor de vídeo de código aberto<br>Versão 
 A forma aparece no monitor com alças — arraste para mover, redimensionar ou rotacionar. Os valores aqui acompanham em tempo real. Aplicar grava no clipe.
 A renderização está em andamento. Deseja cancelar?
+A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no render do clipe unificado (o bake não roda esses plugins).\n\nUnificar mesmo assim e aplicar os efeitos DEPOIS, no clipe único?
 A:
 Abra uma mídia no Source Monitor primeiro (duplo-clique na Central de Mídias).
 Abre a correção de cor estilo Lumetri no clipe
@@ -144,11 +147,19 @@ Ativa campos 3D da Mesa (Z, FOV, rotações). O render 3D completo entra na Fase
 Ativa os campos 3D da Mesa (Z, FOV, rotações XYZ). O render 3D completo entra na Fase 1.
 Ativar Chroma Key
 Ativar EQ Express
+Ativar Fantasma de Fósforo
+Ativar Game Boy
 Ativar Grão de Filme
+Ativar Interlacing480i
 Ativar LAINKA
 Ativar MotiOn
 Ativar PSX
+Ativar Partículas
+Ativar Pitch Shift
+Ativar Resolução PS1
 Ativar Reverb EX
+Ativar Reverb LS
+Ativar VHS
 Ativar salvamento automático
 Ativar/Desativar
 Ativar/Desativar efeito
@@ -173,6 +184,7 @@ Azul ↔ Laranja
 Ação
 B
 Back (overshoot)
+Baixa resolução + ampliação por vizinho mais próximo — blocos e escadas do PS1 (160–640 px)
 Baixo
 Base
 Base:
@@ -216,6 +228,7 @@ Camada: %1
 Caminho da pasta…
 Caminho do arquivo de saída…
 Caminhos de plugins OFX
+Campos alternados estilo Dreamcast: metade das linhas vem do quadro anterior — dentes de pente em movimento
 Cancelar
 Cancelar render?
 Cantos
@@ -233,6 +246,7 @@ Checkboard…
 Chroma Key
 Chroma key
 Cine Suave
+Cinza
 Claro (Final Cut)
 Clicar cria um ponto suave; arrastar define a curva (B)
 Clicar no gráfico adiciona um keyframe (P)
@@ -243,6 +257,7 @@ Clique cria keyframe linear (P)
 Clique no gráfico para criar keyframes; arraste para mover; duplo clique remove. Export usa a mesma curva (pré-render).
 Clique num atalho e, em seguida, pressione a nova combinação de teclas para alterá-lo. Esc cancela.
 Clique para aplicar ao clipe selecionado.
+Clique para digitar um valor exato
 Cobre o aplicativo inteiro (timeline, playhead, monitor, gráficos) por definir as cores de toda a UI. Chaves ausentes herdam do tema acima. Requer reinício do aplicativo.
 Codificar vídeo por hardware no export (NVENC/VAAPI)
 Codificação
@@ -252,6 +267,9 @@ Colar Atributos…
 Colar atributos
 Color Correction (Lumetri)
 Como os quadros são exibidos no corpo dos clipes de vídeo. \"Todas\" mostra fatias contínuas; \"Início e fim\" só nos extremos; \"Nenhuma\" deixa os clipes sem miniatura.
+Comportamentos estilo PSX: pó, faíscas, chuva, neve, mosca e fragmentação da imagem (com direção)
+Concatenando %1 segmentos…
+Concatenando…
 Configurar exportação
 Configurações
 Configurações aplicadas.
@@ -315,6 +333,7 @@ Curva
 Curva (entortar)
 Curva: clique cria · arraste alças entorta
 Curvas
+Curvas RGB
 Curvas: adicione pontos X/Y em 0..1. Master afeta R, G e B.
 CÂMERA
 Câmera (Ken Burns)
@@ -322,6 +341,7 @@ Câmera — %1
 Células por lado:
 Cópia independente
 Cópia unificada
+DMG (verde)
 Debian/Ubuntu: pacote frei0r-plugins; ou PIERROT_FREI0R_PATH=/pasta/com/.so
 Decodificação de vídeo por hardware (VAAPI)
 Deletar keyframes selecionados
@@ -341,11 +361,13 @@ Desfoque:
 Deslizar (Y)
 Destravar layout
 Desvincular grupo
+Dica: se você não tem o hábito de salvar com Ctrl+S, ative o salvamento automático para não perder trabalho.
 Diferença
 Digite o texto/título…
 Digite pelo menos um comando.
 Direita
 Direita:
+Direção (°):
 Dissolve
 Dissolver
 Distribuir
@@ -356,6 +378,7 @@ Dividir no playhead
 Dottore
 Dottore — %1
 Dottore — Motion
+Dropouts (falhas):
 Duplicar
 Duplicar camada
 Duplicar clipe
@@ -398,7 +421,7 @@ Elipse
 Elipse…
 Elástico (estilo AE)
 Elásticos
-Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir.
+Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir E o arraste magnético (puxar um clipe leva os de trás junto).
 Encaixar nos frames (S; Ctrl durante o arrasto = livre)
 Encode acelerado
 Entrada Reduzida
@@ -412,8 +435,13 @@ Equalizador
 Equalizador de 3 bandas (graves/médios/agudos)
 Erro na pré-renderização LAINKA: %1
 Erro na pré-renderização OFX: %1
+Erro no segmento %1/%2: %3
 Erro: %1
+Erro: não foi possível criar a pasta de segmentos em %1.
+Escala
+Escala X
 Escala X (%):
+Escala Y
 Escala Y (%):
 Escala:
 Escolha uma categoria
@@ -427,6 +455,7 @@ Esquerda
 Esquerda:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo 
+Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).
 Esticar Velocidade (W)
 Estilo
 Estilo das faixas: minimizada, normal ou grande (experimental)
@@ -475,7 +504,9 @@ Exportar vídeo… (Ctrl+E)
 Exportar…
 Exportação cancelada pelo encerramento da janela.
 Exportação concluída com sucesso.
+Exportação dividida em %1 segmentos — cadeia de no máximo %2 clipes por segmento.
 Exportação falhou (código %1).
+Exportação interrompida por limite de memória (código %1).
 Exposição
 Express
 FOV (°):
@@ -488,11 +519,15 @@ Fade Out aplicado.
 Fade in (s):
 Fade out (s):
 Faixa %1
+Falha ao concatenar os segmentos (código %1). Eles foram mantidos — exportar de novo retoma de onde parou.
 Falha ao montar o comando de exportação.
+Falha ao montar o comando do segmento.
+Falha na concatenação. Veja o log acima.
 Falha na exportação. Veja o log acima.
 Falha no .blend — %1
 Fallback LAINKA via filtros ffmpeg: apenas stop motion, jitter e flicker.
 Família da fonte do texto
+Fantasma de Fósforo
 Feather
 Fechar
 Fechar o vão automaticamente ao excluir (ripple)
@@ -506,6 +541,8 @@ Fila de render…
 Film Grain
 Filme desbotado
 Fim
+Fim (End)
+Fita VHS anos80/90: tracking, dropouts, vazamento cromático, wow&flutter, head-switch e OSD
 Flatt X:
 Flatt Y:
 Flicker:
@@ -516,7 +553,9 @@ Fonte:
 Fontes 2K+ são transcondificadas para o preview e \nthumbs (rápido). Desligue para decodificar o original \nno preview. A exportação sempre usa o original.
 Forma
 Formato:
+Força (vazamento):
 Força da LUT
+Força do campo:
 Frame Rate
 Freq
 Fresco
@@ -524,23 +563,24 @@ Fundo
 Fundo colorido
 Fundo transparente
 G
-GAIN
-GAMMA
 GIF (*.gif)
 GIF: deixa transparente tudo o que não tem clipe\npor cima (o fundo preto vira alfa 0).
 GPU:
 Gain
+Game Boy
 Gamma
 Ganho
 Gaussian Blur
 Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.
 Gerador
 Geral
+Gerando proxies: %1 restante(s)…
 Gerando proxy
-Gerando proxy: %1 restante(s)…
-Gerando proxy…
+Gerando proxy de %1 — %2 restante(s)…
+Gerando proxy de %1…
 Gerar proxy a partir de (largura):
 Gerar proxy por hardware (GPU)
+Geração de proxies concluída — %1 falha(s) (ver log; o clipe afetado segue no original).
 Gerenciar perfis de atalhos
 Girar
 Gizmo 3D + keyframes de transform no dock Pivot
@@ -561,6 +601,8 @@ Grão de filme
 Grão de filme: ruído monocromático animado por quadro (estética de película)
 H
 Habilitada
+Handheld4 tons: reduz pra ~160×144 e mapeia a luminância pra4 cores de paleta (DMG + variantes)
+Head-switch (faixa no rodapé)
 High Shelf
 Histograma
 Histórico
@@ -613,11 +655,13 @@ Intensidade (%):
 Intensidade das cores (0 = preto e branco)
 Intensidade do grade
 Intensidade:
+Interlacing480i
 Intervalo
 Intervalo:
 Inverter
 Inverter fase
 Início
+Início (Home)
 Início e fim
 Ir para o fim (End)
 Ir para o início (Home)
@@ -632,6 +676,7 @@ Junta os clipes de vídeo selecionados num clipe multicam; teclas 1..N cortam o 
 Já existe um keyframe nesse tempo.
 Já existe um perfil chamado \"%1\".
 Já há uma exportação em andamento.
+Já há uma renderização em andamento — nova ignorada.
 Key
 Keyframe %1/%2  ·  t = %3 (frame %4)  ·  v = %5  ·  %6
 Keyframe anterior
@@ -650,11 +695,11 @@ L:
 LAINKA (stop motion)
 LAINKA pré-renderizado: %1 clipe(s)
 LAINKA: frame %1/%2
-LIFT
 LUT: %1
 LUTs (*.cube);;Todos (*)
 Laranja
 Largura
+Largura alvo:
 Latch (começa a gravar ao tocar)
 Layout anterior restaurado.
 Layout destravado — arraste os painéis para reorganizar.
@@ -667,8 +712,9 @@ Lazzi Ruído
 Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e formas/fundos coloridos (shape:). Converta em clipe animado.
 Lento
 Lift
-Lift / Gamma / Gain
 Lift = sombras · Gamma = meios · Gain = realces
+Limiar (só claros):
+Limites: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar
 Limpar loop
 Limpar região de loop
@@ -709,6 +755,7 @@ Master
 Matiz
 Media End
 Media Start
+Memória do ffmpeg em %1 KB, teto de %2 KB — parada controlada.
 Mesa
 Mesa %1
 Mesa %1 · %2
@@ -720,6 +767,8 @@ Miniaturas
 Miniaturas nos clipes:
 Minimizada
 Mistura úmida (0–100%)
+Mistura úmida do Reverb LS (0–100%)
+Mistura:
 Mix
 Mix (úmido):
 Mixer
@@ -743,6 +792,7 @@ Motion básico
 Mover
 Mover (M)
 Movimento
+Muda o tom sem mudar a duração (±12 semitons)
 Mudo
 Multicam (%1 ângulos)
 Multicam: %1 ângulos (teclas 1..N)
@@ -761,6 +811,7 @@ Mídia 4K detectada
 Mídia gerada (gerador)
 Mídia importada por arrasto.
 Mídia inválida
+Mídia já presente
 NVIDIA %1 — GPU %2
 Na última execução o Pierrot fechou de repente (possível falha).\n\nUm relatório de crash foi gerado com detalhes técnicos:\n%1
 Nada para importar.
@@ -799,8 +850,13 @@ Novo texto…
 Não foi possível abrir o arquivo.
 Não foi possível abrir o arquivo:\n%1
 Não foi possível copiar o arquivo.
+Não foi possível criar a lista de segmentos (%1).
+Não foi possível criar diretório temporário.
 Não foi possível escrever o arquivo.
 Não foi possível gravar o arquivo:\n%1\n\n%2
+Não foi possível gravar o segmento %1 (%2).
+Não foi possível iniciar o ffmpeg no segmento %1.
+Não foi possível iniciar o ffmpeg.
 Não foi possível iniciar o ffmpeg. Instale o ffmpeg e tente novamente.
 Não foi possível ler o arquivo.
 Não foi possível ler o arquivo:\n%1
@@ -809,6 +865,7 @@ Não foi possível salvar o arquivo.
 Não há quadro para exportar neste momento.
 O clipe selecionado não é uma forma (use \"Forma\" na Central de Mídias)
 O clipe tem texto. Como criar a cópia?
+O ffmpeg falhou:\n%1
 O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo para tomar efeito.
 O perfil \"%1\" já existe. Sobrescrever?
 O projeto contém mídia em 4K ou superior. O preview pode engasgar nesses arquivos — reduza a qualidade do preview (botão no monitor) para aliviar a reprodução.
@@ -823,8 +880,11 @@ OFX pré-renderizado: %1 clipe(s)
 OFX — plugins de terceiros (%1)
 OFX: frame %1/%2
 OK
+OSD: PLAY ▶ + contador
 Obturador (%):
 On
+Opac:
+Opacidade
 Opacidade (%):
 Opacidade (0–100%):
 Opacidade da faixa
@@ -846,14 +906,17 @@ Painéis
 Painéis embaixo
 Painéis à direita
 Painéis à esquerda
+Paleta:
 Pan (posição estéreo). Duplo clique: centro.
 Pan X:
 Pan Y:
 Pan/Crop
+Pan:
 Pantalone
 Pantalone…
 Papel (warp):
 Paramétrico
+Partículas
 Pasta %1
 Pasta padrão de renderização
 Pasta:
@@ -864,6 +927,7 @@ Película Quente
 Pena da vinheta
 Perfil:
 Permite que esta camada borre nas sub-passadas do motion blur global (Ctrl+Shift+B). Desligue para a camada ficar fixa.
+Persistência do tubo: o quadro anterior vaza nas áreas claras — rastro que acompanha o movimento
 Personalizada…
 Personalizado…
 Pierrot
@@ -872,6 +936,7 @@ Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)
 Pierrot fechou inesperadamente
 Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.
+Pitch Shift
 Pivot
 Pivot (3D do clipe)
 Pivot · %1  |  arraste=girar  Shift=Z  Ctrl=escala/snap  RX/RY/RZ=eixo
@@ -892,16 +957,20 @@ Pivot: mover no eixo V
 Pivot: mover no eixo Z (profundidade)
 Pivot: trackball livre — arraste na esfera (Ctrl=snap 15°)
 Placa usada na codificação por hardware.\n\"Automática\" deixa o ffmpeg escolher.
+Plate própria do Pierrot: mix + tamanho da sala (coexiste com o Reverb EX)
 Plugins
 Plugins OFX
 Plugins OFX (ex.: DaVinci/Resolve, Sapphire, BorisFX) encontrados no sistema.
 Plugins frei0r (Kdenlive/Shotcut/MLT). Instale com o pacote frei0r-plugins ou defina PIERROT_FREI0R_PATH.
 Ponto
 Posição
+Posição X
 Posição X (px):
 Posição X:
+Posição Y
 Posição Y (px):
 Posição Y:
+Preencher quadro (esticar)
 Preset \"%1\" aplicado em %2 clipe(s).
 Preset de animação aplicado em %1 clipe(s).
 Preset:
@@ -932,6 +1001,7 @@ Propriedades
 Propriedades (volume, opacidade, velocidade, fades)
 Propriedades da camada…
 Propriedades…
+Proxies prontos — pode editar sem esperar.
 Pré-renderizando efeitos LAINKA…
 Pré-renderizando efeitos OFX…
 Próximo keyframe
@@ -947,7 +1017,9 @@ Qualidade (CRF):
 Qualidade do preview (resolução de decodificação)
 Qualidade e Timeline
 Quando ativado, o diálogo de exportação abre nessa pasta em vez da sua pasta pessoal. Deixe vazio para usar a pasta pessoal.
+Quantidade:
 R
+RGB
 RX
 RY
 RZ
@@ -990,6 +1062,8 @@ Remover o tema \"%1\"?
 Remover selecionados
 Remover tema
 Remover último
+Renderiza os clipes selecionados num clipe só (vídeo+áudio); os efeitos passam a agir sobre o conjunto — compound/flattening estilo Vegas
+Renderizando clipe unificado…
 Renderizar
 Renderização cancelada pelo usuário.
 Renomear pasta
@@ -1006,8 +1080,11 @@ Requer reinício do aplicativo para tomar efeito.
 Requer reinício do aplicação para tomar efeito.
 Reset
 Reset de transformação
+Resetar %1
+Resetar curva ativa
 Resetar grade
 Resolução
+Resolução PS1
 Resolução:
 Restaurar layout anterior
 Restaurar padrão do atalho selecionado
@@ -1018,12 +1095,14 @@ Retângulo
 Retângulo…
 Reverb
 Reverb EX
+Reverb LS
 Reverb simples (Schroeder) no áudio do clipe
 Ridge Racer (R4)
 Ripple
 Ripple (B)
 Rodas
 Rolamento (N)
+Rosa
 Rotação
 Rotação (°):
 Rotação:
@@ -1061,6 +1140,13 @@ Saturação (%):
 Saturação:
 Saída
 Saídas
+Segmento %1/%2
+Segmento %1/%2 (%3 s → %4 s)
+Segmento %1/%2 concluído.
+Segmento %1/%2 falhou (código %3).
+Segmento %1/%2 interrompido por limite de memória.
+Segmento %1/%2 já gravado — pulado.
+Segmentos já gravados foram mantidos — exportar de novo retoma de onde parou.
 Sel
 Selecionar
 Selecionar (0)
@@ -1136,8 +1222,10 @@ Tamanho (%):
 Tamanho X
 Tamanho Y
 Tamanho da sala (0–100%)
+Tamanho da sala do Reverb LS (0–100%)
 Tamanho da sala:
 Tamanho do grão:
+Tamanho:
 Target FPS:
 Technicolor
 Tela (screen)
@@ -1159,12 +1247,15 @@ Texto…
 Timeline
 Timeline não vinculada.
 Tipo
+Tipo (0=pó,1=faísca,2=chuva,3=neve,4=mosca,5=fragmentar):
 Tipo:
 Tocar/parar o Source (Espaço)
 Todas (contínuas)
 Todas as exportações foram concluídas.
+Tom:
 Topo:
 Touch (grava enquanto segura)
+Tracking (banda):
 Transfere a decodificação de vídeo para a placa de vídeo, aliviando a CPU (útil em 4K e projetos com muitos cortes). Se algum arquivo tiver problema, desligue — o Pierrot volta a decodificar por software.
 Transformar
 Transformar (posição, escala, rotação)
@@ -1183,6 +1274,9 @@ Trazer para a frente
 Tremida:
 Trimmer — %1
 Trocar in/out
+Unificado
+Unificar clipes
+Unificar seleção em clipe…
 Usa a GPU (h264_nvenc ou h264_vaapi) para codificar MP4/MKV.\nSe o ffmpeg do sistema não tiver esses encoders, cai automaticamente para o libx264.
 Usa a GPU para decodificar H.264/HEVC/MJPEG. Requer suporte VAAPI no Linux (Intel/AMD/NVIDIA com driver).
 Usar pasta padrão ao exportar
@@ -1190,10 +1284,12 @@ Usar proxies (editar com transcode leve, qualidade cheia no export)
 Usar proxies em previews e pan/crop (alta resolução)
 V
 VAAPI — %1
+VHS Simulator
 Valor
 Valor:
 Varinha
 Varinha: clique cria ponto suave; arraste as alças entorta a velocidade (B)
+Vazamento cromático:
 Vectorscope
 Velocidade
 Velocidade constante %1×. Clique na linha (ou use Curva) para criar o envelope.
@@ -1201,6 +1297,7 @@ Velocidade constante do clipe (sem envelope)
 Velocidade do clipe
 Velocidade no keyframe selecionado / no playhead
 Velocidade — %1
+Velocidade:
 Verde
 Verde ↔ Magenta
 Vermelho
@@ -1213,8 +1310,10 @@ Vinheta
 Vinheta / LUT
 Visualização em lista (colunas, como o Premiere)
 Visualização em ícones (grade)
+Vol:
 Voltar 1 frame
 Voltar 1 frame (←)
+Volume
 Volume (%):
 Volume (0–200%):
 Volume da faixa
@@ -1232,7 +1331,6 @@ Vídeos com largura >= este valor ganham proxy leve para o preview. Baixe para 1
 WAV (*.wav)
 WAV (só áudio, PCM)
 Waveform
-Waveform (mini) — dock Analisadores para o full
 WebM (*.webm)
 Wipe
 Wipe Bottom-Left
@@ -1259,6 +1357,7 @@ Wipes diagonais
 Workspace salvo como \"%1\".
 Workspace: %1
 Workspaces
+Wow & Flutter:
 Write (grava durante a reprodução)
 X:
 Y:

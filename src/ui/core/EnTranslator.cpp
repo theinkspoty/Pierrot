@@ -10,7 +10,7 @@ const QHash<QString, QString>& enTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → English. Gerada por
         // tools/i18n/gen_en.py — não editar manualmente.
-        // Entradas: 1276
+        // Entradas: 1277
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  (%1 ignored)") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  Error: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  Could not start ffmpeg.") },
@@ -25,7 +25,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral(" px"), QStringLiteral(" px") },
         { QStringLiteral(" s"), QStringLiteral(" s") },
         { QStringLiteral(" °"), QStringLiteral(" °") },
-        { QStringLiteral(" — alfa<br>Motores: <b>Colombina</b> v"), QStringLiteral(" — alpha<br>Engines: <b>Colombina</b> v") },
+        { QStringLiteral(" — Protótipo 4<br>Motores: <b>Colombina</b> v"), QStringLiteral(" — Prototype 4<br>Engines: <b>Colombina</b> v") },
         { QStringLiteral("%1 (cópia)"), QStringLiteral("%1 (copy)") },
         { QStringLiteral("%1 *"), QStringLiteral("%1 *") },
         { QStringLiteral("%1 itens"), QStringLiteral("%1 items") },
@@ -529,11 +529,6 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Gerando proxy"), QStringLiteral("Generating proxy") },
         { QStringLiteral("Gerando proxy: %1 restante(s)…"), QStringLiteral("Generating proxy: %1 remaining…") },
         { QStringLiteral("Gerando proxy…"), QStringLiteral("Generating proxy…") },
-        { QStringLiteral("Gerando proxy de %1 — %2 restante(s)…"), QStringLiteral("Generating proxy for %1 — %2 remaining…") },
-        { QStringLiteral("Gerando proxy de %1…"), QStringLiteral("Generating proxy for %1…") },
-        { QStringLiteral("Gerando proxies: %1 restante(s)…"), QStringLiteral("Generating proxies: %1 remaining…") },
-        { QStringLiteral("Proxies prontos — pode editar sem esperar."), QStringLiteral("Proxies ready — you can edit without waiting.") },
-        { QStringLiteral("Geração de proxies concluída — %1 falha(s) (ver log; o clipe afetado segue no original)."), QStringLiteral("Proxy generation finished — %1 failure(s) (see log; the affected clip stays on the original).") },
         { QStringLiteral("Gerar proxy a partir de (largura):"), QStringLiteral("Generate proxy from (width):") },
         { QStringLiteral("Gerar proxy por hardware (GPU)"), QStringLiteral("Generate proxy on hardware (GPU)") },
         { QStringLiteral("Gerenciar perfis de atalhos"), QStringLiteral("Manage shortcut profiles") },
@@ -661,6 +656,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Lento"), QStringLiteral("Slow") },
         { QStringLiteral("Lift"), QStringLiteral("Lift") },
         { QStringLiteral("Lift = sombras · Gamma = meios · Gain = realces"), QStringLiteral("Lift = shadows · Gamma = mids · Gain = highlights") },
+        { QStringLiteral("Limites: %1–%2 × %3–%4 px · %5–%6 fps"), QStringLiteral("Limits: %1–%2 × %3–%4 px · %5–%6 fps") },
         { QStringLiteral("Limpar"), QStringLiteral("Clear") },
         { QStringLiteral("Limpar loop"), QStringLiteral("Clear loop") },
         { QStringLiteral("Limpar região de loop"), QStringLiteral("Clear loop region") },

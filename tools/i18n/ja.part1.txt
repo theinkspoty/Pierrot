@@ -601,6 +601,7 @@ Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e 
 Lento	低速
 Lift	リフト
 Lift = sombras · Gamma = meios · Gain = realces	リフト = シャドウ · ガンマ = ミッドトーン · ゲイン = ハイライト
+Limites: %1–%2 × %3–%4 px · %5–%6 fps	範囲: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar	クリア
 Limpar loop	ループをクリア
 Limpar região de loop	ループリージョンをクリア

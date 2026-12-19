@@ -11,7 +11,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → 日本語. Gerada por
         // tools/i18n/gen_ja.py — não editar manualmente.
-        // Entradas: 1188
+        // Entradas: 1189
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  （%1 件をスキップ）") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  エラー: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  ffmpeg を起動できませんでした。") },
@@ -620,6 +620,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Lento"), QStringLiteral("低速") },
         { QStringLiteral("Lift"), QStringLiteral("リフト") },
         { QStringLiteral("Lift = sombras · Gamma = meios · Gain = realces"), QStringLiteral("リフト = シャドウ · ガンマ = ミッドトーン · ゲイン = ハイライト") },
+        { QStringLiteral("Limites: %1–%2 × %3–%4 px · %5–%6 fps"), QStringLiteral("範囲: %1–%2 × %3–%4 px · %5–%6 fps") },
         { QStringLiteral("Limpar"), QStringLiteral("クリア") },
         { QStringLiteral("Limpar loop"), QStringLiteral("ループをクリア") },
         { QStringLiteral("Limpar região de loop"), QStringLiteral("ループリージョンをクリア") },

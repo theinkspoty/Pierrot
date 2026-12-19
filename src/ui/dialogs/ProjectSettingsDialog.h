@@ -30,4 +30,6 @@ private:
     QLabel* m_aspect = nullptr;
     QCheckBox* m_proxies = nullptr;
     bool m_applyingPreset = false;
+    int m_origW = 0; // proporção do projeto ao abrir (destaque de mudança)
+    int m_origH = 0;
 };

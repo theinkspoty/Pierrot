@@ -18,15 +18,19 @@ REPO = os.path.abspath(os.path.join(BASE, "..", ".."))
 STRINGS = os.path.join(BASE, "strings.txt")
 
 # Arquivos que não contêm strings de UI tradutíveis.
-# "packaging/arch/src/pierrot-0.7.1" é um snapshot tarball da release 0.7.1
-# (código antigo, congelado) — não faz parte da UI viva.
+# "packaging/arch/src/pierrot-*" são snapshots tarball de release (código
+# antigo, congelado —0.7.1,0.9…) — não fazem parte da UI viva.
 SKIP_DIRS = {
     "build",
     "packaging/arch/src/build",
     "packaging/arch/src/pierrot-0.7.1",
+    "packaging/arch/src/pierrot-0.9",
     ".git",
     "tools",
 }
+# Qualquer snapshot futuro em packaging/arch/src também é excluído por
+# prefixo (o SKIP_DIRS acima é exato — não adianta listar releases novas).
+SKIP_PREFIXES = ("packaging/arch/src",)
 # O próprio tradutor contém a tabela (sem chamada tr(), mas por segurança).
 SKIP_FILES = {"JaTranslator.cpp", "EnTranslator.cpp"}
 
@@ -41,8 +45,12 @@ STR_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
 def iter_source_files():
     for root, dirs, files in os.walk(REPO):
         rel_root = os.path.relpath(root, REPO)
-        dirs[:] = [d for d in dirs
-                   if os.path.normpath(os.path.join(rel_root, d)) not in SKIP_DIRS]
+        dirs[:] = [
+            d for d in dirs
+            if os.path.normpath(os.path.join(rel_root, d)) not in SKIP_DIRS
+            and not os.path.normpath(os.path.join(rel_root, d))
+                    .replace(os.sep, "/").startswith(SKIP_PREFIXES)
+        ]
         for name in sorted(files):
             if not name.endswith((".cpp", ".h")):
                 continue
