@@ -44,12 +44,14 @@
 // --------------------------------------------------------------------------
 
 KeyframeStrip::KeyframeStrip(QWidget* parent) : QWidget(parent) {
-    setMinimumHeight(26);
+    //24 px por pista — MESMO VALOR do Pantalone (PantalonePriv.h:
+    // m_strip minimumHeight72 ÷3 pistas =24). Sincronizado no V5.
+    setMinimumHeight(24);
     setCursor(Qt::PointingHandCursor);
 }
 
 QSize KeyframeStrip::sizeHint() const {
-    return QSize(160, 26);
+    return QSize(160, 24);
 }
 
 void KeyframeStrip::setData(Clip* clip, GraphProp prop, double fps) {
@@ -171,6 +173,7 @@ int KeyframeStrip::hitKey(const QPoint& p) const {
 
 void KeyframeStrip::paintEvent(QPaintEvent*) {
     QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true); // glifos suaves (V1)
     // Mini-timeline estilo Effect Controls do Premiere: área sempre escura,
     // separada da linha do nome por um traço fino.
     p.fillRect(rect(), themeColors().graphBg);
@@ -200,7 +203,8 @@ void KeyframeStrip::paintEvent(QPaintEvent*) {
         const Keyframe& k = (*ks)[i];
         const QPointF kp(tToX(k.time), midY);
         const bool active = rel >= 0.0 && std::fabs(k.time - rel) < 1e-6;
-        const QColor fill = active ? QColor(255, 179, 64) : themeColors().graphKeyframe;
+        const QColor fill = active ? themeColors().graphActive
+                                   : themeColors().graphKeyframe;
         drawKeyGlyph(p, kp, k.interp, 4.5, fill);
     }
 }

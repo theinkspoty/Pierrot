@@ -22,6 +22,8 @@
 #include <QKeyEvent>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <QGridLayout>
+#include <QResizeEvent>
 #include <QFormLayout>
 #include <QDialogButtonBox>
 #include <QDialog>
@@ -53,35 +55,35 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
     auto* fitBtn = new QPushButton(tr("Ajustar"), this);
     fitBtn->setToolTip(tr("Mostrar o clipe inteiro (F; Ctrl+roda dá zoom)"));
 
-    auto* topBar = new QHBoxLayout;
-    topBar->setContentsMargins(6, 2, 6, 0);
-    topBar->setSpacing(4);
-    topBar->addWidget(snapBtn);
-    topBar->addWidget(fitBtn);
-    topBar->addSpacing(8);
+    // Grade da toolbar (V6b): os6 controles são QPushButton de altura
+    // única e célula uniforme — o QToolButton das ferramentas tinha
+    // métrica diferente do Snap/Ajustar ("um maior que o outro").
+    m_topBar = new QGridLayout;
+    m_topBar->setContentsMargins(6, 2, 6, 0);
+    m_topBar->setSpacing(4);
 
-    m_toolSel = new QToolButton(this);
+    m_toolSel = new QPushButton(this);
     m_toolSel->setCheckable(true);
     m_toolSel->setChecked(true);
     m_toolSel->setText(tr("Selecionar"));
     m_toolSel->setToolTip(tr("Selecionar e mover keyframes (V)"));
-    m_toolAdd = new QToolButton(this);
+    m_toolAdd = new QPushButton(this);
     m_toolAdd->setCheckable(true);
     m_toolAdd->setText(tr("Adicionar"));
     m_toolAdd->setToolTip(tr("Clicar no gráfico adiciona um keyframe (P)"));
-    m_toolCurve = new QToolButton(this);
+    m_toolCurve = new QPushButton(this);
     m_toolCurve->setCheckable(true);
     m_toolCurve->setText(tr("Curva"));
     m_toolCurve->setToolTip(tr("Clicar cria um ponto suave; arrastar define a curva (B)"));
 
     // Varinha Easy Ease (F9): suaviza os keyframes selecionados — o
     // equivalente ao Keyframe Assistant do After Effects / Premiere.
-    m_easyEaseBtn = new QToolButton(this);
+    m_easyEaseBtn = new QPushButton(this);
     m_easyEaseBtn->setText(tr("Varinha"));
     m_easyEaseBtn->setToolTip(tr("Easy Ease nos keyframes selecionados (F9) — "
                                  "suaviza a animação com handles horizontais"));
     m_easyEaseBtn->setCursor(Qt::PointingHandCursor);
-    connect(m_easyEaseBtn, &QToolButton::clicked, this, [this]() {
+    connect(m_easyEaseBtn, &QPushButton::clicked, this, [this]() {
         m_canvas->applyEasyEase(0);
     });
 
@@ -90,11 +92,12 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
     tools->addButton(m_toolSel, static_cast<int>(CanvasTool::Select));
     tools->addButton(m_toolAdd, static_cast<int>(CanvasTool::Add));
     tools->addButton(m_toolCurve, static_cast<int>(CanvasTool::Curve));
-    topBar->addWidget(m_toolSel);
-    topBar->addWidget(m_toolAdd);
-    topBar->addWidget(m_toolCurve);
-    topBar->addWidget(m_easyEaseBtn);
-    topBar->addStretch(1);
+
+    m_topBtns = { snapBtn, fitBtn, m_toolSel, m_toolAdd, m_toolCurve,
+                  m_easyEaseBtn };
+    for (QPushButton* b : m_topBtns) b->setFixedHeight(24);
+    // A primeira passada da grade acontece no resizeEvent (V4): o canvasWrap
+    // ainda não existe aqui, e é a largura DELE que define as colunas.
 
     m_canvas = new GraphCanvas(this);
 
@@ -102,7 +105,7 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
     auto* cw = new QVBoxLayout(canvasWrap);
     cw->setContentsMargins(0, 0, 0, 0);
     cw->setSpacing(0);
-    cw->addLayout(topBar);
+    cw->addLayout(m_topBar);
     cw->addWidget(m_canvas, 1);
 
     m_scroll = new QScrollArea(this);
@@ -110,6 +113,9 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_scroll->setMinimumWidth(160);
+    // Piso de altura (V4): a lista de linhas cede espaço primeiro — o que
+    // exceder o piso rola (scroll por faixa), nunca transborda.
+    m_scroll->setMinimumHeight(24);
 
     auto* list = new QWidget(this);
     m_rowsLayout = new QVBoxLayout(list);
@@ -122,14 +128,16 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
     m_rowsLayout->addStretch(1);
     m_scroll->setWidget(list);
 
-    auto* splitter = new QSplitter(Qt::Horizontal, this);
-    splitter->addWidget(m_scroll);
-    splitter->addWidget(canvasWrap);
-    splitter->setStretchFactor(0, 0);
-    splitter->setStretchFactor(1, 1);
-    splitter->setChildrenCollapsible(false);
-    splitter->setHandleWidth(5);
-    splitter->setSizes({ 240, 600 });
+    m_splitter = new QSplitter(Qt::Horizontal, this);
+    m_splitter->addWidget(m_scroll);      // opções/linhas — SEMPRE à esquerda
+    m_splitter->addWidget(canvasWrap);    // toolbar + curva à direita
+    m_splitter->setStretchFactor(0, 0);
+    m_splitter->setStretchFactor(1, 1);
+    m_splitter->setChildrenCollapsible(false);
+    m_splitter->setHandleWidth(5);
+    m_splitter->setSizes({ 240, 600 });
+    // Orientação fixa (dono,19/12 — "igual o antigo"): a adaptação é pelos
+    // pisos (linhas160×24, canvas200×56) e pelo wrap da toolbar.
 
     m_status = new QLabel(this);
     m_status->setTextFormat(Qt::PlainText);
@@ -138,10 +146,13 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
-    lay->addWidget(splitter, 1);
+    lay->addWidget(m_splitter, 1);
     lay->addWidget(m_status);
 
-    setMinimumHeight(170);
+    // Altura mínima NÃO é fixada aqui (V4): o piso dinâmico vem dos filhos
+    // (toolbar com quebra de linha + canvas56 + linhas24 + status) via
+    // minimumSizeHint — a dock para exatamente onde nada transborda, e o
+    // valor acompanha a largura (2 ou3 linhas de botões conforme o wrap).
 
     connect(m_canvas, &GraphCanvas::editStart, this, &GraphEditorWidget::editStart);
     connect(m_canvas, &GraphCanvas::modified, this, &GraphEditorWidget::modified);
@@ -162,6 +173,40 @@ GraphEditorWidget::GraphEditorWidget(QWidget* parent) : QWidget(parent) {
 // primeira execução (sem layout salvo ainda).
 QSize GraphEditorWidget::sizeHint() const {
     return QSize(520, 240);
+}
+
+// Grade da toolbar com colunas dinâmicas (V6b/V4): célula uniforme (largura
+// da maior etiqueta + folga) e os botões quebram linha em dock estreito —
+// nada é cortado nem sobreposto, em nenhuma orientação.
+// O avail sai do PAI da grade (canvasWrap): em dock lateral a barra ocupa
+// só o painel do canvas, não a largura toda do widget. Medir no widget
+// errado impedia a grade de encolher e a dock nunca estreitava.
+void GraphEditorWidget::layoutTopBar() {
+    if (!m_topBar || m_topBtns.isEmpty()) return;
+    QWidget* host = m_topBar->parentWidget();
+    if (!host) return; // primeira passada só no resizeEvent
+    int bw = 0;
+    for (QPushButton* b : m_topBtns)
+        bw = std::max(bw, b->sizeHint().width());
+    const int avail = host->width() - 12;
+    int cols = avail / std::max(1, bw + 4);
+    cols = std::clamp(cols, 1, (int)m_topBtns.size());
+    if (cols == m_topCols) return;
+    m_topCols = cols;
+    for (QPushButton* b : m_topBtns) m_topBar->removeWidget(b);
+    for (int i = 0; i < m_topBtns.size(); ++i)
+        m_topBar->addWidget(m_topBtns[i], i / cols, i % cols);
+    for (int c = 0; c < cols; ++c) m_topBar->setColumnStretch(c, 1);
+}
+
+// Reflow da toolbar no resize (V6b/V4): a grade recalcula colunas pela
+// largura do canvasWrap. A ORIENTAÇÃO do splitter NÃO muda mais — decisão
+// do dono em19/12: as opções (linhas) ficam sempre à ESQUERDA do painel de
+// curva, igual ao antigo; a adaptação é feita pelos pisos (V4) e pelo
+// wrap da grade, não por empilhar.
+void GraphEditorWidget::resizeEvent(QResizeEvent* e) {
+    QWidget::resizeEvent(e);
+    layoutTopBar();
 }
 
 void GraphEditorWidget::setProject(Project* p) {

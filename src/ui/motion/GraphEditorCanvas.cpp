@@ -44,7 +44,12 @@
 // --------------------------------------------------------------------------
 
 GraphCanvas::GraphCanvas(QWidget* parent) : QWidget(parent) {
-    setMinimumHeight(84);
+    // Piso do gráfico (V4):56 px = régua16 + margens19 + plot21 — abaixo
+    // disso a dock já não deve descer (o piso do widget é a soma dos filhos).
+    // A largura200 dá prioridade ao canvas sobre as linhas na divisão: a
+    // dock para em365 px de largura (160 linhas +5 handle +200 canvas).
+    setMinimumHeight(56);
+    setMinimumWidth(200);
     setFocusPolicy(Qt::ClickFocus);
     setMouseTracking(true);
 
@@ -288,9 +293,13 @@ int GraphCanvas::handleHit(const QPoint& p, int* side) const {
         for (int s = 0; s < 2; ++s) {
             double ht, hv;
             if (!bezierHandle(*ks, i, s == 0, &ht, &hv)) continue;
-            const double tx = (s == 0) ? k.time + ht : k.time - ht;
-            const double tv = k.value + hv;
-            const QPointF hp(tToX(tx), vToY(tv));
+            const QPointF kp(tToX(k.time), vToY(k.value));
+            // Mesmo clamp do desenho (V2): o clique encontra a alça exatamente
+            // onde ela aparece, em qualquer zoom do eixo Y.
+            const QPointF hp = clampHandlePos(
+                kp, QPointF(tToX((s == 0) ? k.time + ht : k.time - ht),
+                            vToY(k.value + hv)));
+            if (hp == kp) continue;
             if (std::hypot(p.x() - hp.x(), p.y() - hp.y()) <= 8.0) {
                 if (side) *side = s;
                 return i;
@@ -562,6 +571,7 @@ void GraphCanvas::emitKeyInfo(int idx) {
 void GraphCanvas::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.fillRect(rect(), themeColors().graphBg);
+    const QFont baseFont = p.font();
 
     const double t0 = timeStart();
     const double range = timeRange();
@@ -590,23 +600,56 @@ void GraphCanvas::paintEvent(QPaintEvent*) {
             p.drawText(x + 7, rr.bottom() - 3,
                        tr("%1 · f%2").arg(fmtRuler(rel, range))
                                       .arg((int)std::lround(rel * m_fps)));
+            p.setFont(baseFont); // o resto do quadro não herda o negrito
         }
     }
 
     const QRect r = plotRect();
     if (r.width() <= 0 || r.height() <= 0) return;
 
-    // Fundo quadriculado de referência (grade sutil de tempo x valor), sem
-    // preenchimento azul — só as linhas dão a noção de posição.
-    p.setPen(themeColors().graphGrid);
-    const double vStep = niceStep((m_hi - m_lo) / 5.0);
-    for (double v = std::ceil(m_lo / vStep) * vStep; v <= m_hi + 1e-9; v += vStep)
-        p.drawLine(r.left(), vToY(v), r.right(), vToY(v));
-    const double tStepGrid = niceStep(range / 8.0);
-    for (double t = std::ceil(t0 / tStepGrid) * tStepGrid; t <= t0 + range + 1e-9; t += tStepGrid) {
+    // Grade de dois níveis (V1): menores em graphGrid, maiores em graphAxis
+    // (mesmo passo da régua de tempo) e rótulos de valor na calha esquerda —
+    // a hierarquia de espessura dá profundidade sem competir com a curva.
+    const double spanV = std::max(1e-9, m_hi - m_lo);
+    const double vMajor = niceStep(spanV / 4.0);
+    const double vMinor = vMajor / 5.0;
+    const double tMajor = niceStep(range / 6.0);
+    const double tMinor = tMajor / 5.0;
+    if ((int)std::lround(r.height() * vMinor / spanV) >= 5) {
+        p.setPen(themeColors().graphGrid);
+        for (double v = std::ceil(m_lo / vMinor) * vMinor; v <= m_hi + 1e-9; v += vMinor)
+            p.drawLine(r.left(), vToY(v), r.right(), vToY(v));
+    }
+    if ((int)std::lround(r.width() * tMinor / std::max(1e-9, range)) >= 5) {
+        p.setPen(themeColors().graphGrid);
+        for (double t = std::ceil(t0 / tMinor) * tMinor; t <= t0 + range + 1e-9; t += tMinor) {
+            const int x = tToX(t);
+            p.drawLine(x, r.top(), x, r.bottom());
+        }
+    }
+    p.setPen(QPen(themeColors().graphAxis, 1));
+    for (double v = std::ceil(m_lo / vMajor) * vMajor; v <= m_hi + 1e-9; v += vMajor) {
+        const int y = vToY(v);
+        if (y <= r.top() + 1 || y >= r.bottom() - 1) continue;
+        p.drawLine(r.left(), y, r.right(), y);
+    }
+    for (double t = std::ceil(t0 / tMajor) * tMajor; t <= t0 + range + 1e-9; t += tMajor) {
         const int x = tToX(t);
+        if (x <= r.left() + 1 || x >= r.right() - 1) continue;
         p.drawLine(x, r.top(), x, r.bottom());
     }
+    // Rótulos de valor no eixo Y (V1) — calha esquerda definida por kMarginL.
+    QFont vf = baseFont;
+    vf.setPointSizeF(std::max(7.0, vf.pointSizeF() - 1.0));
+    p.setFont(vf);
+    p.setPen(themeColors().graphLabel);
+    for (double v = std::ceil(m_lo / vMajor) * vMajor; v <= m_hi + 1e-9; v += vMajor) {
+        const int y = vToY(v);
+        if (y < r.top() + 7 || y > r.bottom() - 3) continue;
+        p.drawText(QRect(2, y - 7, kMarginL - 10, 14),
+                   Qt::AlignRight | Qt::AlignVCenter, fmtVal(v, spanV));
+    }
+    p.setFont(baseFont);
 
     const QVector<Keyframe>* ks = keys();
     if (!ks) return;
@@ -707,31 +750,45 @@ void GraphCanvas::paintEvent(QPaintEvent*) {
             addTo(last.time, last.value);
             addTo(std::max(win1, last.time), last.value);
         }
-        p.setPen(QPen(themeColors().graphLine, 1.6));
+        // Preenchimento sob a curva (V1): translúcido, limitado ao plot —
+        // o fecho vai das pontas da path até o canto inferior do gráfico.
+        QPainterPath fillPath(path);
+        fillPath.lineTo(QPointF(r.right(), r.bottom()));
+        fillPath.lineTo(QPointF(r.left(), r.bottom()));
+        fillPath.closeSubpath();
+        QColor fc = themeColors().graphLine;
+        fc.setAlpha(40);
+        p.fillPath(fillPath, fc);
+        p.setPen(QPen(themeColors().graphLine, 2.0));
         p.drawPath(path);
     }
 
-    // Varinha (handles bezier) da curva: aparece ao selecionar UM keyframe,
-    // para modelar a curva. Com seleção múltipla a linha fica limpa (sem a
-    // "membrana"). Durante a CRIAÇÃO de curva (ferramenta curva) não desenha
-    // alças — só a linha, que já se dobra enquanto você arrasta.
-    if (m_selKeys.size() == 1 && !m_curveNewKey) {
-        const int i = m_selKeys.first();
-        if (i >= 0 && i < ks->size()) {
-            const Keyframe& k = (*ks)[i];
-            if (k.interp != KfStep) {
-                const QPointF kp(tToX(k.time), vToY(k.value));
-                for (int s = 0; s < 2; ++s) {
-                    double ht, hv;
-                    if (!bezierHandle(*ks, i, s == 0, &ht, &hv)) continue;
-                    const QPointF hp(tToX(k.time + (s == 0 ? ht : -ht)),
-                                     vToY(k.value + hv));
-                    p.setPen(QPen(themeColors().graphHandle, 1.5, Qt::DashLine));
-                    p.drawLine(kp, hp);
-                    p.setPen(QPen(QColor(255, 255, 255), 1.5));
-                    p.setBrush(themeColors().graphHandle);
-                    p.drawEllipse(hp, 4.5, 4.5);
-                }
+    // Varinha (handles bezier) da curva: aparece no keyframe SELECIONADO
+    // (seleção única) ou em HOVER (V2), para modelar a curva. Com seleção
+    // múltipla a linha fica limpa (sem a "membrana"). Durante a CRIAÇÃO de
+    // curva (ferramenta curva) não desenha alças — só a linha, que já se
+    // dobra enquanto você arrasta. A posição passa por clampHandlePos:
+    // comprimento visual constante em qualquer zoom (mesmo cálculo do
+    // hit-test).
+    int showKey = -1;
+    if (m_selKeys.size() == 1) showKey = m_selKeys.first();
+    else if (m_selKeys.isEmpty()) showKey = m_hoverKey;
+    if (showKey >= 0 && !m_curveNewKey && showKey < ks->size()) {
+        const Keyframe& k = (*ks)[showKey];
+        if (k.interp != KfStep) {
+            const QPointF kp(tToX(k.time), vToY(k.value));
+            for (int s = 0; s < 2; ++s) {
+                double ht, hv;
+                if (!bezierHandle(*ks, showKey, s == 0, &ht, &hv)) continue;
+                const QPointF hp = clampHandlePos(
+                    kp, QPointF(tToX(k.time + (s == 0 ? ht : -ht)),
+                                vToY(k.value + hv)));
+                if (hp == kp) continue; // alça nula
+                p.setPen(QPen(themeColors().graphHandle, 1.5, Qt::DashLine));
+                p.drawLine(kp, hp);
+                p.setPen(QPen(themeColors().windowText, 1.5));
+                p.setBrush(themeColors().graphHandle);
+                p.drawEllipse(hp, 4.5, 4.5);
             }
         }
     }
@@ -743,15 +800,19 @@ void GraphCanvas::paintEvent(QPaintEvent*) {
         const Keyframe& k = (*ks)[i];
         const QPointF kp(tToX(k.time), vToY(k.value));
         const bool sel = m_selKeys.contains(i);
+        const bool hover = (i == m_hoverKey);
         const bool active = relPh >= 0.0 && std::fabs(k.time - relPh) < 1e-6;
-        const QColor fill = sel ? QColor(120, 230, 150)
-                                : active ? QColor(255, 179, 64)
+        const QColor fill = sel ? themeColors().graphSel
+                                : active ? themeColors().graphActive
                                          : themeColors().graphKeyframe;
-        const qreal size = (sel && i == m_dragKey) ? 7 : 6;
+        const qreal size = (sel || i == m_dragKey) ? 7.0
+                           : hover ? 6.5 : 6.0;
+        // Identidade do editor: COR SÓLIDA, sem brilho/halo (regra do dono
+        // em19/12) — estado se comunica pela cor do glifo (graphSel/
+        // graphActive) e pelo tamanho, nunca por halo translúcido.
         drawKeyGlyph(p, kp, k.interp, size, fill);
     }
-    p.setRenderHint(QPainter::Antialiasing, false);
-    p.restore(); // fim do clipping na área do gráfico
+    p.restore(); // fim do clipping na área do gráfico (restaura AA/pen)
 
     // O playhead no gráfico é só a linha (varinha) — sem círculo de valor nem
     // faixa de preenchimento, para o valor não "mover vertical com a agulha".
@@ -771,10 +832,10 @@ void GraphCanvas::paintEvent(QPaintEvent*) {
             box.moveLeft(kp.x() - 12 - box.width());
         if (box.top() < rr.bottom() + 4)
             box.moveTop(kp.y() + 12);
-        p.setPen(QPen(QColor(255, 200, 90), 1));
-        p.setBrush(QColor(40, 40, 46, 232));
+        p.setPen(QPen(themeColors().accentGold, 1));
+        p.setBrush(themeColors().toolTipBase);
         p.drawRect(box);
-        p.setPen(QColor(255, 235, 200));
+        p.setPen(themeColors().toolTipText);
         p.drawText(box, Qt::AlignCenter, txt);
     }
 
@@ -782,11 +843,10 @@ void GraphCanvas::paintEvent(QPaintEvent*) {
     if (m_marqueeActive) {
         const QRect mr = m_marqueeRect.normalized();
         if (!mr.isEmpty()) {
-            QColor mf = themeColors().graphHandle;
-            mf.setAlpha(40);
-            p.fillRect(mr, mf);
-            mf.setAlpha(200);
-            p.setPen(QPen(mf, 1, Qt::DashLine));
+            p.fillRect(mr, themeColors().selectionFill);
+            QColor mb = themeColors().selectionRect;
+            mb.setAlpha(200);
+            p.setPen(QPen(mb, 1, Qt::DashLine));
             p.drawRect(mr);
         }
     }

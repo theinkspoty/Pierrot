@@ -174,6 +174,8 @@ struct ThemeColors {
     QColor graphAxis;         // linha dos eixos e ticks da régua
     QColor graphRulerText;    // texto da régua e do label do playhead
     QColor graphHandle;       // alças bezier, marquee e linha do playhead
+    QColor graphSel;          // keyframe selecionado (glifo + brilho)
+    QColor graphActive;       // keyframe sob a agulha (segue o accentGold)
 
     // ── Pantalone ─────────────────────────────────────────────────
     QColor pantaloneBg;         // fundo do pan/crop

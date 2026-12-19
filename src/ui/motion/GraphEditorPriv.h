@@ -19,11 +19,12 @@
 #include <QString>
 #include <QVector>
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
 
-constexpr int kMarginL = 10;
+constexpr int kMarginL = 46;   // inclui a calha dos rótulos de valor do eixo Y (V1)
 constexpr int kMarginR = 8;
 constexpr int kMarginT = 5;
 constexpr int kMarginB = 14;
@@ -267,10 +268,12 @@ void rangeFor(GraphProp p, double* lo, double* hi) {
 // Glifo do keyframe conforme a interpolação (estilo Premiere):
 // Linear = losango agudo, Auto Bezier = círculo, Bezier = losango arredondado,
 // Hold = "casa" com topo reto.
+// O antialias é por conta do CHAMADOR (canvas e faixa ligam uma vez para todo
+// o trecho) — assim os glifos de polígono saem suaves junto com os curvos (V1).
 void drawKeyGlyph(QPainter& p, const QPointF& c, int interp, qreal s,
                   const QBrush& fill) {
     p.setBrush(fill);
-    p.setPen(QPen(QColor(255, 255, 255), 1));
+    p.setPen(QPen(themeColors().windowText, 1));
     switch (interp) {
     case KfStep: {
         const QPolygonF pent = QPolygonF()
@@ -283,9 +286,7 @@ void drawKeyGlyph(QPainter& p, const QPointF& c, int interp, qreal s,
         return;
     }
     case KfSmooth:
-        p.setRenderHint(QPainter::Antialiasing, true);
         p.drawEllipse(c, s, s);
-        p.setRenderHint(QPainter::Antialiasing, false);
         return;
     case KfBezier: {
         QPainterPath path;
@@ -293,10 +294,8 @@ void drawKeyGlyph(QPainter& p, const QPointF& c, int interp, qreal s,
         path.quadTo(c.x() + s * 1.1, c.y() - s * 0.1, c.x(), c.y() + s);
         path.quadTo(c.x() - s * 1.1, c.y() + s * 0.1, c.x(), c.y() - s);
         path.closeSubpath();
-        p.setRenderHint(QPainter::Antialiasing, true);
         p.fillPath(path, fill);
         p.drawPath(path);
-        p.setRenderHint(QPainter::Antialiasing, false);
         return;
     }
     case KfLinear:
@@ -317,9 +316,7 @@ void drawKeyGlyph(QPainter& p, const QPointF& c, int interp, qreal s,
             const double r = (i % 2 == 0) ? s * 1.15 : s * 0.5;
             star << QPointF(c.x() + r * std::cos(ang), c.y() + r * std::sin(ang));
         }
-        p.setRenderHint(QPainter::Antialiasing, true);
         p.drawPolygon(star);
-        p.setRenderHint(QPainter::Antialiasing, false);
         return;
     }
     case KfBounce: {
@@ -335,11 +332,9 @@ void drawKeyGlyph(QPainter& p, const QPointF& c, int interp, qreal s,
     }
     case KfBack: {
         // Círculo com "cauda" de overshoot.
-        p.setRenderHint(QPainter::Antialiasing, true);
         p.drawEllipse(c, s * 0.65, s * 0.65);
         p.drawLine(QPointF(c.x() - s * 1.15, c.y() + s * 0.85),
                    QPointF(c.x() - s * 0.35, c.y() + s * 0.35));
-        p.setRenderHint(QPainter::Antialiasing, false);
         return;
     }
     }
@@ -370,6 +365,45 @@ QIcon makeStopwatchIcon(bool on) {
     p.drawRect(QRectF(7, 0, 2, 2.6));
     p.drawLine(QPointF(8, 8), QPointF(8, 4.6));
     p.drawLine(QPointF(8, 8), QPointF(10.6, 9.4));
+    p.end();
+    return QIcon(pm);
+}
+
+// Ícones das linhas do editor (V6b): grade única de16 px no mesmo estilo do
+// stopwatch — antes eram glifos de TEXTO (◀ ◆ ▶ ▸) com métrica própria, do
+// tamanho que a fonte resolvesse ("um maior que o outro").
+// 'l' anterior · 'r' próximo · 'd' adicionar (losango) · 'x' fechado ·
+// 'v' aberto.
+QIcon makeRowIcon(char kind) {
+    QPixmap pm(16, 16);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(themeColors().iconNormal);
+    switch (kind) {
+    case 'l': // ◀
+        p.drawPolygon(QPolygonF() << QPointF(11.0, 3.0) << QPointF(4.5, 8.0)
+                                  << QPointF(11.0, 13.0));
+        break;
+    case 'r': // ▶
+        p.drawPolygon(QPolygonF() << QPointF(5.0, 3.0) << QPointF(11.5, 8.0)
+                                  << QPointF(5.0, 13.0));
+        break;
+    case 'd': // ◆
+        p.drawPolygon(QPolygonF() << QPointF(8.0, 2.5) << QPointF(13.5, 8.0)
+                                  << QPointF(8.0, 13.5) << QPointF(2.5, 8.0));
+        break;
+    case 'v': // ▾ (aberto)
+        p.drawPolygon(QPolygonF() << QPointF(3.5, 6.0) << QPointF(8.0, 11.0)
+                                  << QPointF(12.5, 6.0));
+        break;
+    case 'x': // ▸ (fechado)
+    default:
+        p.drawPolygon(QPolygonF() << QPointF(6.0, 3.5) << QPointF(11.0, 8.0)
+                                  << QPointF(6.0, 12.5));
+        break;
+    }
     p.end();
     return QIcon(pm);
 }
@@ -423,5 +457,22 @@ static bool bezierHandle(const QVector<Keyframe>& K, int i, bool out,
         return true;
     }
     return false;
+}
+
+// Posição em pixels de uma alça com comprimento VISUAL constante (V2): a
+// direção é a da tangente real, mas o comprimento fica em
+// [kHandleMinPx, kHandleMaxPx] — sem isso a alça "explode" para fora do
+// canvas com o zoom do eixo Y e "some" quando a inclinação é pequena.
+// Desenho e hit-test usam ESTA função (mesmo cálculo); o arrasto continua
+// em espaço de valor (o mouse define ox/oy direto).
+constexpr double kHandleMinPx = 18.0;
+constexpr double kHandleMaxPx = 96.0;
+
+QPointF clampHandlePos(const QPointF& kp, const QPointF& hp) {
+    const QPointF d = hp - kp;
+    const double len = std::hypot(d.x(), d.y());
+    if (len < 1e-6) return kp;   // alça nula: quem chama não desenha
+    const double c = std::clamp(len, kHandleMinPx, kHandleMaxPx);
+    return kp + d * (c / len);
 }
 }

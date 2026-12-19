@@ -33,6 +33,8 @@
 #include <QPixmap>
 #include <QIcon>
 #include <QFont>
+#include <QFontMetrics>
+#include <QResizeEvent>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -51,7 +53,9 @@ GraphPropRow::GraphPropRow(GraphProp p, QWidget* parent) : QFrame(parent), m_pro
     m_expand = new QToolButton(this);
     m_expand->setAutoRaise(true);
     m_expand->setCheckable(true);
-    m_expand->setText(QStringLiteral("▸"));
+    m_expand->setIcon(makeRowIcon('x'));
+    m_expand->setIconSize(QSize(16, 16));
+    m_expand->setFixedSize(20, 20); // caixa de clique única (V6b)
     m_expand->setCursor(Qt::PointingHandCursor);
     m_expand->setToolTip(tr("Mostrar/ocultar linha de keyframes"));
 
@@ -66,24 +70,32 @@ GraphPropRow::GraphPropRow(GraphProp p, QWidget* parent) : QFrame(parent), m_pro
     m_stopwatch->setAutoRaise(true);
     m_stopwatch->setCheckable(true);
     m_stopwatch->setIcon(makeStopwatchIcon(false));
+    m_stopwatch->setIconSize(QSize(16, 16));
+    m_stopwatch->setFixedSize(20, 20); // caixa de clique única (V6b)
     m_stopwatch->setCursor(Qt::PointingHandCursor);
     m_stopwatch->setToolTip(tr("Alternar animação"));
 
     m_prev = new QToolButton(this);
     m_prev->setAutoRaise(true);
-    m_prev->setText(QStringLiteral("◀"));
+    m_prev->setIcon(makeRowIcon('l'));
+    m_prev->setIconSize(QSize(16, 16));
+    m_prev->setFixedSize(20, 20);
     m_prev->setCursor(Qt::PointingHandCursor);
     m_prev->setToolTip(tr("Ir para o keyframe anterior"));
 
     m_add = new QToolButton(this);
     m_add->setAutoRaise(true);
-    m_add->setText(QStringLiteral("◆"));
+    m_add->setIcon(makeRowIcon('d'));
+    m_add->setIconSize(QSize(16, 16));
+    m_add->setFixedSize(20, 20);
     m_add->setCursor(Qt::PointingHandCursor);
     m_add->setToolTip(tr("Adicionar/remover keyframe no playhead"));
 
     m_next = new QToolButton(this);
     m_next->setAutoRaise(true);
-    m_next->setText(QStringLiteral("▶"));
+    m_next->setIcon(makeRowIcon('r'));
+    m_next->setIconSize(QSize(16, 16));
+    m_next->setFixedSize(20, 20);
     m_next->setCursor(Qt::PointingHandCursor);
     m_next->setToolTip(tr("Ir para o próximo keyframe"));
 
@@ -129,7 +141,7 @@ GraphPropRow::GraphPropRow(GraphProp p, QWidget* parent) : QFrame(parent), m_pro
 
     connect(m_expand, &QToolButton::toggled, this, [this](bool on) {
         m_strip->setVisible(on);
-        updateExpandText();
+        updateExpandIcon();
     });
     connect(m_stopwatch, &QToolButton::toggled, this, [this](bool on) {
         m_stopwatch->setIcon(makeStopwatchIcon(on));
@@ -144,8 +156,37 @@ GraphPropRow::GraphPropRow(GraphProp p, QWidget* parent) : QFrame(parent), m_pro
     connect(m_strip, &KeyframeStrip::addKey, this, &GraphPropRow::stripAddKey);
 }
 
-void GraphPropRow::updateExpandText() {
-    m_expand->setText(m_expand->isChecked() ? QStringLiteral("▾") : QStringLiteral("▸"));
+void GraphPropRow::updateExpandIcon() {
+    m_expand->setIcon(makeRowIcon(m_expand->isChecked() ? 'v' : 'x'));
+}
+
+// Nome da propriedade com ELIDE (reticências) na largura que sobra da
+// linha. Sem isso, em painel estreito o QLabel (minimumSizeHint = texto
+// inteiro) empurrava valor/stopwatch/nav para fora do painel — a nav
+// (◀◆▶) ficava cortada na borda (print do dono em19/12: "a barra cobre
+// um pouco"). O NOME é o que cede: valor e botões nunca encolhem.
+void GraphPropRow::updateNameElide() {
+    if (!m_name) return;
+    // Itens do topRow: [expand | nome | stretch | valor | stopwatch | nav?]
+    // — margens (2,1,2,1)=4, spacing=2 por gap, e as larguras FIXAS dos
+    // vizinhos (valor usa sizeHint: os números nunca são truncados).
+    const int n = m_navBox->isVisible() ? 6 : 5;
+    int used = 4 + (n - 1) * 2
+               + m_expand->width()
+               + m_value->sizeHint().width()
+               + m_stopwatch->width();
+    if (m_navBox->isVisible()) used += m_navBox->sizeHint().width();
+    const int avail = width() - used;
+    const QString full = propName(m_prop);
+    const QString elided = QFontMetrics(m_name->font())
+                               .elidedText(full, Qt::ElideRight,
+                                           std::max(0, avail));
+    if (m_name->text() != elided) m_name->setText(elided);
+}
+
+void GraphPropRow::resizeEvent(QResizeEvent* e) {
+    QFrame::resizeEvent(e);
+    updateNameElide();
 }
 
 void GraphPropRow::setAnimated(bool on) {
@@ -153,6 +194,7 @@ void GraphPropRow::setAnimated(bool on) {
     m_stopwatch->setChecked(on);
     m_stopwatch->setIcon(makeStopwatchIcon(on));
     m_navBox->setVisible(on);
+    updateNameElide(); // a nav entra/sai da conta da largura
 }
 
 void GraphPropRow::setActive(bool on) {
@@ -171,6 +213,7 @@ void GraphPropRow::setActive(bool on) {
 
 void GraphPropRow::setValueText(const QString& s) {
     m_value->setText(s);
+    updateNameElide(); // valor pode mudar de largura ("−100" vs "0")
 }
 
 void GraphPropRow::setStripData(Clip* clip, double fps) {
@@ -197,7 +240,7 @@ void GraphPropRow::setExpanded(bool on) {
     const QSignalBlocker b(m_expand);
     m_expand->setChecked(on);
     m_strip->setVisible(on);
-    updateExpandText();
+    updateExpandIcon();
 }
 
 void GraphPropRow::mousePressEvent(QMouseEvent* e) {

@@ -126,6 +126,8 @@ static ThemeColors makeDarkPalette() {
     c.graphAxis         = QColor(0x3A, 0x3A, 0x3A);
     c.graphRulerText    = QColor(0x96, 0x99, 0xA0);
     c.graphHandle       = QColor(0x26, 0x80, 0xEB);
+    c.graphSel          = QColor(0x78, 0xE6, 0x96);   // verde (o de sempre)
+    c.graphActive       = c.accentGold;
 
     c.pantaloneBg         = QColor(0x16, 0x16, 0x16);
     c.pantaloneRegion     = QColor(0x26, 0x80, 0xEB, 60);
@@ -242,6 +244,8 @@ static ThemeColors makeLightPalette() {
     c.graphAxis         = QColor(120, 120, 126);
     c.graphRulerText    = QColor(90, 90, 96);
     c.graphHandle       = QColor(0, 110, 225);
+    c.graphSel          = QColor(0x00, 0x8C, 0x3C);   // verde escuro p/ fundo claro
+    c.graphActive       = c.accentGold;
 
     c.pantaloneBg         = QColor(165, 165, 170);
     c.pantaloneRegion     = QColor(0, 100, 225, 50);
@@ -375,6 +379,8 @@ static ThemeColors makeRidgePalette() {
     c.graphAxis         = QColor(0x4A, 0x3A, 0x00);
     c.graphRulerText    = QColor(0x4A, 0x3A, 0x00);
     c.graphHandle       = QColor(0x4A, 0x3A, 0x00);   // alças/handles em tinta, não branco
+    c.graphSel          = QColor(0xFF, 0xFF, 0xFF);   // branco salta no amarelo
+    c.graphActive       = c.accentGold;
 
     c.pantaloneBg         = QColor(0xF5, 0xC0, 0x00);
     c.pantaloneRegion     = QColor(0x00, 0x00, 0x00, 60);
@@ -508,6 +514,8 @@ static ThemeColors makeJapan95Palette() {
     c.graphAxis         = QColor(0x8C, 0x85, 0x77);
     c.graphRulerText    = QColor(0x3B, 0x37, 0x2F);
     c.graphHandle       = QColor(0xC8, 0x10, 0x2E);   // alças vermelhas
+    c.graphSel          = QColor(0x1A, 0x50, 0x8C);   // azul profundo na creme
+    c.graphActive       = c.accentGold;
 
     c.pantaloneBg         = QColor(0xF0, 0xEB, 0xE0);
     c.pantaloneRegion     = QColor(0xC8, 0x10, 0x2E, 50);
@@ -704,6 +712,8 @@ const PaletteField kPaletteFields[] = {
     { "graphLine",           &ThemeColors::graphLine },
     { "graphKeyframe",       &ThemeColors::graphKeyframe },
     { "graphLabel",          &ThemeColors::graphLabel },
+    { "graphSel",            &ThemeColors::graphSel },
+    { "graphActive",         &ThemeColors::graphActive },
     { "graphRuler",          &ThemeColors::graphRuler },
     { "graphAxis",           &ThemeColors::graphAxis },
     { "graphRulerText",      &ThemeColors::graphRulerText },

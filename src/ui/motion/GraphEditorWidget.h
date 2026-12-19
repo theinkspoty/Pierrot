@@ -16,12 +16,13 @@
 
 class QLabel;
 class QToolButton;
+class QPushButton;
 class QScrollArea;
 class QSplitter;
 class QTimer;
 class QVBoxLayout;
-class QToolButton;
-class QToolButton;
+class QGridLayout;
+class QResizeEvent;
 
 // Ferramenta ativa do gráfico (como na barra de ferramentas do Premiere).
 enum class CanvasTool {
@@ -261,8 +262,11 @@ signals:
     void stripAddKey(double t);
 protected:
     void mousePressEvent(QMouseEvent*) override;
+    void resizeEvent(QResizeEvent*) override;
 private:
-    void updateExpandText();
+    void updateExpandIcon();
+    // Trunca o nome na largura que sobra (nunca cobre valor/stopwatch/nav).
+    void updateNameElide();
 
     GraphProp m_prop;
     QLabel* m_name = nullptr;
@@ -291,6 +295,10 @@ public:
     // Exibe a curva da máscara ATIVA (Pantalone) — motion da janela.
     void setActiveMask(int maskIndex, GraphProp p);
     QSize sizeHint() const override;
+protected:
+    // Reflow da grade da toolbar (V6b/V4) — orientação do splitter é fixa
+    // (linhas à esquerda, decisão do dono em19/12).
+    void resizeEvent(QResizeEvent* e) override;
 public slots:
     void refresh();
 signals:
@@ -299,6 +307,9 @@ signals:
     void keyframeJump(double t);
 private:
     void rebuildRows();
+    // Grade da toolbar com colunas dinâmicas (V6b): célula uniforme, quebra
+    // linha em dock estreito — nenhum botão é cortado.
+    void layoutTopBar();
     void syncRowData();
     void syncValueLabels();
     Clip* activeClip() const;
@@ -325,10 +336,14 @@ private:
     QLabel* m_noClip = nullptr;
     QScrollArea* m_scroll = nullptr;
     QVBoxLayout* m_rowsLayout = nullptr;
-    QToolButton* m_toolSel = nullptr;
-    QToolButton* m_toolAdd = nullptr;
-    QToolButton* m_toolCurve = nullptr;
-    QToolButton* m_easyEaseBtn = nullptr; // varinha Easy Ease (F9)
+    QSplitter* m_splitter = nullptr;      // linhas × canvas (orientação dinâmica)
+    QGridLayout* m_topBar = nullptr;      // grade da toolbar (V6b)
+    QVector<QPushButton*> m_topBtns;      // ordem fixa: Snap, Ajustar, Sel, +, Curva, Varinha
+    int m_topCols = -1;                   // colunas atuais (evita re-layout à toa)
+    QPushButton* m_toolSel = nullptr;
+    QPushButton* m_toolAdd = nullptr;
+    QPushButton* m_toolCurve = nullptr;
+    QPushButton* m_easyEaseBtn = nullptr; // varinha Easy Ease (F9)
     QVector<GraphProp> m_props;
     QHash<int, GraphPropRow*> m_rows;
 };
