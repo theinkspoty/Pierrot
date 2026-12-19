@@ -23,6 +23,7 @@
 #include <QGridLayout>
 #include <QMouseEvent>
 #include <QWheelEvent>
+#include <QKeyEvent>
 #include <QContextMenuEvent>
 #include <QMenu>
 #include <QFont>
@@ -322,18 +323,24 @@ void PantaloneWidget::viewportMove(QWidget* view, QMouseEvent* e) {
         const QPointF oC((oTL.x() + oBR.x()) / 2.0, (oTL.y() + oBR.y()) / 2.0);
         const QPointF rotHdl(oC.x(), oTL.y() - 26.0);
         bool hitZoom = false;
+        int zoomIdx = -1;
         const QPointF zooms[4] = { oTL, oTR, oBL, oBR };
         for (int i = 0; i < 4 && !hitZoom; ++i) {
             const QPointF d = zooms[i] - oC;
             const double len = std::hypot(d.x(), d.y());
             const QPointF hp = len > 1e-6 ? zooms[i] + d / len * 9.0 : zooms[i];
             hitZoom = std::hypot(pos.x() - hp.x(), pos.y() - hp.y()) <= 10.0;
+            if (hitZoom) zoomIdx = i;
         }
     if (m_mode == ModeTransform &&
         std::hypot(pos.x() - rotHdl.x(), pos.y() - rotHdl.y()) <= 12.0) {
             newHover = DragRotate;
         } else if (hitZoom) {
-            newHover = DragZoomBR;
+            // Hover POR CANTO (P2): antes qualquer canto virava DragZoomBR
+            // e o paint acendia as4 alças juntas.
+            static const DragMode zm[4] = { DragZoomTL, DragZoomTR,
+                                            DragZoomBL, DragZoomBR };
+            newHover = zm[zoomIdx];
         } else if (near(pos, tl)) newHover = DragCropTL;
         else if (near(pos, tr)) newHover = DragCropTR;
         else if (near(pos, bl)) newHover = DragCropBL;
@@ -380,10 +387,10 @@ void PantaloneWidget::viewportMove(QWidget* view, QMouseEvent* e) {
     const int w0 = m_frame.width();
     const int h0 = m_frame.height();
     if (w0 <= 0 || h0 <= 0) return;
-    const double L0 = std::clamp(m_cropL->value() / 100.0, 0.0, 1.0);
-    const double R0 = std::clamp(m_cropR->value() / 100.0, 0.0, 1.0);
-    const double T0 = std::clamp(m_cropT->value() / 100.0, 0.0, 1.0);
-    const double B0 = std::clamp(m_cropB->value() / 100.0, 0.0, 1.0);
+    const double L0 = std::clamp(m_cropL->value() / 10000.0, 0.0, 1.0);
+    const double R0 = std::clamp(m_cropR->value() / 10000.0, 0.0, 1.0);
+    const double T0 = std::clamp(m_cropT->value() / 10000.0, 0.0, 1.0);
+    const double B0 = std::clamp(m_cropB->value() / 10000.0, 0.0, 1.0);
     switch (m_dragMode) {
         case DragPan:
             applyPan(sx + m_grabOffset.x(), sy + m_grabOffset.y());
@@ -586,6 +593,45 @@ void PantaloneWidget::viewportWheel(QWidget* view, QWheelEvent* e) {
     const QPointF center = outS.center();
 
     applyZoomTo(sNew, center);
+}
+
+// P5 — nudge da caixa de recorte com as setas (espelha o editor de
+// curvas): 1 px por toque, Shift = 10 px. Só no modo Recortar; a caixa
+// move inteira (L/R e T/B juntos, preservando tamanho), limitada pelas
+// bordas da mídia. O caminho é o valueChanged NORMAL dos sliders — undo
+// coalescido (m_undoPushed), auto-key, labels e repaint vêm de graça.
+void PantaloneWidget::viewportKeyPress(QWidget* view, QKeyEvent* e) {
+    Q_UNUSED(view);
+    if (m_mode != ModeCrop || m_frame.isNull() || !activeClip()) {
+        e->ignore();
+        return;
+    }
+    int dx = 0, dy = 0;
+    switch (e->key()) {
+        case Qt::Key_Left:  dx = -1; break;
+        case Qt::Key_Right: dx =  1; break;
+        case Qt::Key_Up:    dy = -1; break;
+        case Qt::Key_Down:  dy =  1; break;
+        default: e->ignore(); return;
+    }
+    if (e->modifiers() & Qt::ShiftModifier) { dx *= 10; dy *= 10; }
+    const double w0 = m_frame.width();
+    const double h0 = m_frame.height();
+    // Passos em unidades do slider (0,01%): 1 px ≈ 0,052% em HD.
+    const int sL = (int)std::lround(dx / w0 * kCropMax);
+    const int sT = (int)std::lround(dy / h0 * kCropMax);
+    // Limites: L+s ≥ 0 e R−s ≥ 0 (a caixa não passa das bordas); a soma
+    // L+R se preserva — a largura/altura do recorte não muda.
+    const int aL = std::clamp(sL, -m_cropL->value(), m_cropR->value());
+    const int aT = std::clamp(sT, -m_cropT->value(), m_cropB->value());
+    if (aL == 0 && aT == 0) { e->accept(); return; } // na borda: nada a fazer
+    m_undoPushed = false; // nova gesto → um único undo para os 4 valores
+    m_cropL->setValue(m_cropL->value() + aL);
+    m_cropR->setValue(m_cropR->value() - aL);
+    m_cropT->setValue(m_cropT->value() + aT);
+    m_cropB->setValue(m_cropB->value() - aT);
+    m_undoPushed = false; // próximo gesto (mouse/sliders) empurra o seu
+    e->accept();
 }
 
 void PantaloneWidget::viewportContextMenu(QWidget* view, QContextMenuEvent* e) {

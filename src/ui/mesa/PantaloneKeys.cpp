@@ -183,10 +183,10 @@ void PantaloneWidget::setCropValues(double L, double R, double T, double B) {
     T = std::clamp(T, 0.0, 1.0);
     B = std::clamp(B, 0.0, 1.0 - T);
     QSignalBlocker b1(m_cropL), b2(m_cropR), b3(m_cropT), b4(m_cropB);
-    m_cropL->setValue((int)std::lround(L * 100.0));
-    m_cropR->setValue((int)std::lround(R * 100.0));
-    m_cropT->setValue((int)std::lround(T * 100.0));
-    m_cropB->setValue((int)std::lround(B * 100.0));
+    m_cropL->setValue((int)std::lround(L * 10000.0));
+    m_cropR->setValue((int)std::lround(R * 10000.0));
+    m_cropT->setValue((int)std::lround(T * 10000.0));
+    m_cropB->setValue((int)std::lround(B * 10000.0));
     commitSlider(P_CropL, L);
     commitSlider(P_CropR, R);
     commitSlider(P_CropT, T);
@@ -206,10 +206,10 @@ void PantaloneWidget::emitChange() {
 void PantaloneWidget::computeView(double s, double tx, double ty, int w0, int h0,
                                 QRectF* cropS, QRectF* outS) const {
     if (w0 <= 0 || h0 <= 0) return;
-    const double L = std::clamp(m_cropL->value() / 100.0, 0.0, 1.0);
-    const double R = std::clamp(m_cropR->value() / 100.0, 0.0, 1.0 - L);
-    const double T = std::clamp(m_cropT->value() / 100.0, 0.0, 1.0);
-    const double B = std::clamp(m_cropB->value() / 100.0, 0.0, 1.0 - T);
+    const double L = std::clamp(m_cropL->value() / 10000.0, 0.0, 1.0);
+    const double R = std::clamp(m_cropR->value() / 10000.0, 0.0, 1.0 - L);
+    const double T = std::clamp(m_cropT->value() / 10000.0, 0.0, 1.0);
+    const double B = std::clamp(m_cropB->value() / 10000.0, 0.0, 1.0 - T);
     const double kx = L * w0;
     const double ky = T * h0;
     const double kw = std::max(1.0, w0 * (1.0 - L - R));
@@ -277,10 +277,10 @@ void PantaloneWidget::applyPan(double sx, double sy) {
     if (!c || m_frame.isNull()) return;
     const int w0 = m_frame.width();
     const int h0 = m_frame.height();
-    const double L = std::clamp(m_cropL->value() / 100.0, 0.0, 1.0);
-    const double R = std::clamp(m_cropR->value() / 100.0, 0.0, 1.0 - L);
-    const double T = std::clamp(m_cropT->value() / 100.0, 0.0, 1.0);
-    const double B = std::clamp(m_cropB->value() / 100.0, 0.0, 1.0 - T);
+    const double L = std::clamp(m_cropL->value() / 10000.0, 0.0, 1.0);
+    const double R = std::clamp(m_cropR->value() / 10000.0, 0.0, 1.0 - L);
+    const double T = std::clamp(m_cropT->value() / 10000.0, 0.0, 1.0);
+    const double B = std::clamp(m_cropB->value() / 10000.0, 0.0, 1.0 - T);
     const double kx = L * w0;
     const double ky = T * h0;
     const double kw = std::max(1.0, w0 * (1.0 - L - R));

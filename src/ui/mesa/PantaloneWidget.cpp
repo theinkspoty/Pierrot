@@ -99,7 +99,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("pantaloneRoot"));
 
     auto makeSlider = [this](int min, int max) {
-        auto* s = new QSlider(Qt::Horizontal, this);
+        auto* s = new DiamondSlider(this); // handle em losango (identidade)
         s->setRange(min, max);
         s->setMinimumWidth(70);
         return s;
@@ -245,6 +245,22 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     CollapsibleSection maskSec = makeSection(tr("Máscaras"));
     m_maskList = new QListWidget(maskSec.body);
     m_maskList->setFixedHeight(64);
+    // Viewport da lista: o background via QSS NÃO alcança a viewport do
+    // QAbstractScrollArea — ela pinta o QPalette::Base, que sem paleta
+    // global escura = branco padrão (a "caixa branca" do dono,19/12).
+    // Fix via PALETA (garantido por código); as regras QSS seguem como
+    // redundância para o frame/itens.
+    {
+        QPalette pal = m_maskList->palette();
+        pal.setColor(QPalette::Base, themeColors().trackBg);
+        pal.setColor(QPalette::AlternateBase, themeColors().trackBg);
+        pal.setColor(QPalette::Text, themeColors().iconNormal);
+        pal.setColor(QPalette::Highlight, themeColors().accent);
+        pal.setColor(QPalette::HighlightedText, QColor(Qt::white));
+        m_maskList->setPalette(pal);
+        m_maskList->viewport()->setPalette(pal);
+        m_maskList->viewport()->setAutoFillBackground(true);
+    }
     m_maskList->setToolTip(tr("Máscaras do clipe. A selecionada vira gizmo "
                               "editável no viewfinder."));
     maskSec.grid->addWidget(m_maskList, 0, 0, 1, 5);
@@ -273,7 +289,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
 
     auto* feLab = new QLabel(tr("Suavidade:"), maskSec.body);
     feLab->setMinimumWidth(54);
-    m_maskFeather = new QSlider(Qt::Horizontal, maskSec.body);
+    m_maskFeather = new DiamondSlider(maskSec.body);
     m_maskFeather->setRange(0, 25); // 0..0.25 (fração do quadro)
     m_maskFeather->setMinimumWidth(70);
     m_maskFeatherVal = makeValLabel();
@@ -358,10 +374,10 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         });
     };
 
-    connectSlider(m_cropL, P_CropL, [this]() { return m_cropL->value() / 100.0; });
-    connectSlider(m_cropR, P_CropR, [this]() { return m_cropR->value() / 100.0; });
-    connectSlider(m_cropT, P_CropT, [this]() { return m_cropT->value() / 100.0; });
-    connectSlider(m_cropB, P_CropB, [this]() { return m_cropB->value() / 100.0; });
+    connectSlider(m_cropL, P_CropL, [this]() { return m_cropL->value() / 10000.0; });
+    connectSlider(m_cropR, P_CropR, [this]() { return m_cropR->value() / 10000.0; });
+    connectSlider(m_cropT, P_CropT, [this]() { return m_cropT->value() / 10000.0; });
+    connectSlider(m_cropB, P_CropB, [this]() { return m_cropB->value() / 10000.0; });
     connectSlider(m_scale, P_Scale, [this]() { return m_scale->value() / 100.0; });
     connectSlider(m_panX, P_PanX, [this]() {
         const double W = m_project ? m_project->width : 1920.0;
@@ -619,6 +635,47 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     modeRow->addWidget(modeWrap);
     modeRow->addStretch(1);
 
+    // P3 — zoom rápido: "100%" (pixel nativo) e "Ajustar" (conter no
+    // quadro). O zoom deste painel é a ESCALA do clipe (a roda já mexe
+    // nela — estilo Vegas Pan/Crop), então os dois botões passam por
+    // applyZoomTo: undo, labels e repaint vêm prontos.
+    auto* zoom100Btn = new QToolButton(this);
+    zoom100Btn->setText(QStringLiteral("100%")); // neutro, sem tr
+    zoom100Btn->setAutoRaise(true);
+    zoom100Btn->setToolTip(tr("Zoom natural — 100% dos pixels da mídia"));
+    connect(zoom100Btn, &QToolButton::clicked, this, [this]() {
+        if (m_frame.isNull()) return;
+        const int w0 = m_frame.width(), h0 = m_frame.height();
+        const double W = m_project ? m_project->width : 1920.0;
+        const double H = m_project ? m_project->height : 1080.0;
+        const double tx = m_panX->value() / 100.0 * W;
+        const double ty = m_panY->value() / 100.0 * H;
+        QRectF cropS, outS;
+        computeView(m_scale->value() / 100.0, tx, ty, w0, h0, &cropS, &outS);
+        // ks atual = W/outS; base k = ks/sNew; alvo ks=1 → sNew = sNew/ks.
+        const double ks = W / std::max(1.0, outS.width());
+        const double sNew = (m_scale->value() / 100.0) / std::max(1e-9, ks);
+        applyZoomTo(std::clamp(sNew, kMinScale, kMaxScale), outS.center());
+    });
+    auto* fitBtn = new QToolButton(this);
+    fitBtn->setText(tr("Ajustar"));
+    fitBtn->setAutoRaise(true);
+    fitBtn->setToolTip(tr("Ajustar a imagem ao quadro (conter, sem cortar)"));
+    connect(fitBtn, &QToolButton::clicked, this, [this]() {
+        if (m_frame.isNull()) return;
+        const int w0 = m_frame.width(), h0 = m_frame.height();
+        const double W = m_project ? m_project->width : 1920.0;
+        const double H = m_project ? m_project->height : 1080.0;
+        const double tx = m_panX->value() / 100.0 * W;
+        const double ty = m_panY->value() / 100.0 * H;
+        QRectF cropS, outS;
+        computeView(m_scale->value() / 100.0, tx, ty, w0, h0, &cropS, &outS);
+        applyZoomTo(1.0, outS.center()); // base k = conter no quadro
+    });
+    modeRow->addSpacing(8);
+    modeRow->addWidget(zoom100Btn);
+    modeRow->addWidget(fitBtn);
+
     // Raiz: vertical [ modos | viewer/sidebar | máscaras/timeline ].
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(5, 5, 5, 5);
@@ -659,16 +716,26 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         "QToolButton:checked{color:%5;}"
 
         "QListWidget{background:%11; border:1px solid %2; border-radius:4px;}"
+        // Viewport do QListWidget: sem esta regra ele fica BRANCO (cai no
+        // QPalette::Base) — o mesmo gotcha já coberto para QScrollArea.
+        // ATENÇÃO: estas regras também REPÕEM os marcadores %9/%10 que a
+        // regra do handle deixou de usar — sem eles, o .arg() encadeado de
+        //11 posições desloca e o9º valor (branco) cai em %11 → TODOS os
+        // fundos %11 (botões, lista, inputs) viram brancos (bug19/12).
+        "QListWidget > QWidget{background:%11;}"
+        "QListWidget::item{color:%9; background:transparent;}"
+        "QListWidget::item:selected{background:%5; color:%10;}"
         "QLabel#valBadge{color:%3; border-radius:3px; padding:1px 4px;}"
         "QLabel#valBadge:hover{background:%7; color:%4;}"
         "QLineEdit#valEdit{background:%11; color:%4; border:1px solid %5;"
         " border-radius:3px; padding:0px 3px; font-size:11px;}"
 
-        "QSlider::groove:horizontal{height:3px; background:%2; border-radius:1px;}"
+        // Linhas mais fininhas (dono,19/12): groove3→2 px; handle
+        // transparente — o losango é pintado pela subclasse DiamondSlider.
+        "QSlider::groove:horizontal{height:2px; background:%2; border-radius:1px;}"
         "QSlider::sub-page:horizontal{background:%5; border-radius:1px;}"
-        "QSlider::handle:horizontal{width:10px; height:10px; margin:-4px 0;"
-        " border-radius:5px; background:%9; border:1px solid %5;}"
-        "QSlider::handle:horizontal:hover{background:%10;}"
+        "QSlider::handle:horizontal{width:12px; height:12px; margin:-5px 0;"
+        " background:transparent; border:none;}"
         "QLabel{color:%6; font-size:11px;}")
         .arg(tc.pantaloneBg.name(),       // %1 fundo do painel
              tc.trackBorder.name(),     // %2 divisor / groove

@@ -14,6 +14,7 @@
 
 #include <QGridLayout>
 #include <QPointF>
+#include <QSlider>
 #include <QString>
 #include <QToolButton>
 #include <QVector>
@@ -27,7 +28,7 @@ constexpr double kMinScale = 0.1;
 constexpr double kMaxScale = 4.0;
 constexpr int kMinStretch = 20;   // % (0.2×) do achatamento/esticamento não-uniforme
 constexpr int kMaxStretch = 300;  // % (3.0×)
-constexpr int kCropMax = 100;  // %
+constexpr int kCropMax = 10000; // 0,01% por passo (resolução de 1 px — P5)
 constexpr int kPanMax = 100;   // % da largura/altura do projeto
 constexpr int kRotMax = 180;   // graus (±)
 constexpr double kStretchCenter = 1.0; // neutro (1.0×)
@@ -146,6 +147,7 @@ class PantaloneWidget::Viewport : public QWidget {
 public:
     explicit Viewport(PantaloneWidget* owner) : QWidget(owner), m_owner(owner) {
         setMinimumSize(180, 150);
+        setFocusPolicy(Qt::ClickFocus); // as setas do nudge (P5) precisam de foco
     }
 protected:
     void paintEvent(QPaintEvent*) override { m_owner->paintViewfinder(this); }
@@ -154,6 +156,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent* e) override { m_owner->viewportRelease(this, e); }
     void mouseDoubleClickEvent(QMouseEvent* e) override { m_owner->viewportDoubleClick(this, e); }
     void wheelEvent(QWheelEvent* e) override { m_owner->viewportWheel(this, e); }
+    void keyPressEvent(QKeyEvent* e) override { m_owner->viewportKeyPress(this, e); }
     void contextMenuEvent(QContextMenuEvent* e) override { m_owner->viewportContextMenu(this, e); }
     void leaveEvent(QEvent*) override {
         if (m_owner->m_hoverMode != DragNone) {
@@ -164,6 +167,21 @@ protected:
     }
 private:
     PantaloneWidget* m_owner;
+};
+
+// Slider do painel com handle em LOSANGO — identidade da casa (keyframe =
+// losango em todo lugar), decisão do dono em19/12. O QSS não faz losango:
+// o handle fica TRANSPARENTE no estilo e é desenhado aqui; groove e
+// preenchimento continuam no QSS (linhas finas,2 px).
+// ATENÇÃO (armadilha Qt6,19/12): QSlider(parent) é VERTICAL por padrão —
+// a orientação tem que ser explícita, senão as regras :horizontal do QSS
+// não casam e o handle cai no nativo (quadradinho branco).
+class PantaloneWidget::DiamondSlider : public QSlider {
+public:
+    explicit DiamondSlider(QWidget* parent = nullptr)
+        : QSlider(Qt::Horizontal, parent) {}
+protected:
+    void paintEvent(QPaintEvent* e) override;
 };
 
 // Faixa de tempo dos keyframes do clipe: mostra a posição dos keyframes

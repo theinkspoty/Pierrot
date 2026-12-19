@@ -12,6 +12,8 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QStyle>
+#include <QStyleOption>
 #include <QGroupBox>
 #include <QPushButton>
 #include <QToolButton>
@@ -39,6 +41,28 @@
 #include <cmath>
 
 #include "ui/mesa/PantalonePriv.h"
+
+// Handle do slider em LOSANGO (DiamondSlider): o QSTyle desenha groove e
+// preenchimento (QSS), o handle é transparente e o losango é pintado aqui
+// —12 px de diagonal, contorno escuro igual aos gizmos, branco → spinText
+// no hover (mesmas cores do handle circular antigo).
+void PantaloneWidget::DiamondSlider::paintEvent(QPaintEvent* e) {
+    QSlider::paintEvent(e);
+    if (orientation() != Qt::Horizontal) return;
+    QStyleOptionSlider opt;
+    initStyleOption(&opt);
+    const QRect kr = style()->subControlRect(QStyle::CC_Slider, &opt,
+                                             QStyle::SC_SliderHandle, this);
+    const QPointF c(kr.center());
+    const double r = 6.0;
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(QPen(QColor(12, 14, 18), 1));
+    p.setBrush(underMouse() ? themeColors().spinText : QColor(Qt::white));
+    const QPointF dia[4] = { QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y()),
+                             QPointF(c.x(), c.y() + r), QPointF(c.x() - r, c.y()) };
+    p.drawPolygon(dia, 4);
+}
 
 void PantaloneWidget::drawMeshGizmo(QPainter& p, const QRectF& disp, int w0, int h0) {
     Clip* c = activeClip();
@@ -175,10 +199,10 @@ void PantaloneWidget::applyZoomTo(double sNew, const QPointF& centerSrc) {
     const int h0 = m_frame.height();
     const double W = m_project ? m_project->width : 1920.0;
     const double H = m_project ? m_project->height : 1080.0;
-    const double L = std::clamp(m_cropL->value() / 100.0, 0.0, 1.0);
-    const double R = std::clamp(m_cropR->value() / 100.0, 0.0, 1.0 - L);
-    const double T = std::clamp(m_cropT->value() / 100.0, 0.0, 1.0);
-    const double B = std::clamp(m_cropB->value() / 100.0, 0.0, 1.0 - T);
+    const double L = std::clamp(m_cropL->value() / 10000.0, 0.0, 1.0);
+    const double R = std::clamp(m_cropR->value() / 10000.0, 0.0, 1.0 - L);
+    const double T = std::clamp(m_cropT->value() / 10000.0, 0.0, 1.0);
+    const double B = std::clamp(m_cropB->value() / 10000.0, 0.0, 1.0 - T);
     const double kx = L * w0;
     const double ky = T * h0;
     const double kw = std::max(1.0, w0 * (1.0 - L - R));
@@ -255,9 +279,11 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
     const QRectF outDisp(toDisp(outS.left(), outS.top()),
                          toDisp(outS.right(), outS.bottom()));
 
-    // Máscara escura (estilo Premiere): véu do que está fora do recorte no
-    // modo Recortar; do que está fora da janela de saída no modo Transformar.
-    if (m_mode == ModeCrop) {
+    // Máscara escura (estilo Premiere/Resolve): véu do que está fora do
+    // recorte — em TODOS os modos em que o recorte não é o quadro inteiro
+    // (antes faltava em Máscara/Malha, P2); do que está fora da janela de
+    // saída no modo Transformar.
+    if (m_mode == ModeCrop || m_mode == ModeMask || m_mode == ModeMesh) {
         QPainterPath outsideCrop;
         outsideCrop.addRect(disp);
         QPainterPath cropHole;
@@ -301,25 +327,34 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
         p.setBrush(Qt::NoBrush);
         p.drawRect(outDisp);
     }
-    if (m_mode == ModeCrop) {
+    if (m_mode == ModeCrop || m_mode == ModeMask || m_mode == ModeMesh) {
         // Caixa de RECORTE (borda branca tracejada sutil).
         p.setPen(QPen(QColor(255, 255, 255, 150), 1, Qt::DashLine));
         p.setBrush(Qt::NoBrush);
         p.drawRect(cropDisp);
     }
 
-    const bool hasHover = (m_hoverMode != DragNone && m_dragMode == DragNone);
-    auto drawHandle = [&](const QPointF& h, double sz, int fr, int fg, int fb,
-                          int fa) {
-        p.setBrush(hasHover ? QColor(fr, fg, fb, 255)
-                            : QColor(fr, fg, fb, fa));
-        p.drawRoundedRect(QRectF(h.x() - sz / 2.0, h.y() - sz / 2.0, sz, sz), 2.0, 2.0);
+    // Hover POR ALÇA (P2): só a alça sob o cursor brilha — antes qualquer
+    // hover acendia todas juntas. drawHandle desenha a SOMBRA (drop shadow)
+    // atrás + contorno escuro + preenchimento, tudo em px fixos do display.
+    auto hovOn = [&](DragMode m) {
+        return m_hoverMode == m && m_dragMode == DragNone;
+    };
+    auto drawHandle = [&](const QPointF& h, double sz, bool on,
+                          int fr, int fg, int fb, int fa) {
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 95));
+        p.drawRoundedRect(QRectF(h.x() - sz / 2.0 + 1.0,
+                                 h.y() - sz / 2.0 + 1.5, sz, sz), 2.0, 2.0);
+        p.setPen(QPen(QColor(12, 14, 18), 1));
+        p.setBrush(on ? QColor(fr, fg, fb, 255) : QColor(fr, fg, fb, fa));
+        p.drawRoundedRect(QRectF(h.x() - sz / 2.0, h.y() - sz / 2.0, sz, sz),
+                          2.0, 2.0);
     };
 
-    // Alças de recorte (modo Recortar): quadrados brancos no perímetro do crop.
+    // Alças de recorte (modo Recortar): quadrados brancos no perímetro do
+    // crop — cada uma acende só no SEU hover (canto/aresta correspondente).
     if (m_mode == ModeCrop) {
-        const double hd = hasHover ? 10.0 : 8.0;
-        p.setPen(QPen(QColor(12, 14, 18), 1));
         const QPointF tl(cropDisp.left(), cropDisp.top());
         const QPointF tr(cropDisp.right(), cropDisp.top());
         const QPointF bl(cropDisp.left(), cropDisp.bottom());
@@ -328,30 +363,43 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
         const QPointF mb(cropDisp.center().x(), cropDisp.bottom());
         const QPointF ml(cropDisp.left(), cropDisp.center().y());
         const QPointF mr(cropDisp.right(), cropDisp.center().y());
-        const QPointF handles[8] = { tl, tr, bl, br, mt, mb, ml, mr };
-        for (const QPointF& h : handles)
-            drawHandle(h, hd, 220, 225, 235, 210);
+        const struct { QPointF pt; DragMode m; } hs[8] = {
+            { tl, DragCropTL }, { tr, DragCropTR },
+            { bl, DragCropBL }, { br, DragCropBR },
+            { mt, DragCropT },  { mb, DragCropB },
+            { ml, DragCropL },  { mr, DragCropR }
+        };
+        for (const auto& c : hs) {
+            const bool on = hovOn(c.m);
+            drawHandle(c.pt, on ? 10.0 : 8.0, on, 220, 225, 235, on ? 255 : 210);
+        }
     }
 
     // Modo Transformar: alças de zoom (douradas), rotação e âncora.
     if (m_mode == ModeTransform) {
-        const double zd = hasHover ? 12.0 : 9.0;
-        p.setPen(QPen(QColor(10, 12, 16), 1));
         const QPointF outCorners[4] = { outDisp.topLeft(), outDisp.topRight(),
                                         outDisp.bottomLeft(), outDisp.bottomRight() };
-        for (const QPointF& cp : outCorners) {
+        const DragMode zoomModes[4] = { DragZoomTL, DragZoomTR,
+                                        DragZoomBL, DragZoomBR };
+        for (int i = 0; i < 4; ++i) {
+            const QPointF& cp = outCorners[i];
             const QPointF d = cp - outDisp.center();
             const double len = std::hypot(d.x(), d.y());
             const QPointF pos = len > 1e-6 ? cp + d / len * 9.0 : cp;
-            drawHandle(pos, zd, 255, 186, 60, 235);
+            const bool on = hovOn(zoomModes[i]);
+            drawHandle(pos, on ? 12.0 : 9.0, on, 255, 186, 60, 235);
         }
-        // Alça de ROTAÇÃO (estilo Premiere).
+        // Alça de ROTAÇÃO (estilo Premiere) — brilha só no SEU hover.
         const QPointF rotHdl(outDisp.center().x(), outDisp.top() - 26.0);
-        p.setPen(QPen(QColor(255, 186, 60, 220), 1));
+        const bool rotOn = hovOn(DragRotate);
+        p.setPen(QPen(rotOn ? QColor(255, 216, 120) : QColor(255, 186, 60, 220), 1));
         p.setBrush(Qt::NoBrush);
         p.drawLine(outDisp.center().x(), outDisp.top(), rotHdl.x(), rotHdl.y());
+        p.setPen(Qt::NoPen); // sombra
+        p.setBrush(QColor(0, 0, 0, 95));
+        p.drawEllipse(rotHdl + QPointF(1.0, 1.5), 5.5, 5.5);
         p.setPen(QPen(QColor(10, 12, 16), 1));
-        p.setBrush(hasHover ? QColor(255, 216, 120) : QColor(255, 186, 60, 235));
+        p.setBrush(rotOn ? QColor(255, 216, 120) : QColor(255, 186, 60, 235));
         p.drawEllipse(rotHdl, 5.5, 5.5);
         // Gizmo de ponto de ancoragem (anel branco com cruz).
         const double axPct = m_anchorX->value() / 100.0;
@@ -391,6 +439,18 @@ void PantaloneWidget::paintViewfinder(QWidget* view) {
     p.setPen(QColor(255, 255, 255, 200));
     p.drawText(r.adjusted(7, -1, -9, -9), Qt::AlignBottom | Qt::AlignRight,
                resLabel);
+    // Zoom % (P3) — canto inferior esquerdo, mesma técnica de sombra.
+    // ks = W/outS:100% = pixel nativo ·50% =4K contido ·225% = ampliado.
+    if (outS.width() > 0) {
+        const int zp = (int)std::lround(W / outS.width() * 100.0);
+        const QString zoomLabel = QString("%1%").arg(zp);
+        p.setPen(QColor(0, 0, 0, 160));
+        p.drawText(r.adjusted(8, 0, -8, -8), Qt::AlignBottom | Qt::AlignLeft,
+                   zoomLabel);
+        p.setPen(QColor(255, 255, 255, 200));
+        p.drawText(r.adjusted(7, -1, -9, -9), Qt::AlignBottom | Qt::AlignLeft,
+                   zoomLabel);
+    }
     p.restore();
 }
 

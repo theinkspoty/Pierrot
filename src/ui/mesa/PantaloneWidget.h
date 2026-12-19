@@ -74,6 +74,7 @@ protected:
 private:
     class Viewport;
     class KeyframeStrip;
+    class DiamondSlider;
     Viewport* m_view = nullptr;
     KeyframeStrip* m_strip = nullptr;
 
@@ -83,6 +84,8 @@ private:
     void viewportRelease(QWidget* view, QMouseEvent* e);
     void viewportDoubleClick(QWidget* view, QMouseEvent* e);
     void viewportWheel(QWidget* view, QWheelEvent* e);
+    // P5: setas movem a caixa de recorte (1 px, Shift = 10 px).
+    void viewportKeyPress(QWidget* view, QKeyEvent* e);
     void viewportContextMenu(QWidget* view, QContextMenuEvent* e);
 
     void paintKeyframeStrip(QWidget* view);

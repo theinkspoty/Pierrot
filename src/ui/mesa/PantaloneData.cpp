@@ -189,10 +189,10 @@ void PantaloneWidget::syncFromClip() {
     QSignalBlocker b5(m_scale), b6(m_panX), b7(m_panY), b8(m_rotation);
     QSignalBlocker b9(m_scaleX), b10(m_scaleY), b11(m_anchorX), b12(m_anchorY);
     QSignalBlocker b13(m_opacity);
-    m_cropL->setValue((int)std::lround(L * 100.0));
-    m_cropR->setValue((int)std::lround(R * 100.0));
-    m_cropT->setValue((int)std::lround(T * 100.0));
-    m_cropB->setValue((int)std::lround(B * 100.0));
+    m_cropL->setValue((int)std::lround(L * 10000.0));
+    m_cropR->setValue((int)std::lround(R * 10000.0));
+    m_cropT->setValue((int)std::lround(T * 10000.0));
+    m_cropB->setValue((int)std::lround(B * 10000.0));
     m_scale->setValue((int)std::lround(std::clamp(s, kMinScale, kMaxScale) * 100.0));
     m_panX->setValue((int)std::lround(std::clamp(tx / W * 100.0, -100.0, 100.0)));
     m_panY->setValue((int)std::lround(std::clamp(ty / H * 100.0, -100.0, 100.0)));
@@ -221,10 +221,16 @@ void PantaloneWidget::updateValueLabels() {
     const int ay = m_anchorY->value();
     const int op = m_opacity->value();
     auto pct = [](int v) { return QStringLiteral("%1%").arg(v); };
-    if (m_cropLVal) m_cropLVal->setText(pct(L));
-    if (m_cropRVal) m_cropRVal->setText(pct(R));
-    if (m_cropTVal) m_cropTVal->setText(pct(T));
-    if (m_cropBVal) m_cropBVal->setText(pct(B));
+    // Crop em 0,01% (resolução do nudge, P5): decimais só quando existem
+    // ("12%" ou "12,34%" — separador C, mesma convenção do editor de curvas).
+    auto pctC = [](int v) {
+        return QString::number(v / 100.0, 'f', (v % 100) ? 2 : 0)
+               + QStringLiteral("%");
+    };
+    if (m_cropLVal) m_cropLVal->setText(pctC(L));
+    if (m_cropRVal) m_cropRVal->setText(pctC(R));
+    if (m_cropTVal) m_cropTVal->setText(pctC(T));
+    if (m_cropBVal) m_cropBVal->setText(pctC(B));
     if (m_scaleVal) m_scaleVal->setText(pct(sc));
     if (m_panXVal) m_panXVal->setText(pct(px));
     if (m_panYVal) m_panYVal->setText(pct(py));
@@ -310,10 +316,10 @@ void PantaloneWidget::setViewMode(ViewMode m) {
 
 double PantaloneWidget::propValue(int prop) {
     switch (prop) {
-        case P_CropL: return m_cropL->value() / 100.0;
-        case P_CropR: return m_cropR->value() / 100.0;
-        case P_CropT: return m_cropT->value() / 100.0;
-        case P_CropB: return m_cropB->value() / 100.0;
+        case P_CropL: return m_cropL->value() / 10000.0;
+        case P_CropR: return m_cropR->value() / 10000.0;
+        case P_CropT: return m_cropT->value() / 10000.0;
+        case P_CropB: return m_cropB->value() / 10000.0;
         case P_Scale: return m_scale->value() / 100.0;
         case P_PanX: {
             const double W = m_project ? m_project->width : 1920.0;
