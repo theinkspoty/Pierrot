@@ -15,8 +15,8 @@ L0–L3).
 **O que NÃO mudou:** os contratos `probe/open/frame/seekAudio/readPcm`, a
 regra de camadas (só incluir a imediatamente superior) e a política de posse
 que vive acima (SourcePool/FramePipeline). v0.5 é uma **revisão pontual**,
-não uma arquitetura nova — a próxima virada grande é a Laartman Express
-(ver ROADMAP), que muda o *embasamento* (lib separada), não estas peças.
+não uma arquitetura nova — o **Laartman Express foi cancelado** (2026-12-25):
+a v0.5 ficou superior ao que o Express prometia (ver ROADMAP).
 
 Dividido em **camadas por estabilidade**: o que muda muito fica fácil (raiz);
 o que é congelado fica fundo. A regra é simples:

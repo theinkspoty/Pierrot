@@ -24,7 +24,7 @@ enum class AppTheme { Dark = 0, Light = 1, RidgeRacer = 2, Japan95 = 3 };
 // nada de tamanhos soltos. px = QSS; pt = QFont (o Qt converte pt pelo
 // DPI). Escala enxuta de cinco degraus: antes conviviam9 tamanhos
 // diferentes (8,9,10,11,12,13,14,16,18px + um9pt que não conversava
-// com px). Referência: estudo do Vegas (Referencias-Vegas.md §4.3) —
+// com px). Referência: estudo do Vegas (Aparencia.md §4.3) —
 // base10–11px, três níveis de texto, display só onde importa.
 namespace ThemeFont {
 constexpr int micro = 9;   // rótulos minúsculos (mixer, badges)

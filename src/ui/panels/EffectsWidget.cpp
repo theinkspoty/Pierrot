@@ -242,7 +242,7 @@ void EffectsWidget::addEffectItem(QTreeWidgetItem* parent, const QString& title,
 // ── Construtor — layout Premiere (busca + abas por tipo) ─────────────────
 
 EffectsWidget::EffectsWidget(QWidget* parent) : QWidget(parent) {
-    // Visual (acordo: referências Vegas/Premiere — Referencias-Vegas.md):
+    // Visual (acordo: referências Vegas/Premiere — Aparencia.md):
     // painel com respiro lateral, busca em "pílula" com foco em destaque,
     // abas com sublinhado de acento (estilo Premiere).
     auto* rootLay = new QVBoxLayout(this);
