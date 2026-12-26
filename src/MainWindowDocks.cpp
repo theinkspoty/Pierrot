@@ -405,7 +405,7 @@ void MainWindow::applyInitialDockWidths() {
     resizeDocks({m_effectsDock, m_expressDock, m_histDock}, {260}, Qt::Horizontal);
     resizeDocks({m_pantaloneDock, m_mesaDock, m_scopesDock}, {280}, Qt::Horizontal);
     // Paleta de ferramentas: coluna estreita ao lado da timeline (Tools).
-    if (m_toolsDock) resizeDocks({m_toolsDock}, {60}, Qt::Horizontal);
+    if (m_toolsDock) resizeDocks({m_toolsDock}, {38}, Qt::Horizontal);
 }
 
 

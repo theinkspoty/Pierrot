@@ -28,7 +28,7 @@
 //    ainda referenciam o dock fantasma.
 // 8: o dock "Motion Script" (editor de animação por texto) entrou na pilha
 //    direita. Bump para que layouts antigos não o mantenham escondido.
-constexpr int kLayoutVersion = 8;
+constexpr int kLayoutVersion = 9; // v9: toolsDock com paleta centralizada (dock 38 px, ícone 18 / botão 30, §4.3)
 
 // QMainWindow::saveState sempre começa pelo magic 0xff; qualquer outra coisa
 // é estado corrompido ou gravado por outra versão do app.

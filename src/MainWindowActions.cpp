@@ -56,6 +56,8 @@
 #include <QToolBar>
 #include <QStatusBar>
 #include <QVBoxLayout>
+#include <QGridLayout>
+#include <QSizePolicy>
 #include <QHBoxLayout>
 #include <QAction>
 #include <QKeySequence>
@@ -550,18 +552,25 @@ void MainWindow::createActions() {
     QToolBar* toolTb = new QToolBar(tr("Ferramentas da timeline"), tlContainer);
     toolTb->setMovable(false);
     toolTb->setOrientation(Qt::Vertical);
-    toolTb->setIconSize(QSize(24, 24));
-    toolTb->setFixedWidth(46);
+    // Densidade da spec (Aparencia.md §4.3), um degrau acima do passe: ícone
+    // 18px em botão ~30px. SEM largura fixa — o tbHost (logo abaixo do
+    // bloco) centraliza a paleta na dock, então ela fica no meio conforme a
+    // dock cresce ou encolhe.
+    toolTb->setIconSize(QSize(18, 18));
     toolTb->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    // Política FIXA: sem ela o QToolBar estica até preencher a célula da
+    // grade e o Qt::AlignCenter não tem efeito (a barra colaria na borda).
+    toolTb->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     // Paleta de ferramentas vertical, como a Tools do Premiere: fica ao lado
     // dos cabeçalhos de faixa, com checkout no hover/pressionado do tema.
     const auto& tc = themeColors();
     toolTb->setStyleSheet(QStringLiteral(
-        "QToolBar{background:transparent;border:none;padding:4px 2px;spacing:4px;}"
+        "QToolBar{background:transparent;border:none;padding:2px 1px;spacing:2px;}"
         "QToolBar::separator{background:%1;}"
-        "QToolBar::separator:vertical{height:1px;margin:6px 8px;}"
-        "QToolBar::separator:horizontal{width:1px;margin:8px 6px;}"
-        "QToolBar QToolButton{border:none;border-radius:4px;background:%2;}"
+        "QToolBar::separator:vertical{height:1px;margin:4px 6px;}"
+        "QToolBar::separator:horizontal{width:1px;margin:6px 4px;}"
+        "QToolBar QToolButton{border:none;border-radius:4px;background:%2;"
+        "min-width:30px;min-height:28px;}"
         "QToolBar QToolButton:hover{background:%3;}"
         "QToolBar QToolButton:checked{background:%4;}")
         .arg(tc.transportBorder.name(),
@@ -660,11 +669,20 @@ void MainWindow::createActions() {
     // cabeçalhos de faixa). O usuário pode arrastá-la, encaixá-la em outra
     // área ou deixá-la flutuando. splitDockWidget + resizeDocks definem a fatia
     // inicial; o resto é o layout que o usuário salvar (saveState/restoreState).
+    // Hospedeiro da paleta: sem tamanho fixo na toolbar, a grade a CENTRALIZA
+    // na dock nos dois eixos — ela se reajusta ao meio conforme o usuário
+    // redimensiona a dock (mais larga ou mais baixa).
+    auto* tbHost = new QWidget;
+    auto* tbLay = new QGridLayout(tbHost);
+    tbLay->setContentsMargins(0, 0, 0, 0);
+    tbLay->setSpacing(0);
+    tbLay->addWidget(toolTb, 0, 0, Qt::AlignCenter);
+
     m_toolsDock = makeDock(QStringLiteral("toolsDock"), tr("Ferramentas"),
-                           toolTb, Qt::BottomDockWidgetArea);
-    m_toolsDock->setMinimumWidth(44);
+                           tbHost, Qt::BottomDockWidgetArea);
+    m_toolsDock->setMinimumWidth(36);
     splitDockWidget(m_timelineDock, m_toolsDock, Qt::Horizontal);
-    resizeDocks({m_timelineDock, m_toolsDock}, {1920, 60}, Qt::Horizontal);
+    resizeDocks({m_timelineDock, m_toolsDock}, {1920, 38}, Qt::Horizontal);
 }
 
 
