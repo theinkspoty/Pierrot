@@ -24,8 +24,8 @@ pra vídeos sem complexidade, pra uso meu.
 
 <table>
 <tr>
-<td width="700"><img src="imagens/Captura_de_tela.png" alt="Pierrot" width="700"></td>
 <td width="118"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="118"></td>
+<td width="700"><img src="imagens/Captura_de_tela.png" alt="Pierrot" width="700"></td>
 </tr>
 </table>
 
