@@ -18,6 +18,7 @@
 #include "ui/dialogs/TextEditorDialog.h"
 #include "ui/motion/LazziDock.h"
 #include "ui/motion/AnimPresetDock.h"
+#include "ui/panels/FundosDock.h"
 #include "ui/panels/ColorDock.h"
 #include "ui/panels/ExpressWidget.h"
 #include "ui/panels/FileBrowserWidget.h"
@@ -753,6 +754,27 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         if (m_timeline->rect().contains(m_timeline->mapFromGlobal(g)))
             m_timeline->dropMediaAt(ids, g);
     });
+    // Dock Fundos: mesmo contrato da pool (hover/soltura direta), mas o
+    // card materializa o fundo — assa o MP4, registra a MediaItem e só
+    // então solta. Clique duplo entra no playhead em vez de soltar.
+    connect(m_fundosWidget, &FundosDock::dragHover, m_timeline,
+            &TimelineWidget::showDropHover);
+    connect(m_fundosWidget, &FundosDock::dragHoverCleared, m_timeline,
+            &TimelineWidget::hideDropHover);
+    connect(m_fundosWidget, &FundosDock::mediaDropped, this,
+            [this](const QStringList& ids, const QPoint& g) {
+        if (m_timeline->rect().contains(m_timeline->mapFromGlobal(g)))
+            m_timeline->dropMediaAt(ids, g);
+    });
+    connect(m_fundosWidget, &FundosDock::mediaInserted, m_timeline,
+            &TimelineWidget::addMediaAtPlayhead);
+    connect(m_fundosWidget, &FundosDock::backgroundAdded, this,
+            [this](const QString&) {
+        m_pool->refreshFromProject();
+        setModified();
+    });
+    connect(m_fundosWidget, &FundosDock::editStart, this,
+            &MainWindow::pushUndo);
     connect(m_timeline, &TimelineWidget::editStart, this, &MainWindow::pushUndo);
     connect(m_timeline, &TimelineWidget::undoLabel, this, &MainWindow::setUndoLabel);
     connect(m_timeline, &TimelineWidget::loopChanged, m_preview, &PreviewWidget::setLoopRange);

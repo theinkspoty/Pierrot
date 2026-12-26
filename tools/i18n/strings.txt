@@ -52,6 +52,7 @@ A forma aparece no monitor com alças — arraste para mover, redimensionar ou r
 A renderização está em andamento. Deseja cancelar?
 A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no render do clipe unificado (o bake não roda esses plugins).\n\nUnificar mesmo assim e aplicar os efeitos DEPOIS, no clipe único?
 A:
+Abra um projeto antes de usar os fundos.
 Abra uma mídia no Source Monitor primeiro (duplo-clique na Central de Mídias).
 Abre a correção de cor estilo Lumetri no clipe
 Abre o editor do clipe de texto selecionado
@@ -92,6 +93,7 @@ Adicionar…
 Adicione pastas onde seus plugins OFX (.ofx) estão instalados. O Pierrot já procura em ~/.config/pierrot/ofx e /usr/lib/ofx por padrão.
 Adição (add)
 Adjust
+Aero / Frutiger
 Agrupar
 Agrupar faixas
 Agrupar faixas em pasta…
@@ -139,8 +141,10 @@ Arrastar no canvas gira no eixo Z (roll)
 Arraste = mover · cantos = escala · alça do topo = girar
 Arraste efeitos da lista para cá\nou selecione um clipe na timeline
 Arraste os pontos na vertical (ganho ±12 dB).
+Arraste um fundo para a timeline. Clique duplo insere no playhead. As miniaturas já animam sozinhas; o primeiro uso de cada fundo assa um vídeo de 5 s em cache (leva ~1 s) e os seguintes são instantâneos.
 Arraste um keyframe para a esquerda/direita para mover sua posição no tempo
 As exportações rodam em sequência (um ffmpeg por vez).
+Assando o fundo “%1”… (só na primeira vez)
 Atalho
 Atalhos do teclado
 Ativa
@@ -201,6 +205,8 @@ Black & White
 Blend:
 Blur
 Blur & Sharpen
+Bolhas céu
+Bolhas verde
 Borda (stroke)
 Borda px
 Borra o movimento do clipe por amostragem temporal (MotiOn).
@@ -259,6 +265,7 @@ Clique no gráfico para criar keyframes; arraste para mover; duplo clique remove
 Clique num atalho e, em seguida, pressione a nova combinação de teclas para alterá-lo. Esc cancela.
 Clique para aplicar ao clipe selecionado.
 Clique para digitar um valor exato
+Clássicos
 Cobre o aplicativo inteiro (timeline, playhead, monitor, gráficos) por definir as cores de toda a UI. Chaves ausentes herdam do tema acima. Requer reinício do aplicativo.
 Codificar vídeo por hardware no export (NVENC/VAAPI)
 Codificação
@@ -403,7 +410,6 @@ Editar keyframe
 Editar…
 Editor de Curvas
 Editor de velocidade
-Editor de vídeo
 Edição
 Efeitos
 Efeitos (%1)
@@ -451,10 +457,12 @@ Escorregar (Ctrl+U)
 Escuro
 Espelhar Horizontal
 Espelhar Vertical
+Espelho d'água
 Espessura contorno (%):
 Esquerda
 Esquerda:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.
+Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo 
 Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).
 Esticar Velocidade (W)
@@ -563,6 +571,7 @@ Fresco
 Fundo
 Fundo colorido
 Fundo transparente
+Fundos
 G
 GIF (*.gif)
 GIF: deixa transparente tudo o que não tem clipe\npor cima (o fundo preto vira alfa 0).
@@ -587,8 +596,12 @@ Girar
 Gizmo 3D + keyframes de transform no dock Pivot
 Grade
 Grade de Terços
+Grade magenta
+Grade neon
 Grade:
 Gradiente
+Gradiente fluindo
+Gradiente pôr do sol
 Gradiente…
 Grande
 Granulado retrô: quantização de cor + dithering estilo PlayStation 1
@@ -609,6 +622,7 @@ Histograma
 Histórico
 Histórico de Edições
 Hold
+Holofotes
 Horizontal
 Idioma
 Idle (laço)
@@ -724,6 +738,8 @@ Limpar todos os marcadores
 Linear
 Linear (padrão)
 Lista
+Listras diagonais
+Listras solares
 Log da renderização: %1
 Look aplicado: %1
 Looks
@@ -854,6 +870,7 @@ Não foi possível copiar o arquivo.
 Não foi possível criar a lista de segmentos (%1).
 Não foi possível criar diretório temporário.
 Não foi possível escrever o arquivo.
+Não foi possível gerar o fundo “%1”.
 Não foi possível gravar o arquivo:\n%1\n\n%2
 Não foi possível gravar o segmento %1 (%2).
 Não foi possível iniciar o ffmpeg no segmento %1.
@@ -867,6 +884,7 @@ Não há quadro para exportar neste momento.
 O clipe selecionado não é uma forma (use \"Forma\" na Central de Mídias)
 O clipe tem texto. Como criar a cópia?
 O ffmpeg falhou:\n%1
+O fundo “%1” foi gerado, mas não entrou na Central de Mídias.
 O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo para tomar efeito.
 O perfil \"%1\" já existe. Sobrescrever?
 O projeto contém mídia em 4K ou superior. O preview pode engasgar nesses arquivos — reduza a qualidade do preview (botão no monitor) para aliviar a reprodução.
@@ -884,6 +902,10 @@ OK
 OSD: PLAY ▶ + contador
 Obturador (%):
 On
+Ondas Aero
+Ondas curtas
+Ondas esmeralda
+Ondas senoidais
 Opac:
 Opacidade
 Opacidade (%):
@@ -931,7 +953,6 @@ Permite que esta camada borre nas sub-passadas do motion blur global (Ctrl+Shift
 Persistência do tubo: o quadro anterior vaza nas áreas claras — rastro que acompanha o movimento
 Personalizada…
 Personalizado…
-Pierrot
 Pierrot %1 — Editor de Vídeo
 Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)
@@ -958,6 +979,7 @@ Pivot: mover no eixo V
 Pivot: mover no eixo Z (profundidade)
 Pivot: trackball livre — arraste na esfera (Ctrl=snap 15°)
 Placa usada na codificação por hardware.\n\"Automática\" deixa o ffmpeg escolher.
+Plasma suave
 Plate própria do Pierrot: mix + tamanho da sala (coexiste com o Reverb EX)
 Plugins
 Plugins OFX
@@ -1024,6 +1046,8 @@ RGB
 RX
 RY
 RZ
+Raios dourados
+Raios girando
 Realces
 Reaplica o arranjo de painéis guardado antes de uma atualização que dispensou o layout antigo.
 Reaplicar o arranjo de painéis guardado (versão de layout %1) e substituir o atual?
@@ -1092,6 +1116,7 @@ Restaurar padrão do atalho selecionado
 Resto
 Reta
 Retroceder (JKL)
+Retrô
 Retângulo
 Retângulo…
 Reverb
@@ -1101,6 +1126,8 @@ Reverb simples (Schroeder) no áudio do clipe
 Ridge Racer (R4)
 Ripple
 Ripple (B)
+Ripple na superfície
+Ripple turquesa
 Rodas
 Rolamento (N)
 Rosa
@@ -1219,6 +1246,8 @@ Só remover da lista
 Sólido…
 T
 TEXTO
+TV azul
+TV estático
 Tamanho (%):
 Tamanho X
 Tamanho Y
@@ -1290,6 +1319,8 @@ Valor
 Valor:
 Varinha
 Varinha: clique cria ponto suave; arraste as alças entorta a velocidade (B)
+Varredura CRT
+Varredura âmbar
 Vazamento cromático:
 Vectorscope
 Velocidade
@@ -1307,6 +1338,7 @@ Vertical
 Vibrance
 Video Effects (do Pierrot)
 Video Transitions
+Vidro Aero
 Vinheta
 Vinheta / LUT
 Visualização em lista (colunas, como o Premiere)
@@ -1361,6 +1393,9 @@ Workspaces
 Wow & Flutter:
 Write (grava durante a reprodução)
 X:
+Xadres céu
+Xadres finos
+Xadres rolando
 Y:
 Z
 Zera recorte, zoom, posição, rotação, achatamento, âncora e opacidade do clipe
@@ -1373,7 +1408,6 @@ Zoom, posição, rotação e âncora
 Zoom:
 \"Pierrot\" é o perfil padrão e não pode ser sobrescrito.
 ativa
-by InkSpoty
 caminho/do/arquivo.cube
 clipe
 desativada
@@ -1396,6 +1430,7 @@ trecho: %1 → %2  (%3 s)
 trecho: —
 valor padrão
 x
+Água
 Áudio
 Âncora X (px):
 Âncora X:

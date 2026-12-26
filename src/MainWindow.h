@@ -34,6 +34,7 @@ class ClipPropertiesWidget;
 class TextEditorWidget;
 class LazziDock;
 class AnimPresetDock;
+class FundosDock;
 class ColorDock;
 class FileBrowserWidget;
 class MixerWidget;
@@ -274,6 +275,7 @@ private:
     TextEditorWidget* m_textEditor = nullptr; // Editor de Texto (dock, live)
     LazziDock* m_lazziWidget = nullptr;  // Lazzi — editor de motion por script (dock)
     AnimPresetDock* m_animPresetWidget = nullptr; // presets de animação (dock)
+    FundosDock* m_fundosWidget = nullptr; // Fundos animados (dock)
     ColorDock* m_colorWidget = nullptr;  // Technicolor
     VelocityEditorWidget* m_velocity = nullptr; // Editor de Velocidade (dock)
     PivotWidget* m_pivot = nullptr; // Pivot — edição 3D do clipe (dock)
@@ -299,6 +301,7 @@ private:
     QDockWidget* m_textDock = nullptr;      // Editor de Texto (dock, live)
     QDockWidget* m_lazziDock = nullptr;    // Lazzi — editor de motion por script (dock)
     QDockWidget* m_animPresetDock = nullptr; // presets de animação (dock)
+    QDockWidget* m_fundosDock = nullptr;     // Fundos — fundos animados (dock)
     QDockWidget* m_colorDock = nullptr;    // Technicolor (dock)
     QDockWidget* m_velocityDock = nullptr;  // Editor de Velocidade do clipe
     QDockWidget* m_pivotDock = nullptr;    // Pivot — 3D do clipe

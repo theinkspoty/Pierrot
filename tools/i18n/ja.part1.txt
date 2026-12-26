@@ -1189,3 +1189,41 @@ Gerar proxy por hardware (GPU)	ハードウェア（GPU）でプロキシを生�
 Prioridade do processo de proxy:	プロキシプロセスの優先度:
 Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.	GPU 上のフルパイプライン: デコード（NVDEC）+ スケール（scale_cuda）+ エンコード（NVENC）。NVENC がなければ自動的に libx264 にフォールバックします。
 0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema.	0 = UI と同じ優先度、15 = 低（既定）。値が大きいほどプロキシ生成がシステムの他の部分を邪魔しません。
+Abra um projeto antes de usar os fundos.	背景を使う前にプロジェクトを開いてください。
+Aero / Frutiger	Aero / Frutiger
+Arraste um fundo para a timeline. Clique duplo insere no playhead. As miniaturas já animam sozinhas; o primeiro uso de cada fundo assa um vídeo de 5 s em cache (leva ~1 s) e os seguintes são instantâneos.	背景をタイムラインにドラッグしてください。ダブルクリックで再生ヘッドに挿入します。サムネイルは常にアニメーションします。各背景の初回使用時に5秒の動画をキャッシュへベイク（約1秒）、2回目以降は即時です。
+Assando o fundo “%1”… (só na primeira vez)	背景「%1」をベイク中…（初回のみ）
+Bolhas céu	空の泡
+Bolhas verde	緑の泡
+Clássicos	定番
+Espelho d'água	水面の鏡
+Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.	このFFmpegビルドにはlibx264エンコーダがなく、背景のベイクはできません。
+Fundos	背景
+Grade magenta	マゼンタの格子
+Grade neon	ネオンの格子
+Gradiente fluindo	流れるグラデーション
+Gradiente pôr do sol	夕日のグラデーション
+Holofotes	サーチライト
+Listras diagonais	斜めストライプ
+Listras solares	太陽のストライプ
+Não foi possível gerar o fundo “%1”.	背景「%1」を生成できませんでした。
+O fundo “%1” foi gerado, mas não entrou na Central de Mídias.	背景「%1」は生成されましたが、メディアプールに入りませんでした。
+Ondas Aero	Aeroの波
+Ondas curtas	短い波
+Ondas esmeralda	エメラルドの波
+Ondas senoidais	正弦波
+Plasma suave	柔らかいプラズマ
+Raios dourados	金色の光線
+Raios girando	回転する光線
+Retrô	レトロ
+Ripple na superfície	水面の波紋
+Ripple turquesa	ターコイズの波紋
+TV azul	青いTVノイズ
+TV estático	TVノイズ
+Varredura CRT	CRTスキャンライン
+Varredura âmbar	琥珀のスキャンライン
+Vidro Aero	Aeroガラス
+Xadres céu	空のチェッカーボード
+Xadres finos	細かいチェッカーボード
+Xadres rolando	動くチェッカーボード
+Água	水
