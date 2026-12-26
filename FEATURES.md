@@ -1,4 +1,4 @@
-# Funcionalidades do Pierrot v0.8
+# Funcionalidades do Pierrot v0.9.1
 
 ## Media Pool
 
@@ -125,10 +125,21 @@
 - **Velocidade** (0,1×–4×).
 - **Fade in/out**.
 - **Transformação**: posição X/Y, escala, escala X/Y, rotação, âncora X/Y.
-- **Recorte**: crop L/R/T/B.
+- **Recorte**: crop L/R/T/B — no dock **Pantalone** (viewport com
+  gizmos/losango, zoom e nudge; painel de recorte da Mesa).
 - **Efeitos de vídeo**: brilho, contraste, saturação, desfoque, preto e branco, chroma key,
   **grão de filme** (intensidade + tamanho, paridade preview↔export via `noise`).
-- **Efeitos de áudio**: **EQ Express** (graves/médios/agudos, −12 a +12 dB) e **Reverb EX** (mix e tamanho) por clipe — com DSP em tempo real no preview (reverb Schroeder) e reproduzidos na exportação (cadeia dry/wet via `asplit`/`aecho`/`amix`).
+- **Efeitos de áudio**: **EQ Express** (graves/médios/agudos, −12 a +12 dB),
+  **Reverb EX** (mix e tamanho, Schroeder) e **Reverb LS** (plate) +
+  **Pitch Shift** granular (estágio `LynxDsp`, coexistem) por clipe — DSP em
+  tempo real no preview, reproduzidos na exportação (cadeia dry/wet via
+  `asplit`/`aecho`/`amix`).
+- **Efeitos retrô (pacote Aurora, estilo 80/90)** na categoria Stylize:
+  **VHS Simulator** (head switch, tracking, wow & flutter, bleed, dropout,
+  OSD), **Game Boy** (paleta DMG + intensidade), **Fantasma de Fósforo**
+  (persistência do tubo), **Interlacing 480i** (campo alternado) e
+  **PlayStation 1** (quantização 3–8 bits + dithering) — todos com
+  paridade preview↔export.
 - **Painel Effects (réplica Premiere)**: árvore única com busca — Presets,
   Audio Effects, Audio Transitions, Video Effects (Adjust/Blur/Key/Stylize +
   Third-Party OFX + frei0r), Video Transitions (Dissolve/Wipes) e
@@ -298,6 +309,9 @@ arquivo). O perfil ativo é restaurado na próxima abertura.
 
 - **MP4** (H.264/AAC), **MKV** (H.264/AAC), **WebM** (VP9/Opus).
 - Resolução e FPS configuráveis.
+- **Exportação segmentada (Capstano)**: um único processo ffmpeg por app,
+  watchdog de 8 GB com parada controlada, log por segmento e **retomada**
+  (segmento já gravado é pulado); barra de progresso.
 - Composição multi-faixa (overlay + blend).
 - Efeitos, chroma key, fades, textos (drawtext), velocidade, opacidade.
 - Mix de áudio com volume por clipe.
@@ -316,12 +330,15 @@ src/
   version.h                   Versão do projeto
   CrashReporter               Relatório de crash (backtrace + infos do sistema)
   models/Project              Modelo: mídia, faixas, clipes + serialização JSON
-  laartman/                  Motor de codecs v0.4 em camadas (só decode):
+  laartman/                  Motor de codecs v0.5 em camadas (só decode):
     Decoder.h/.cpp             L3 fachada pública (único header de fora)
     core/                      L1+L2 motor congelado: FFmpegDecoder*, ErrorConceal
     io/                        L0 demux congelado: Demuxer, PacketReader (I/O threaded)
   colombina/ffmpeg/          Política L4: SourcePool, FramePipeline, FrameCache, MediaCache, FFmpegEncoder
-  export/ProjectExporter      Geração do comando ffmpeg (filter_complex)
+  colombina/export/          ProjectExporter + Capstano (processo ffmpeg único, watchdog8 GB, segmentos)
+  playback/                  PlaybackEngine + PlaybackHost (transporte/relógio)
+  ui/mesa/PantaloneWidget    Dock de recorte (viewport com gizmos, zoom, nudge)
+  ui/audio/LynxDsp           Reverb LS (plate) + Pitch Shift granular
   ui/TimelineWidget           Timeline interativa (drag, corte, trim, zoom, reordenação de faixas/pastas, presets de estilo)
   ui/GraphEditorWidget        Editor de curvas (keyframes, splines bezier, interpolações)
   ui/PancropWidget            Pan/Crop com keyframes sincronizados com o editor de curvas
@@ -331,7 +348,7 @@ src/
   colombina/frei0r             Host frei0r (plugins Kdenlive/Shotcut/MLT)
   ui/ExportDialog             Diálogo de exportação com progresso
   ui/ProjectSettingsDialog    Resolução e fps do projeto
-  ui/EffectsWidget            Painel de efeitos com abas Vídeo/Áudio (internos + OFX + EQ Express/Reverb EX)
+  ui/EffectsWidget            Painel de efeitos com abas Vídeo/Áudio (internos + OFX + EQ/Reverb/LynxDsp)
   ui/ExpressWidget            Expressões e atalhos
   ui/AudioEffectsDialog       Diálogo de efeitos de áudio por clipe
   ui/FileBrowserWidget        Explorador de arquivos (dock, Lugares + miniaturas)
