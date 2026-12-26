@@ -22,22 +22,23 @@ desenvolvido **exclusivamente para Linux**, escrito em
 A ideia do editor é: ser otimizado e ter um fluxo de trabalho rápido,
 pra vídeos sem complexidade, pra uso meu.
 
-<table>
-<tr>
-<td width="118"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="118"></td>
-<td width="700"><img src="imagens/Captura_de_tela.png" alt="Pierrot" width="700"></td>
-</tr>
-</table>
-
 ## Recursos em destaque
 
-- **Timeline** rápida com In/Out, multicâmera e time remapping.
-- **Correção de cor profissional** por clipe + **12 modos de blend** por faixa.
-- **Mesa** de composição 2D/3D leve (transform, câmera, malha `.obj`).
-- **Efeitos** nativos + hosts **OFX** e **frei0r**.
-- **48 presets de animação** e Graph Editor de keyframes.
-- **Três idiomas** — Português, English e 日本語.
-- **Temas** prontos (incl. Japan 95) e temas por paleta `.pierrot-theme`.
+<table>
+<tr>
+<td width="170" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="170"></td>
+<td valign="top"><ul>
+<li><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
+<li><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
+<li><strong>Mesa</strong> de composição 2D/3D leve (transform, câmera, malha <code>.obj</code>).</li>
+<li><strong>Efeitos</strong> nativos + hosts <strong>OFX</strong> e <strong>frei0r</strong>.</li>
+<li><strong>48 presets de animação</strong> e Graph Editor de keyframes.</li>
+<li><strong>Três idiomas</strong> — Português, English e 日本語.</li>
+<li><strong>Temas</strong> prontos (incl. Japan 95) e temas por paleta <code>.pierrot-theme</code>.</li>
+</ul>
+<img src="imagens/Captura_de_tela.png" alt="Pierrot" width="660"></td>
+</tr>
+</table>
 
 ## Especificações
 
