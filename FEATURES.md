@@ -6,6 +6,16 @@
 - Múltiplos arquivos simultâneos com análise assíncrona (não trava a interface).
 - Miniaturas com tamanho ajustável.
 - **Geradores de mídia** (estilo Vegas): mídia virtual sem arquivo, funciona como fundo/camada — **cor sólida**, **gradiente**, **checkboard** e **ruído (grão)**.
+- **Dock Fundos** — biblioteca de **fundos animados**: 25 cards em 4 famílias
+  (Clássicos, Retrô, Aero/Frutiger, Água) com **miniatura animada ao vivo**
+  (nenhum vídeo é decodificado na UI). Arrastar um card **assa um MP4 de 5 s
+  em cache** (`FFmpegEncoder`, libx264, **0,5–1,1 s** na primeira vez) e o
+  fundo entra como **mídia comum** — pool, preview, proxy e export passam a
+  funcionar sem tratamento especial. Clique duplo insere no playhead; o
+  nome do arquivo é um hash de (padrão, cores, tamanho), então arrastar de
+  novo é instantâneo e refaz, no mesmo caminho, um arquivo apagado pela
+  poda. Menus: **Exibir ▸ Painéis à direita ▸ Fundos** (também sobe no
+  workspace **Composição**).
 - **Trimmer (in/out)**: ao soltar uma mídia de vídeo na timeline, abre o diálogo Trimmer para escolher o trecho (scrubber, `I`/`O` para marcar in/out, prévia de quadro, tocar). Cancelar aborta a soltura; multi-seleção insere direto. **Desativável** nas Configurações (Qualidade e Timeline ▸ "Abrir o trimmer ao soltar mídia") para inserir direto.
 - **Fila de render**: várias exportações (formatos/resoluções/fps diferentes) na fila, rodando em sequência (menu Arquivo ▸ Fila de render…).
 - **Correção de cor (Lumetri)**: por clipe (menu de contexto ▸ Correção de cor…),

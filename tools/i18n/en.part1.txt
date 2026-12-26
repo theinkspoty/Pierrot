@@ -1277,3 +1277,41 @@ Gerar proxy por hardware (GPU)	Generate proxy on hardware (GPU)
 Prioridade do processo de proxy:	Proxy process priority:
 Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.	Full pipeline on the GPU: decode (NVDEC) + scale (scale_cuda) + encode (NVENC). Without NVENC Pierrot falls back to libx264 automatically.
 0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema.	0 = same priority as the interface; 15 = low (default). The higher, the less proxy generation disturbs the rest of the system.
+Abra um projeto antes de usar os fundos.	Open a project before using the backgrounds.
+Aero / Frutiger	Aero / Frutiger
+Arraste um fundo para a timeline. Clique duplo insere no playhead. As miniaturas já animam sozinhas; o primeiro uso de cada fundo assa um vídeo de 5 s em cache (leva ~1 s) e os seguintes são instantâneos.	Drag a background onto the timeline. Double-click inserts it at the playhead. Thumbnails animate on their own; the first use of each background bakes a 5 s video into cache (~1 s) and the next ones are instant.
+Assando o fundo “%1”… (só na primeira vez)	Baking background “%1”… (first time only)
+Bolhas céu	Sky bubbles
+Bolhas verde	Green bubbles
+Clássicos	Classics
+Espelho d'água	Water mirror
+Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.	This FFmpeg build has no libx264 encoder — baking backgrounds is not possible.
+Fundos	Backgrounds
+Grade magenta	Magenta grid
+Grade neon	Neon grid
+Gradiente fluindo	Flowing gradient
+Gradiente pôr do sol	Sunset gradient
+Holofotes	Spotlights
+Listras diagonais	Diagonal stripes
+Listras solares	Sun stripes
+Não foi possível gerar o fundo “%1”.	Could not generate the background “%1”.
+O fundo “%1” foi gerado, mas não entrou na Central de Mídias.	The background “%1” was generated but did not make it into the Media Pool.
+Ondas Aero	Aero waves
+Ondas curtas	Short waves
+Ondas esmeralda	Emerald waves
+Ondas senoidais	Sine waves
+Plasma suave	Soft plasma
+Raios dourados	Golden rays
+Raios girando	Spinning rays
+Retrô	Retro
+Ripple na superfície	Surface ripple
+Ripple turquesa	Turquoise ripple
+TV azul	Blue TV
+TV estático	TV static
+Varredura CRT	CRT scanlines
+Varredura âmbar	Amber scanlines
+Vidro Aero	Aero glass
+Xadres céu	Sky checkerboard
+Xadres finos	Fine checkerboard
+Xadres rolando	Rolling checkerboard
+Água	Water

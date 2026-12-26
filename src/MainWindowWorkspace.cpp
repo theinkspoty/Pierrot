@@ -166,6 +166,9 @@ void MainWindow::applyWorkspacePreset(const QString& name) {
         show(m_mesaDock, true);
         show(m_pantaloneDock, true);
         show(m_scopesDock, true);
+        // Fundos animados: a composição é onde se monta imagem de fundo.
+        show(m_fundosDock, true);
+        if (m_fundosDock) m_fundosDock->raise();
         // O Pivot é ferramenta 3D do clipe: fica junto da Mesa e do Pantalone.
         // Sem isto ele só aparecia pelo menu de contexto do clipe, o que na
         // prática significava "não existe".

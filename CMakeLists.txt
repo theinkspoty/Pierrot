@@ -117,6 +117,8 @@ set(COLOMBINA_SOURCES
     src/colombina/mesh/ObjLoader.cpp
     src/colombina/mesh/BlenderBridge.cpp
     src/colombina/render/MesaRenderer.cpp
+    src/colombina/render/BackgroundPatterns.cpp
+    src/colombina/render/BackgroundBaker.cpp
     src/colombina/CrashReporter.cpp
 )
 
@@ -152,6 +154,8 @@ set(COLOMBINA_HEADERS
     src/colombina/render/TextRender.h
     src/colombina/render/Transition.h
     src/colombina/render/TransitionBlur.h
+    src/colombina/render/BackgroundPatterns.h
+    src/colombina/render/BackgroundBaker.h
     src/colombina/generators.h
     src/colombina/util.h
     src/colombina/CrashReporter.h
@@ -225,6 +229,7 @@ set(PIERROT_APP_SOURCES
     src/ui/motion/AnimPresetDock.cpp
     src/ui/panels/ColorWheel.cpp
     src/ui/panels/ColorDock.cpp
+    src/ui/panels/FundosDock.cpp
     src/ui/dialogs/WelcomeWindow.cpp
     src/ui/motion/GraphEditorWidget.cpp
     src/ui/motion/GraphEditorCanvas.cpp
@@ -300,6 +305,7 @@ set(PIERROT_APP_HEADERS
     src/ui/motion/AnimPresetDock.h
     src/ui/panels/ColorWheel.h
     src/ui/panels/ColorDock.h
+    src/ui/panels/FundosDock.h
     src/ui/dialogs/WelcomeWindow.h
     src/ui/motion/GraphEditorWidget.h
     src/ui/motion/GraphEditorPriv.h
@@ -849,6 +855,22 @@ target_link_libraries(tst_encoder PRIVATE
     ${PIERROT_QT_GUI}
 )
 add_test(NAME tst_encoder COMMAND tst_encoder)
+
+# tst_backgrounds: motor de fundos animados (colombina/render). Cobre o que
+# não dá para ver olhando o código — determinismo, o fechamento do loop
+# (draw(0) == draw(5) byte a byte em TODOS os padrões e parâmetros) e o
+# ciclo bake → probe do MP4 de 5 s. Pula se o FFmpeg não tiver libx264.
+add_executable(tst_backgrounds
+    tests/tst_backgrounds.cpp
+)
+target_include_directories(tst_backgrounds PRIVATE src src/colombina/ofx/sdk)
+target_link_libraries(tst_backgrounds PRIVATE
+    colombina
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+    ${PIERROT_QT_GUI}
+)
+add_test(NAME tst_backgrounds COMMAND tst_backgrounds)
 # Isolamento de hw: estes testes cobrem LÓGICA (pool/LRU do SourcePool, fila
 # de prefetch do FramePipeline, round-trip de encode) — não o caminho de GPU.
 # Rodar com VAAPI desligado remove a contenção do driver NVIDIA das rodadas
@@ -856,7 +878,7 @@ add_test(NAME tst_encoder COMMAND tst_encoder)
 # carga de GPU mista e nunca se reproduziu isolado (13 rodadas limpas em
 # 2026-10-21). Os testes que COBREM hw (decoder_api, concurrency) seguem com
 # VAAPI ligado.
-set_tests_properties(tst_sourcepool tst_framepipeline tst_encoder
+set_tests_properties(tst_sourcepool tst_framepipeline tst_encoder tst_backgrounds
     PROPERTIES ENVIRONMENT "PIERROT_GPU=0")
 
 add_executable(tst_audio_conform

@@ -18,6 +18,7 @@
 #include "ui/dialogs/TextEditorDialog.h"
 #include "ui/motion/LazziDock.h"
 #include "ui/motion/AnimPresetDock.h"
+#include "ui/panels/FundosDock.h"
 #include "ui/panels/ColorDock.h"
 #include "ui/panels/ExpressWidget.h"
 #include "ui/panels/FileBrowserWidget.h"
@@ -233,6 +234,15 @@ void MainWindow::createDocks() {
                     tr("Preset de animação aplicado em %1 clipe(s).").arg(n),
                     2500);
             });
+
+    // Fundos — biblioteca de fundos animados (miniatura ao vivo; arrastar
+    // assa um MP4 em cache e vira mídia comum). Mesma família das faixas
+    // criativas da direita: Lazzi, Animação, Fundos, Technicolor.
+    m_fundosWidget = new FundosDock(this);
+    m_fundosWidget->setTimeline(m_timeline);
+    m_fundosDock = makeDock(QStringLiteral("fundosDock"), tr("Fundos"),
+                            m_fundosWidget, Qt::RightDockWidgetArea);
+    tabifyDockWidget(m_animPresetDock, m_fundosDock);
 
     // Technicolor — correção de cor e looks analógicos.
     m_colorWidget = new ColorDock(this);
