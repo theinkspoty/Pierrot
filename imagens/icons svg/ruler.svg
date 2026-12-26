@@ -1,7 +1,9 @@
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect x="3" y="15.5" width="18" height="4" rx="2" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-<g stroke="#ffffff" stroke-width="2.2" stroke-linecap="round">
+<g data-norm="1" transform="translate(0.622 -4.578) scale(0.9481)">
+<rect x="3" y="15.5" width="18" height="4" rx="2" stroke="#ffffff" stroke-width="2.320" stroke-linecap="round" stroke-linejoin="round"/>
+<g stroke="#ffffff" stroke-width="2.320" stroke-linecap="round">
 <path d="M6 19.5 L6 15.5 M10 19.5 L10 15.5 M14 19.5 L14 15.5 M18 19.5 L18 15.5"/>
 <path d="M8 19.5 L8 17.2 M12 19.5 L12 17.2 M16 19.5 L16 17.2"/>
+</g>
 </g>
 </svg>
