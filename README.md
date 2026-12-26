@@ -1,11 +1,7 @@
 <div align="center">
-<table>
-<tr>
-<td valign="middle" width="220" align="center">
-<img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="200">
-</td>
-<td valign="middle" align="left">
-<img src="imagens/pierrot-icov9.png" alt="Pierrot" width="120">
+<img src="imagens/pierrot-banner.png" alt="Pierrot" width="100%">
+<br><br>
+<img src="imagens/pierrot-icov9.png" alt="Pierrot" width="140">
 <h1>Pierrot v0.9.1 alpha</h1>
 <p><strong>Aurora update</strong></p>
 <p>Editor de vídeo simples para Linux — workflow rápido, sem complexidade.</p>
@@ -13,9 +9,6 @@
 <img src="https://img.shields.io/badge/Qt6-requisito-4ec9b0" alt="Qt6">
 <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-green" alt="GPL-3.0">
 <img src="https://img.shields.io/badge/C%2B%2B17-Qt%20Widgets-5c8de0" alt="C++17">
-</td>
-</tr>
-</table>
 </div>
 
 > **Este app é para uso pessoal.** Não é ambicioso nem quer substituir nenhum
@@ -29,7 +22,12 @@ desenvolvido **exclusivamente para Linux**, escrito em
 A ideia do editor é: ser otimizado e ter um fluxo de trabalho rápido,
 pra vídeos sem complexidade, pra uso meu.
 
-![Pierrot](imagens/Captura_de_tela.png)
+<table>
+<tr>
+<td width="700"><img src="imagens/Captura_de_tela.png" alt="Pierrot" width="700"></td>
+<td width="118"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="118"></td>
+</tr>
+</table>
 
 ## Recursos em destaque
 
