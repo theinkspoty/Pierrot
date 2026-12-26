@@ -30,15 +30,15 @@ pra vídeos sem complexidade, pra uso meu.
 
 <table>
 <tr>
-<td width="100" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="100"></td>
+<td width="120" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="120"></td>
 <td valign="top"><ul style="margin:0; padding:0">
-<li style="padding:12px 0"><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
-<li style="padding:12px 0"><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
-<li style="padding:12px 0"><strong>Mesa</strong> de composição 2D/3D leve (transform, câmera, malha <code>.obj</code>).</li>
-<li style="padding:12px 0"><strong>Efeitos</strong> nativos + hosts <strong>OFX</strong> e <strong>frei0r</strong>.</li>
-<li style="padding:12px 0"><strong>48 presets de animação</strong> e Graph Editor de keyframes.</li>
-<li style="padding:12px 0"><strong>Três idiomas</strong> — Português, English e 日本語.</li>
-<li style="padding:12px 0"><strong>Temas</strong> prontos (incl. Japan 95) e temas por paleta <code>.pierrot-theme</code>.</li>
+<li style="padding:16px 0"><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
+<li style="padding:16px 0"><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
+<li style="padding:16px 0"><strong>Mesa</strong> de composição 2D/3D leve (transform, câmera, malha <code>.obj</code>).</li>
+<li style="padding:16px 0"><strong>Efeitos</strong> nativos + hosts <strong>OFX</strong> e <strong>frei0r</strong>.</li>
+<li style="padding:16px 0"><strong>48 presets de animação</strong> e Graph Editor de keyframes.</li>
+<li style="padding:16px 0"><strong>Três idiomas</strong> — Português, English e 日本語.</li>
+<li style="padding:16px 0"><strong>Temas</strong> prontos (incl. Japan 95) e temas por paleta <code>.pierrot-theme</code>.</li>
 </ul></td>
 </tr>
 </table>
