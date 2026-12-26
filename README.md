@@ -31,7 +31,7 @@ pra vídeos sem complexidade, pra uso meu.
 <table>
 <tr>
 <td width="120" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="120"></td>
-<td valign="top"><ul style="margin:0; padding:0">
+<td valign="top"><ul style="margin:0; padding:0; font-size:16px">
 <li style="padding:16px 0"><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
 <li style="padding:16px 0"><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
 <li style="padding:16px 0"><strong>Mesa</strong> de composição 2D/3D leve (transform, câmera, malha <code>.obj</code>).</li>
