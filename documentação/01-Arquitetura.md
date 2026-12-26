@@ -453,7 +453,7 @@ acrescidos em14/12: `cadeiaCobreOTickFinal`, `textoUnicoMotorSemDrawtext`,
 | Fila de melhorias (reprodução JKL com áudio, undo de2 ações, thumb de áudio, bake just-in-time, validação de estilo) | Pendente — migrada do descartável `Lista-Melhorias-TEMP.md` para o mesmo arquivo de estado |
 | Fila de renderização sem segmentação · resumo `fps=` no log · fronteira de velocity | Pendente — polimento |
 | Laartman: tratamento do relatório negativo · teste de interface da capa | Pendente |
-| Laartman Express (biblioteca separada) | Planejado — roadmap |
+| Laartman Express (biblioteca separada) | ❌ Cancelado (2026-12-25) — v0.5 superior ao Express; ver ROADMAP |
 
 ---
 

@@ -24,7 +24,7 @@ implementado é **EDL CMX3600, e ele carrega SÓ cortes**:
   "EDL / FCPXML", porém `grep FCPXML NleInterchange.cpp` → **zero**;
   `ROADMAP.md:75` "[ ] EDL/XML/AAF import/export";
 - **Zero** de OTIO, MLT/Kdenlive, AAF, `.prproj`, `.veg`, `.drp`
-  (`ROADMAP.md:113` e `docs/RELATORIO_ANALISE_ENGENHARIA.md:195` adiam
+  (`ROADMAP.md:113` e `Arquivos/Relatorios/Relatorio-Analise-Engenharia.md:195` adiam
   AAF/OMF deliberadamente);
 - `.Blanc` = JSON próprio (`schemaVersion=2`, `formatGroup="0.8"`,
   `Project.cpp:756-759`) — **nenhum outro editor lê**.

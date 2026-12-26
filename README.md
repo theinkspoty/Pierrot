@@ -1,21 +1,25 @@
 <div align="center">
-  <img src="imagens/pierrot-banner.png" alt="Pierrot" width="100%">
+  <table>
+    <tr>
+      <td valign="middle" width="220" align="center">
+        <img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="200">
+      </td>
+      <td valign="middle" align="left">
+        <img src="imagens/pierrot-icov9.png" alt="Pierrot" width="120">
 
-  <br><br>
-  <img src="imagens/pierrot-icov9.png" alt="Pierrot" width="140">
+        <h1>Pierrot v0.9.1 alpha</h1>
+        <p><strong>Aurora update</strong></p>
+        <p>Editor de vídeo simples para Linux — workflow rápido, sem complexidade.</p>
 
-  # Pierrot v0.9.1 alpha
-  **Aurora update**
-
-  Editor de vídeo simples para Linux — workflow rápido, sem complexidade.
-
-  <br>
-  <a href="https://github.com/theinkspoty/Pierrot/actions/workflows/ci.yml">
-    <img src="https://github.com/theinkspoty/Pierrot/actions/workflows/ci.yml/badge.svg" alt="CI">
-  </a>
-  <img src="https://img.shields.io/badge/Qt6-requisito-4ec9b0" alt="Qt6">
-  <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-green" alt="GPL-3.0">
-  <img src="https://img.shields.io/badge/C%2B%2B17-Qt%20Widgets-5c8de0" alt="C++17">
+        <a href="https://github.com/theinkspoty/Pierrot/actions/workflows/ci.yml">
+          <img src="https://github.com/theinkspoty/Pierrot/actions/workflows/ci.yml/badge.svg" alt="CI">
+        </a>
+        <img src="https://img.shields.io/badge/Qt6-requisito-4ec9b0" alt="Qt6">
+        <img src="https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-green" alt="GPL-3.0">
+        <img src="https://img.shields.io/badge/C%2B%2B17-Qt%20Widgets-5c8de0" alt="C++17">
+      </td>
+    </tr>
+  </table>
 </div>
 
 > **Este app é para uso pessoal.** Não é ambicioso nem quer substituir nenhum
@@ -178,9 +182,12 @@ Contrato mantido desde v0.4:
   decodificada.
 
 Cobertura medida: `tst_decoder_api`, `tst_packetreader`, `tst_errorconceal` e
-`tst_realmedia` —4 das24 suítes da suíte `ctest`. A próxima virada grande do
-roadmap é a **Laartman Express** (biblioteca separada — muda o embasamento,
-não estas peças): IS-PRT-003.
+`tst_realmedia` —4 das24 suítes da suíte `ctest`.
+
+> **Laartman Express cancelado** (decisão de 2026-12-25): a **v0.5** ficou
+> superior ao que o Express prometia (VAAPI em runtime, waveform contínua,
+> contratos L0–L3 congelados com testes de fachada) — sem mudar o embasamento
+> nem exigir repo separado. IS-PRT-003.
 
 ### Execução de renderização — Capstano
 

@@ -156,7 +156,7 @@ Modelo + render + export + OFX + mesh. É o coração e o maior risco.
 A UI é o que mais muda e o que mais quebra. `TimelineWidget` (1623 linhas), `PreviewWidget` (524 linhas de header), `MainWindow` (1202 linhas) são monolitos, apesar do refactor "fragmenta os 8 maiores monolíticos" (commit `d308cb6`).
 
 **Pontos de atenção:**
-- A reestruturação visual das faixas (Vegas 23) em `feature/vegas-tracks-visual` é grande e arriscada. O plano (`docs/PLAN_TRACKS_VEGAS23.md`) é bom, mas a Fase 0 (coleta de referência) está incompleta. **Não avançar para Fase 2 sem screenshots.**
+- A reestruturação visual das faixas (Vegas 23) em `feature/vegas-tracks-visual` é grande e arriscada. O plano (`Arquivos/Arquitetura/Tracks-Vegas23-Plano.md`) é bom, mas a Fase 0 (coleta de referência) está incompleta. **Não avançar para Fase 2 sem screenshots.**
 - Hit-test e paint estão acoplados aos valores de geometria. A proposta de `TrackGeometry` como fonte única é correta e deve ser priorizada antes de qualquer mudança visual.
 - Docks: 12+ docks, layout persistido. O bug "dock no hover" foi diagnosticado como decisão de produto, não bug. OK, mas documentar para não virar "issue" eterna.
 - **Recomendação:** manter o toggle "Vegas/Premiere" nas settings até a reestruturação visual ser validada. Rollout gradual.
@@ -332,4 +332,4 @@ Se o projeto mantiver essa frase como filtro de decisão, as escolhas ficam fác
 
 ---
 
-*Gerado com base na leitura do repositório em 2026-11-27 (branch `feature/vegas-tracks-visual`). Documentos de referência: `ROADMAP.md`, `FEATURES.md`, `Arquivos/Relatorios/*`, `docs/PLAN_TRACKS_VEGAS23.md`.*
+*Gerado com base na leitura do repositório em 2026-11-27 (branch `feature/vegas-tracks-visual`). Documentos de referência: `ROADMAP.md`, `FEATURES.md`, `Arquivos/Relatorios/*`, `Arquivos/Arquitetura/Tracks-Vegas23-Plano.md`.*

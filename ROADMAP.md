@@ -101,7 +101,8 @@ O Pierrot não compete em feature count: compete em **não perder trabalho**.
   verdade, extrai quadro e compara com `generatorFrame()`.
 - [x] **CI GitHub Actions** — build Qt6 + `ctest`, sanitizers e AppImage como
   artefato (ver Fase 0).
-- [ ] **Save/load assíncrono** — serialização fora da thread da UI.
+- [~] **Save/load assíncrono** — save assíncrono OK (ver §4); **load** ainda
+  é síncrono na UI thread (ver Kernel P2).
 
 ### Gaps de feature
 
@@ -147,7 +148,8 @@ profissional/ecossistema em terceiro.
 - [ ] **Migração `.ovp` → `.Blanc`** com backup do original antes de converter.
 - [ ] **Recuperação por backup** — se o `.Blanc` não parsear, oferecer o backup
   rotativo mais recente.
-- [ ] **Tela "mídia faltando" + relink**.
+- [ ] **Tela "mídia faltando" + relink** (ver "Núcleo de foco"; canônico
+  ali).
 - [ ] **Limite de RAM em 4K** — auditoria dos buffers do
   `FrameWorker`/`MediaCache` (pendência original: nota de auditoria antiga,
   já arquivada).
@@ -187,7 +189,8 @@ profissional/ecossistema em terceiro.
 - [ ] **Load `.Blanc` assíncrono e defensivo** — `fromJson` na UI thread;
   juntar com o fuzz do parser.
 - [ ] **GPU na composição** — `MesaRenderer` 100% CPU.
-- [ ] **Smart render** — `stream copy` no export.
+- [ ] **Smart render** — `stream copy` no export (ver Fase 1; item duplicado
+  ali é o canônico).
 - [x] **Sanitizers no CI** — job via `-DPIERROT_SANITIZE=ON` (asan+ubsan);
   `-Wall -Wextra` no build do CI. **Falta**: sanitizers/warnings no build
   default e cobertura >50% (15,0% em 2026-09-29).
@@ -220,12 +223,13 @@ de cor, `setDockLocked`.
   separadas, Histórico escondido.
 - [ ] **Registry de painéis** — `PanelDef { id, title, factory, defaultArea,
   tabGroup }` + laço; adicionar painel vira 1 linha.
-- [ ] **Workspaces** — `saveState()` já serializa tudo; workspace = `QByteArray`
+- [x] **Workspaces** — `saveState()` já serializa tudo; workspace = `QByteArray`
   sob um nome + `QComboBox`. Presets: Padrão/Edição/Áudio/Composição/Efeitos.
   Cuidado: bump em `kLayoutVersion` ao mudar o layout padrão.
 - [ ] **Agrupamento do menu Exibir** por região (`QActionGroup` + checkboxes).
 - [ ] **Larguras iniciais das colunas** — `resizeDocks()` por workspace.
-- [ ] **`setTabPosition` por área** — stacks verticais (padrão AE/Premiere).
+- [x] **`setTabPosition` por área** — `setTabPositionsUp()` (MainWindowDocks)
+  + `TechnicalWindow` em `North` — stacks verticais (padrão AE/Premiere).
 - [x] **Densidade** — fontes/paddings justos no QSS.
 - [x] **Escuro em 3 níveis** — `canvasBg` < `timelineBg` < painéis.
 - [x] **Documentar a Mesa no FEATURES.md**.
@@ -621,7 +625,16 @@ bug de latência, não de correção.
 - [ ] **Build stamp no binário** — commit + data em `version.h` via CMake, no
   título/About/crash report (todo build mostra "0.8" hoje).
 
-## Laartman Express — migração futura (planejado)
+## Laartman Express — ❌ cancelado (2026-12-25)
+
+> **Cancelado:** a **v0.5** ficou superior ao que o Express prometia — VAAPI em
+> runtime sem restart, waveform contínua (peaks por bucket) e contratos L0–L3
+> congelados com testes de fachada, tudo dentro do escopo atual. A migração
+> (lib separada + repo próprio) mudaria o embasamento sem ganho correspondente.
+> Referência: IS-PRT-003.
+
+<details>
+<summary>Planejamento original (arquivado)</summary>
 
 Objetivo: extrair o Laartman como biblioteca independente (`liblaartman`),
 estabilizar a API pública (`laartman/Decoder.h` + `MediaReader`) e só então
@@ -640,3 +653,5 @@ migrar para um repositório separado.
   `FramePipeline`, `MesaRenderer`, `ProjectExporter` e adapters Qt.
 - [ ] **Regra** — Laartman só decodifica; playback fica em `src/playback/`;
   VAAPI policy e indicadores ficam no Pierrot.
+
+</details>

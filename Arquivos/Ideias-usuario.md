@@ -59,21 +59,21 @@
     (aviso atual); v2 = rodar os pré-renders no projeto temporário.
 16. **Passe de aparência nível Vegas — ALVO v0.9** (decisão do usuário
     2026-12-09: "melhorar o nosso na versão 9"). **Mapeamento pronto em
-    `Referencias-Vegas.md`** (prints em `~/Pierrot-medicoes/referencias-vegas/`):
+    `Aparencia.md`** (prints em `~/Pierrot-medicoes/referencias-vegas/`):
     Vegas é "sólido e bonito" por coerência — paleta escura consistente,
     densidade alta sem poluir, contraste nos pontos certos. Base nossa já
     existe (tema Japan95, paletas, themeColors()); falta o passe: alturas
     de linha iguais, tipografia padronizada, estados hover/foco, ícones no
     mesmo estilo.
 17. **Badge `fx`/⋯ no canto de cada clipe** (abre efeitos/propriedades
-    dali — estilo Vegas, `Referencias-Vegas.md` §2.4). **✅ VISUAL
+    dali — estilo Vegas, `Aparencia.md` §2.4). **✅ VISUAL
     ENTREGUE** (descoberto2026-12-09): `TimelinePaintClips` já pinta
     badges na **base direita** do clipe — `FX` laranja, `3D`, multicam
     `MC a/b` e speed `1.61×`, com fundo escuro arredondado (paridade
     Vegas). **Resta:** o **clique** (abrir efeitos/propriedades dali) —
     é lógica, decidir se entra na aurora ou vira0.9 funcional.
 18. **Curva de automação arrastável NA faixa** (Bézier sobre o waveform,
-    sem abrir dock — `Referencias-Vegas.md` §2.2).
+    sem abrir dock — `Aparencia.md` §2.2).
 19. **Keyframes em lanes com cor POR PROPRIEDADE** (losango colorido =
     property identity de relance — §2.1). **✅ ENTREGUE** (lasanha da
     branch `vegas-tracks-visual`, descoberto em2026-12-09):
@@ -93,6 +93,60 @@
     hover**. O passe = deixá-los sempre visíveis (versão sutil: borda/
     fundo discreto no repouso, hover mantido). Encaixa na aurora (só
     QSS/paint).
+
+##🆕 Ideias — inspiradas no Vegas Pro 2027 (2026-12-25)
+
+> Update do Vegas 2027.0.2 (GPU export, VST3 scan, fixes) + Vegas 2027
+> (cor, renders rápidos, AI masking, auto-captions; IA offline). Cruzado
+> com o roadmap do Pierrot.
+
+39. **Auto-captions / STT** — legenda automática **offline** com
+    `whisper.cpp`; gap registrado no ROADMAP ("Speech-to-text — zero");
+    a IA do Vegas 2027 também é offline. **Prioridade alta.**
+40. **Exportação por GPU** — NVENC/QSV/VAAPI-encode no `buildCommand`
+    (hoje VAAPI só no decode); ganho grande de render, esforço
+    moderado. **Prioridade alta.**
+41. **Color management** — `colorspace` no projeto + conversões
+    preview/export (sem ACES completo); evita divergência 709/HDR.
+42. **Máscaras animadas por luma/key + bezier** — variante leve do
+    "AI masking" do Vegas; motor já existe (`QPainterPath` preview +
+    `geq`/`mask` export); Fase 2 do roadmap.
+
+43. **Fundos animados** (dock nova) — evolução dos **Geradores de mídia**
+    que já temos (cor sólida, gradiente, checkerboard, ruído — todos
+    **estáticos**): geradores com **movimento** no tempo (gradiente que
+    desliza, ruído que pulsa, varredura, partículas de fundo). Mídia
+    virtual sem arquivo, como os atuais, mas com keyframes/loop.
+    *Pendente de definição do dono:* se é gerador animado, biblioteca de
+    loops/texturas prontos, ou os efeitos retrô (CRT/VHS) como camada de
+    fundo. Anotado em 2026-12-26 — **não existia em nenhum doc**.
+    **✅ ENTREGUE (2026-12-26) — dock "Fundos"** (`fundosDock`): o dono
+    escolheu **biblioteca de loops prontos**, não gerador com parâmetros.
+    Decisões travadas: **bake em mp4** via `FFmpegEncoder` (1º usuário de
+    produção dele) para virar **mídia comum** — pool/preview/export
+    funcionam sem uma linha de código nova e sem exceção de paridade
+    preview↔export; **loop fixo de 5 s**; **dock novo** com miniatura
+    animada. v1: **25 cards em 4 famílias** (Clássicos, Retrô,
+    Aero/Frutiger, Água), 15 padrões. Arquivos: `colombina/render/
+    BackgroundPatterns` (funções puras, quantizadas para a grade de
+    quadros — `draw(0) == draw(5)` byte a byte), `BackgroundBaker`
+    (bake + cache `CacheLocation/backgrounds/` com poda de 64 + nome por
+    hash), `ui/panels/FundosDock` (cards + arrasto manual estilo pool) e
+    `tests/tst_backgrounds` (determinismo, fechamento do loop, bake→probe).
+    **Medido**: bake de 1280×720 leva **0,5–1,1 s** (plasma é o mais
+    caro); cache torna o 2º arrasto instantâneo. *Limitação*: a poda é
+    por contagem e não sabe o que um projeto aberto referencia — fundo
+    podado com o projeto fechado perde a fonte, mas o arrasto do mesmo
+    card refaz o arquivo no **mesmo caminho**.
+
+**Evitar por ora:** VST3 host (adiado, JACK/PipeWire depois);
+ProRes RAW / SDI/NDI (nicho, caro).
+
+**Ordem de ataque sugerida:** smart render (já no roadmap P4) → #39
+captions → #40 export GPU. Todos seguem a regra da paridade
+preview↔export.
+
+---
 
 ## 📼 Direção RETRÔ80/90 (do dono,2026-12-10)
 
@@ -162,14 +216,16 @@ interlacing → PS1 nearest → N64… (fácil→difícil, tudo em fila).
 > **recorte** e algumas coisinhas, mas nada que um pouco de revisão e
 > polimento não resolva" — trabalhou o vídeo do canal com a aurora.
 
-- [ ] **Pantalone** (dock `ui/mesa/PantaloneWidget`): o que incomodou
-      exatamente — mapear durante a revisão (UX/layout/feedback?);
+- [x] **Pantalone** (dock `ui/mesa/PantaloneWidget`) — **bloco 0.9.1
+      ENTREGUE** (commits13–19/12): P1 pisos, P2 gizmos + losango, P3
+      zoom, P5 nudge, P12 instrumentação de peso do viewport (`a4abf88`,
+      `4c25afe`, `be8d569`, `d6f776e`) + repaginação visual (`be8d569`);
 - [ ] **Recorte** (crop): revisar o fluxo de crop de clipe;
 - [ ] **"Coisinhas"** — dono vai enumerar ao longo da edição; anotar
       aqui conforme aparecerem (lista viva).
 
-**Ordem:** depois do `comita` da leva grande (crash+Lynx+Express+
-mixer/ímã+caminho A+PS1), este bloco vira a próxima leva de polimento.
+**Ordem:** bloco de polimento do Pantalone em curso (0.9.1); revisão do
+fluxo de crop é o próximo alvo.
 
 ---
 

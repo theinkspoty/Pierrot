@@ -1,4 +1,4 @@
-# Mapeamento: referências do Vegas → Pierrot
+# Aparencia — spec de aparência (estudo Vegas → Pierrot)
 
 **Data:** 2026-12-09 · **Fonte:** `~/Pierrot-medicoes/referencias-vegas/`
 (9 arquivos;3 inúteis:2 fotos de licença +1 meme — descartar quando quiser)

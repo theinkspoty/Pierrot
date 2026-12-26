@@ -4,7 +4,7 @@
 > de ataque, atualizado a cada entrega (status + commit). Ideias completas
 > em `Ideias-usuario.md`; planos técnicos detalhados nos relatórios.
 
-**Atualizado em:** 2026-12-09 — **pós-release v0.8** 🎉
+**Atualizado em:** 2026-12-25 — **pós-release v0.9** (app em **v0.9.1 alpha**)
 
 ---
 
@@ -16,6 +16,8 @@
 - **aurora → main: só quando a0.9 fechar** — **branch de longa duração**
   (don: "vai acabar só lá pro ano que vem; temos tempo") — sem pressa,
   iteração completa: rascunho → refino → build → print → comita;
+  **✅ A 0.9 FECHOU** — PR #18 mesclada (093f8b9); a aurora continua em
+  **0.9.1** (branch segue ativa para o bloco seguinte);
 - **main → aurora: puxar quando a0.8 publicar fix** que tocar arquivo
   compartilhado (Theme.cpp, TimelinePaint*, MainWindow*) — barato agora,
   evita a reconciliação grande no fim. Se os arquivos não colidirem,
@@ -39,21 +41,24 @@ Diretrizes de execução:
 
 ---
 
-## 🏁 Marco alcançado: release `Pierrot 0.8.0alpha` PUBLICADA
+## 🏁 Marco alcançado: release `Pierrot 0.9.0 alpha` PUBLICADA (2026-12-18)
 
-- Tag `v0.8.0alpha` em `21c2b0f` (PR #17 mesclado, CI verde,23/23 testes);
+- **41 commits desde a v0.8** (PR #18 com31 +10 na main) — a maior
+  atualização até aqui; ver CHANGELOG.md;
+- Tag `v0.8.0alpha` anterior em `21c2b0f` (PR #17, CI verde,23/23 testes);
 - Artefatos: AppImage + tar.gz + rpm + pkg.tar.zst (verificados);
-- **Regra do git:** main = release; correções0.8.x entram via PR da
-  `refactor/audio-sistema`; visual entra via `feature/aurora`.
+- **Regra do git:** main = release; correções entram via PR; visual via
+  `feature/aurora`;
+- **App hoje: v0.9.1 alpha** (README) — bloco 0.9.1 em produção.
 
-## 🌅 `feature/aurora` — ATIVA (visual, base da0.9)
+## 🌅 `feature/aurora` — ATIVA (visual, bloco 0.9.1)
 
 **Contrato:** só QSS/paint/layout — nada de lógica, export, áudio ou
-modelo. Build +23 testes verdes a cada marco; merge periódico com a0.8.
+modelo. Build + testes verdes a cada marco; merge periódico com a main.
 **Princípio do usuário (2026-12-09):** *"melhorar o nosso, sem jogar fora
 o nosso estilo — polir, não reinventar."*
 
-**Specs fechadas:** `Referencias-Vegas.md` §4 (estudo de aparência:
+**Specs fechadas:** `Aparencia.md` §4 (estudo de aparência:
 regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
 §4.6, anti-padrões §4.7, tradução §4.8).
 
@@ -74,7 +79,20 @@ regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
    clipe vira bloco vivo tom0.52).
 5. **#19 completo** ✅ (linha do envelope sincronizada + rótulos de
    propriedade nas lanes) · **#20** ✅ (já entregue).
-6. **Alvos Tier2 novos (dos prints do usuário,13:2x):**
+6. **Retrô 80/90 entregue na0.9** ✅ — **VHS Simulator** (#24, `cd8caba`),
+   **Game Boy** (#33) + **Fantasma de Fósforo** (#36) (`8f96201`),
+   **Interlacing480i** (#32) + **PlayStation1** (#30, `psxBits`3–8 +
+   dither) (`77089ca`).
+7. **Bloco 0.9.1 — EM PRODUÇÃO** (commits13–19/12):
+   - **Editor de curvas** — reestruturação visual V1–V6 + elide (`e3eec13`);
+   - **Configs** — S1 Ajustes + PJ1/PJ2 config do projeto + higiene i18n
+     (`650742e`);
+   - **Pantalone** — P1 pisos, P2 gizmos + losango, P3 zoom, P5 nudge,
+     P12 instrumentação de peso do viewport (`a4abf88`, `4c25afe`,
+     `be8d569`, `d6f776e`);
+   - **Preview** — V7a prioridade na barra inferior (`a4abf88`);
+   - **i18n** — pares EN/JA (`32d91a9`).
+8. **Alvos Tier2 novos (dos prints do usuário,13:2x):**
    - **Mixer** — meters pretos em repouso, layout esparramado, labels
      `- dB` colados (print `mixer… precisa melhorar`);
    - **Technicolor** — título duplicado, sem campos R/G/B+reset↺ por
@@ -82,7 +100,7 @@ regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
    - **slider com trilha gradiente** estilo Event FX + **fx browser com
      categorias** — candidatos a ideia nova (comparativo Vegas).
 
-7. **Polimento pendente (dos rascunhos do dono —2026-12-10):**
+9. **Polimento pendente (dos rascunhos do dono —2026-12-10):**
    - **Fiação do Technicolor**: VegasCurveWidget → filtro no preview/
      export (paridade) — callbacks onLive/onCommitted já prontas;
    - **Aplicar do QLineEdit do Pantalone**: confirmar Enter/foco-out →
@@ -98,10 +116,10 @@ regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
 
 - **#16** (passe de aparência) = carro-chefe;
 - **#19** keyframes cor por propriedade + **#20** waveform tingido =
-  paint puro, casam com a "regra da cor" (§4.1) — entram depois do
-  passe base;
+  paint puro — **✅ ambos ENTREGUES** (branch `vegas-tracks-visual`);
 - **#17** badge fx e **#18** curva arrastável = têm clique/lógica →
-  DISCUTIR se entram aqui ou viram funcional da0.9.
+  **visual do #17 ✅ entregue**; clique + #18 DISCUTIR se entram na
+  aurora ou viram funcional da0.9.
 
 ## 🔧 Oficina `refactor/audio-sistema` — fila do0.8.x
 
@@ -109,7 +127,10 @@ regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
    nome do plugin** (usuário). Sem ele ou sem guard: não fechar.
 2. **#7 cabeçalho de faixa minimizável** — `kHeaderW=150` fixo →
    estado + alternância + QSettings (funcional, pronto p/ atacar);
-3. **#9 Reverb núcleo** (ConvReverb + `afir` + presets — §4);
+3. **#9 Reverb núcleo** — ⚠️ **mudou**: a convolução (`ConvReverb`+`afir`)
+   foi **revertida** (`dc4c62c`, base pra reestruturação segura); o caminho
+   entregue foi **Reverb LS (plate) + Pitch Shift granular** (`LynxDsp`,
+   `tst_lynxdsp`) coexistindo com o Reverb EX. Reavaliar o que resta;
 4. **#10 Undo estrutural** (pré + restaura-e-popa §5);
 5. **#11 S2 resto** (O2 bake / O3 supersample);
 6. **#12 S3 de-click no export**;
