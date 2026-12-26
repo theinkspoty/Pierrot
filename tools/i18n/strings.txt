@@ -1008,7 +1008,7 @@ Procurar .cube…
 Profundidade:
 Program: 
 Program: %1
-Projeto CONVERTIDO para o grupo 
+Projeto CONVERTIDO para o grupo %1 (Laartman v%2) e salvo — não abre mais em versões anteriores a este grupo.
 Projeto aberto: %1
 Projeto de versão antiga
 Projeto de versão mais nova
@@ -1209,7 +1209,7 @@ Sem quadro - mova o playhead
 Sem título
 Sensibilidade das curvas:
 Sensibilidade do arraste vertical no editor de curvas. Acima de 1× deixa as curvas mais exageradas.
-Seu projeto usa uma versão antiga do Laartman — foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo 
+Seu projeto foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo %2, Laartman v%3), o projeto não poderá mais ser aberto em versões anteriores a este grupo.\n\nDeseja converter e salvar agora?
 Similaridade:
 Slide
 Slide Left

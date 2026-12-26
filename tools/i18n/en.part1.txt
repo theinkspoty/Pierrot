@@ -867,7 +867,7 @@ Procurar .cube…	Browse for .cube…
 Profundidade:	Depth:
 Program: 	Program: 
 Program: %1	Program: %1
-Projeto CONVERTIDO para o grupo 	Project CONVERTED to group 
+Projeto CONVERTIDO para o grupo %1 (Laartman v%2) e salvo — não abre mais em versões anteriores a este grupo.	Project CONVERTED to group %1 (Laartman v%2) and saved — it will no longer open in versions earlier than this group.
 Projeto aberto: %1	Project opened: %1
 Projeto de versão antiga	Older version project
 Projeto de versão mais nova	Newer version project
@@ -1042,7 +1042,7 @@ Sem quadro - mova o playhead	No frame - move the playhead
 Sem título	Untitled
 Sensibilidade das curvas:	Curve sensitivity:
 Sensibilidade do arraste vertical no editor de curvas. Acima de 1× deixa as curvas mais exageradas.	Vertical drag sensitivity in the curve editor. Above 1× makes the curves more exaggerated.
-Seu projeto usa uma versão antiga do Laartman — foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo 	Your project uses an older Laartman version — it was saved by an earlier Pierrot version%1.\n\nWhen CONVERTING to the current format (group 
+Seu projeto foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo %2, Laartman v%3), o projeto não poderá mais ser aberto em versões anteriores a este grupo.\n\nDeseja converter e salvar agora?	Your project was saved by an earlier version of Pierrot%1.\n\nWhen CONVERTING to the current format (group %2, Laartman v%3), the project will no longer open in versions earlier than this group.\n\nDo you want to convert and save now?
 Similaridade:	Similarity:
 Snap	Snap
 Snap (ímã)	Snap (magnet)

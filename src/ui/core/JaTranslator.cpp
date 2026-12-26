@@ -11,7 +11,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → 日本語. Gerada por
         // tools/i18n/gen_ja.py — não editar manualmente.
-        // Entradas: 1229
+        // Entradas: 1231
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  （%1 件をスキップ）") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  エラー: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  ffmpeg を起動できませんでした。") },
@@ -866,6 +866,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Program: "), QStringLiteral("プログラム: ") },
         { QStringLiteral("Program: %1"), QStringLiteral("プログラム: %1") },
         { QStringLiteral("Projeto"), QStringLiteral("プロジェクト") },
+        { QStringLiteral("Projeto CONVERTIDO para o grupo %1 (Laartman v%2) e salvo — não abre mais em versões anteriores a este grupo."), QStringLiteral("プロジェクトをグループ %1（Laartman v%2）に変換して保存しました — このグループより前のバージョンでは開けなくなります。") },
         { QStringLiteral("Projeto aberto: %1"), QStringLiteral("プロジェクトを開きました: %1") },
         { QStringLiteral("Projeto fechado salvo: %1"), QStringLiteral("閉じたときに保存: %1") },
         { QStringLiteral("Projeto não encontrado"), QStringLiteral("プロジェクトが見つかりません") },
@@ -1039,6 +1040,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Sem título"), QStringLiteral("無題") },
         { QStringLiteral("Sensibilidade das curvas:"), QStringLiteral("カーブの感度:") },
         { QStringLiteral("Sensibilidade do arraste vertical no editor de curvas. Acima de 1× deixa as curvas mais exageradas."), QStringLiteral("カーブエディターでの垂直ドラッグの感度。1× より大きいとカーブが強調されます。") },
+        { QStringLiteral("Seu projeto foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo %2, Laartman v%3), o projeto não poderá mais ser aberto em versões anteriores a este grupo.\n\nDeseja converter e salvar agora?"), QStringLiteral("このプロジェクトは以前の Pierrot バージョンで保存されました%1。\n\n現在の形式（グループ %2、Laartman v%3）に変換すると、このグループより前のバージョンでは開けなくなります。\n\n今すぐ変換して保存しますか？") },
         { QStringLiteral("Similaridade:"), QStringLiteral("類似度:") },
         { QStringLiteral("Slide"), QStringLiteral("スライド") },
         { QStringLiteral("Slip"), QStringLiteral("スリップ") },
