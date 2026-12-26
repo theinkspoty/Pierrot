@@ -88,6 +88,28 @@ private:
 };
 } // namespace
 
+// Cor por propriedade — MESMA paleta do timeline (TimelinePaintClips
+// drawKeyframeDiamonds): um só significado pra cada cor em todo o app
+// (regra da cor, Aparencia.md §4.1). Âncora não tem keyframe no timeline
+// → fica neutra; máscara ainda não existe como keyframe no timeline →
+// usa o ciano do gizmo de máscara.
+QColor PantaloneWidget::propColor(int prop) {
+    switch (prop) {
+        case P_CropL: case P_CropR: case P_CropT: case P_CropB:
+            return QColor(120, 255, 140);            // Recorte (= kfCrop)
+        case P_Scale:     return QColor(90, 200, 255);   // Zoom (= kfScale)
+        case P_PanX:      return QColor(255, 200, 90);   // Pan X (= kfTx)
+        case P_PanY:      return QColor(255, 160, 90);   // Pan Y (= kfTy)
+        case P_Rotation:  return QColor(210, 150, 255);  // Ângulo (= kfRotation)
+        case P_ScaleX: case P_ScaleY:
+            return QColor(80, 220, 220);             // Flatt (= kfScaleX/Y)
+        case P_Opacity:   return QColor(255, 255, 255);  // Opacidade (= kfOpacity)
+        case P_MaskCx: case P_MaskCy: case P_MaskRx: case P_MaskRy:
+        case P_MaskRot: case P_MaskFeather:
+            return QColor(130, 215, 255);            // Máscara (gizmo da Mesa)
+        default:          return QColor(180, 180, 180);  // Âncora — neutra
+    }
+}
 
 PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     // Este decoder roda SÍNCRONO no thread da UI, um quadro por chamada. O
@@ -189,6 +211,8 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
         g->addWidget(v, r, 2);
         g->addWidget(makeReset(prop), r, 3);
         g->addWidget(makeDiamond(prop), r, 4);
+        // Handle do losango na cor da propriedade (mesma paleta do timeline).
+        static_cast<DiamondSlider*>(s)->m_propColor = propColor(prop);
     };
 
     auto makeSection = [this](const QString& title) {
@@ -292,6 +316,7 @@ PantaloneWidget::PantaloneWidget(QWidget* parent) : QWidget(parent) {
     auto* feLab = new QLabel(tr("Suavidade:"), maskSec.body);
     feLab->setMinimumWidth(54);
     m_maskFeather = new DiamondSlider(maskSec.body);
+    static_cast<DiamondSlider*>(m_maskFeather)->m_propColor = propColor(P_MaskFeather);
     m_maskFeather->setRange(0, 25); // 0..0.25 (fração do quadro)
     m_maskFeather->setMinimumWidth(70);
     m_maskFeatherVal = makeValLabel();

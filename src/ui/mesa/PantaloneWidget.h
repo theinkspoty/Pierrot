@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QPoint>
 #include <QHash>
+#include <QColor>
 #include <QShowEvent>
 #include "colombina/models/Project.h"
 #include "laartman/core/FFmpegDecoder.h"
@@ -38,6 +39,11 @@ public:
         // Propriedades da máscara ATIVA (valem enquanto houver m_maskSel).
         P_MaskCx, P_MaskCy, P_MaskRx, P_MaskRy, P_MaskRot, P_MaskFeather
     };
+
+    // Cor da propriedade — MESMA paleta do timeline (drawKeyframeDiamonds):
+    // o usuário reconhece "ciano = escala" em qualquer painel (regra da cor,
+    // Aparencia.md §4.1). Âncora não tem keyframe no timeline → neutra.
+    static QColor propColor(int prop);
 
     // Modos do viewer: cada um mostra só as próprias alças (acaba o
     // emaranhado de gizmos sobrepostos). Tudo se manipula no viewer.

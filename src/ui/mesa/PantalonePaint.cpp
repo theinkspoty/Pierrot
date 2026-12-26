@@ -46,8 +46,8 @@
 
 // Handle do slider em LOSANGO (DiamondSlider): o QSTyle desenha groove e
 // preenchimento (QSS), o handle é transparente e o losango é pintado aqui
-// —12 px de diagonal, contorno escuro igual aos gizmos, branco → spinText
-// no hover (mesmas cores do handle circular antigo).
+// —12 px de diagonal, contorno escuro igual aos gizmos; COR DA PROPRIEDADE
+// (paleta do timeline) com hover clareando (mesma lógica do branco antigo).
 void PantaloneWidget::DiamondSlider::paintEvent(QPaintEvent* e) {
     QSlider::paintEvent(e);
     if (orientation() != Qt::Horizontal) return;
@@ -57,10 +57,11 @@ void PantaloneWidget::DiamondSlider::paintEvent(QPaintEvent* e) {
                                              QStyle::SC_SliderHandle, this);
     const QPointF c(kr.center());
     const double r = 6.0;
+    const QColor base = m_propColor.isValid() ? m_propColor : QColor(Qt::white);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(QPen(QColor(12, 14, 18), 1));
-    p.setBrush(underMouse() ? themeColors().spinText : QColor(Qt::white));
+    p.setBrush(underMouse() ? base.lighter(135) : base);
     const QPointF dia[4] = { QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y()),
                              QPointF(c.x(), c.y() + r), QPointF(c.x() - r, c.y()) };
     p.drawPolygon(dia, 4);

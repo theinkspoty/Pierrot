@@ -180,6 +180,8 @@ class PantaloneWidget::DiamondSlider : public QSlider {
 public:
     explicit DiamondSlider(QWidget* parent = nullptr)
         : QSlider(Qt::Horizontal, parent) {}
+    // Cor da propriedade que o slider edita (propColor); inválida → branco.
+    QColor m_propColor;
 protected:
     void paintEvent(QPaintEvent* e) override;
 };

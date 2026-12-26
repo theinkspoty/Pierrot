@@ -143,6 +143,19 @@ static void drawCollapseArrow(QPainter& p, const QRect& r, bool collapsed) {
     p.setRenderHint(QPainter::Antialiasing, false);
 }
 
+// Thumb em LOSANGO dos sliders do cabeçalho (Opac/Vol/Pan) — identidade
+// da casa (keyframe = losango em todo lugar, Pantalone DiamondSlider,
+// decisão do dono em19/12). Cores mantêm as da timeline (fill = texto da
+// faixa, contorno = fundo) — só a forma muda.
+static void drawDiamondThumb(QPainter& p, const QPoint& c, const QColor& fill) {
+    const double r = 5.5;
+    p.setBrush(fill);
+    p.setPen(QPen(themeColors().trackBg, 1.4));
+    const QPointF dia[4] = {QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y()),
+                            QPointF(c.x(), c.y() + r), QPointF(c.x() - r, c.y())};
+    p.drawPolygon(dia, 4);
+}
+
 // Ícone do TIPO da faixa (câmera = vídeo, alto-falante = áudio) — usado
 // na faixa colorida normal e na tira recolhida (estilo Vegas: o tipo
 // aparece ao lado do número).
@@ -403,11 +416,10 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             p.drawRoundedRect(QRect(groove.left(), groove.top(), fillW, groove.height()), 2, 2);
         }
 
-        // Thumb circular nítido com borda escura e miolo claro
+        // Thumb em LOSANGO (identidade da casa) com borda escura e miolo claro
         const int tx = groove.left() + fillW;
-        p.setBrush(hidden ? glyphDim : themeColors().trackLabelText);
-        p.setPen(QPen(themeColors().trackBg, 1.4));
-        p.drawEllipse(QPoint(tx, cy), 5, 5);
+        drawDiamondThumb(p, QPoint(tx, cy),
+                         hidden ? glyphDim : themeColors().trackLabelText);
         p.setRenderHint(QPainter::Antialiasing, false);
 
         // Mini escala + meter: marcas ALINHADAS em dB (0 no topo, -60 em
@@ -482,9 +494,8 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
                    pgr.left() + pgr.width() / 2, pgr.bottom() + 1);
         const double pfrac = std::clamp((pan + 1.0) / 2.0, 0.0, 1.0);
         const int ptx = pgr.left() + qRound(pgr.width() * pfrac);
-        p.setBrush(hidden ? glyphDim : themeColors().trackLabelText);
-        p.setPen(QPen(themeColors().trackBg, 1.4));
-        p.drawEllipse(QPoint(ptx, pcy), 5, 5);
+        drawDiamondThumb(p, QPoint(ptx, pcy),
+                         hidden ? glyphDim : themeColors().trackLabelText);
         p.setRenderHint(QPainter::Antialiasing, false);
     }
 
