@@ -27,8 +27,10 @@
 #include <QShortcut>
 #include <QSettings>
 #include <QSize>
+#include <QSizePolicy>
 #include <QCoreApplication>
 #include <QPixmap>
+#include <QPaintEvent>
 #include <QIcon>
 #include <QImage>
 #include <QPainter>
@@ -123,6 +125,52 @@ QPixmap makeRecentTile(const QImage& frame) {
 }
 } // namespace
 
+// Painel da mascote — lateral esquerda da tela de boas-vindas.
+// Escala o desenho mantendo a proporção e o encosta na BASE (o personagem
+// pisa no chão da janela). O fundo do painel pinta a MESMA cor do fundo do
+// PNG: quando a altura não bate com a largura fixa, os vãos somem em vez de
+// virarem um retângulo escuro saltando em volta da arte.
+class MascotPanel : public QWidget {
+public:
+    explicit MascotPanel(QWidget* parent = nullptr) : QWidget(parent) {
+        const QPixmap px(QStringLiteral(":/pierrot_mascote.png"));
+        if (!px.isNull()) {
+            m_pix = px;
+            // Cor lida da própria arte (canto superior esquerdo): se o
+            // desenho mudar, o painel acompanha sem tocar no código.
+            m_bg = px.toImage().pixelColor(2, 2);
+        }
+        // Largura fixa: sem isso, esticar a janela na vertical agranda a
+        // arte e ela come a lista de projetos recentes.
+        setFixedWidth(kWidth);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.fillRect(rect(), m_bg);
+        if (m_pix.isNull()) return;
+        // KeepAspectRatio + alinhamento embaixo: nunca estoura a coluna,
+        // nunca fica flutuando no meio.
+        const QSize fit = m_pix.size().scaled(size(), Qt::KeepAspectRatio);
+        const int x = (width() - fit.width()) / 2;
+        const int y = height() - fit.height();
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.drawPixmap(QRect(QPoint(x, y), fit), m_pix);
+        // Seam de 1px na borda direita: define o encontro do azul com o
+        // escuro da janela sem uma linha dura saltando aos olhos.
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(QPen(themeColors().dockBorder, 1));
+        p.drawLine(width() - 1, 0, width() - 1, height() - 1);
+    }
+
+private:
+    static constexpr int kWidth = 190; // 804×2500 → ~590px de altura útil
+    QPixmap m_pix;
+    QColor m_bg{0x29, 0x68, 0xC5}; // fallback = azul da arte
+};
+
 WelcomeWindow::WelcomeWindow(QWidget* parent) : QDialog(parent) {
     // Moldura de janela padrão, como o editor. Nada de frameless/translúcido:
     // arrastar, redimensionar e os botões ficam por conta do sistema.
@@ -197,37 +245,8 @@ void WelcomeWindow::buildUi() {
     const ThemeColors& tc = themeColors();
     auto hx = [](const QColor& c) { return c.name(QColor::HexRgb); };
 
-    // ── Cabeçalho: ícone + marca + versão (faixa sólida) ─────────────────
-    auto* header = new QWidget(this);
-    header->setObjectName("welcomeHeader");
-    header->setAttribute(Qt::WA_StyledBackground, true);
-    header->setFixedHeight(64);
-    auto* hl = new QHBoxLayout(header);
-    hl->setContentsMargins(20, 10, 20, 10);
-    hl->setSpacing(12);
-
-    auto* logo = new QLabel(header);
-    logo->setFixedSize(38, 38);
-    logo->setAlignment(Qt::AlignCenter);
-    const QPixmap icon(":/pierrot.png");
-    if (!icon.isNull())
-        logo->setPixmap(icon.scaled(38, 38, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    hl->addWidget(logo);
-
-    auto* titles = new QVBoxLayout;
-    titles->setSpacing(0);
-    auto* wordmark = new QLabel(tr("Pierrot"), header);
-    wordmark->setObjectName("welcomeWordmark");
-    auto* subtitle = new QLabel(tr("Editor de vídeo"), header);
-    subtitle->setObjectName("welcomeSubtitle");
-    titles->addWidget(wordmark);
-    titles->addWidget(subtitle);
-    hl->addLayout(titles);
-    hl->addStretch(1);
-
-    auto* version = new QLabel(tr("Versão %1").arg(QStringLiteral(PIERROT_VERSION)), header);
-    version->setObjectName("welcomeVersion");
-    hl->addWidget(version);
+    // ── Sem cabeçalho: a mascote (lateral esquerda) É a identidade da tela —
+    // o nome já vem escrito na própria arte. A versão foi para o rodapé. ──
 
     // ── Aviso de build de desenvolvimento (só em debug) ─────────────────
     m_devWarn = new QLabel(
@@ -442,20 +461,23 @@ void WelcomeWindow::buildUi() {
     auto* content = new QWidget(this);
     content->setObjectName("welcomeContent");
     auto* contentLay = new QVBoxLayout(content);
-    contentLay->setContentsMargins(20, 16, 20, 12);
+    contentLay->setContentsMargins(20, 24, 20, 12);
     contentLay->setSpacing(12);
     contentLay->addLayout(body, 1);
 
     // ── Rodapé ──────────────────────────────────────────────────────────
     auto* hint = new QLabel(tr("Feche esta janela para abrir o editor vazio."), content);
     hint->setObjectName("welcomeHint");
-    auto* credits = new QLabel(tr("by InkSpoty"), content);
-    credits->setObjectName("welcomeHint");
 
     auto* footer = new QHBoxLayout;
     footer->addWidget(hint);
     footer->addStretch(1);
-    footer->addWidget(credits);
+    // Versão no rodapé (saiu do cabeçalho removido). Sem o "by InkSpoty"
+    // aqui: a assinatura já vem escrito na própria arte da mascote.
+    auto* version = new QLabel(
+        tr("Versão %1").arg(QStringLiteral(PIERROT_VERSION)), content);
+    version->setObjectName("welcomeVersion");
+    footer->addWidget(version);
     contentLay->addLayout(footer);
     contentLay->addWidget(m_devWarn);
 
@@ -468,15 +490,18 @@ void WelcomeWindow::buildUi() {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
-    root->addWidget(header);
-    root->addWidget(content, 1);
+
+    // Lateral esquerda com a mascote, flush contra a borda da janela —
+    // o conteúdo segue à direita com as próprias margens.
+    auto* mainRow = new QHBoxLayout;
+    mainRow->setSpacing(0);
+    mainRow->addWidget(new MascotPanel(this));
+    mainRow->addWidget(content, 1);
+    root->addLayout(mainRow, 1);
 
     // ── Folha de estilo sólida (sem gradientes), um único acento azul ────
     const QString sheet = QStringLiteral(
         "QDialog{background:%1;}"
-        "QWidget#welcomeHeader{background:%2; border-bottom:1px solid %3;}"
-        "QLabel#welcomeWordmark{color:%4; font-size:18px; font-weight:700;}"
-        "QLabel#welcomeSubtitle{color:%5; font-size:11px;}"
         "QLabel#welcomeVersion{color:%5; font-size:11px;}"
         "QLabel#welcomeHint{color:%5; font-size:11px;}"
         "QLabel#welcomeNote{color:%6; font-size:10px; font-style:italic;}"
@@ -519,27 +544,28 @@ void WelcomeWindow::buildUi() {
         "QCheckBox::indicator{width:15px; height:15px; border:1px solid %17;"
         " border-radius:3px; background:%21;}"
         "QCheckBox::indicator:checked{background:%11; border-color:%11;}")
-        .arg(hx(tc.window))          // 1
-        .arg(hx(tc.dockTitleBg))     // 2
-        .arg(hx(tc.dockBorder))      // 3
-        .arg(hx(tc.windowText))      // 4
-        .arg(hx(tc.disabledText))    // 5
-        .arg(hx(tc.accentGold))      // 6
-        .arg(hx(tc.btnActive))       // 7
-        .arg(hx(tc.accentGold))      // 8
-        .arg(hx(tc.base))            // 9
-        .arg(hx(tc.dockTitleText))   // 10
-        .arg(hx(tc.btnPrimary))      // 11
-        .arg(hx(tc.btnPrimaryText))  // 12
-        .arg(hx(tc.btnPrimary.lighter(118))) // 13
-        .arg(hx(tc.btnPrimary.darker(118)))  // 14
-        .arg(hx(tc.button))          // 15
-        .arg(hx(tc.buttonText))      // 16
-        .arg(hx(tc.inputBorder))     // 17
-        .arg(hx(tc.ctrlHover))       // 18
-        .arg(hx(tc.inputFocus))      // 19
-        .arg(hx(tc.ctrlPress))       // 20
-        .arg(hx(tc.inputBg));        // 21
+        .arg(hx(tc.window))          // %1
+        // %2/%3 (dockTitleBg/dockBorder) saíram junto com o cabeçalho — o
+        // arg() sempre pega o menor %N livre, então os valores abaixo seguem
+        // %4, %5, %6… na ordem em que aparecem.
+        .arg(hx(tc.windowText))      // %4
+        .arg(hx(tc.disabledText))    // %5
+        .arg(hx(tc.accentGold))      // %6
+        .arg(hx(tc.btnActive))       // %7
+        .arg(hx(tc.accentGold))      // %8
+        .arg(hx(tc.base))            // %9
+        .arg(hx(tc.dockTitleText))   // %10
+        .arg(hx(tc.btnPrimary))      // %11
+        .arg(hx(tc.btnPrimaryText))  // %12
+        .arg(hx(tc.btnPrimary.lighter(118))) // %13
+        .arg(hx(tc.btnPrimary.darker(118)))  // %14
+        .arg(hx(tc.button))          // %15
+        .arg(hx(tc.buttonText))      // %16
+        .arg(hx(tc.inputBorder))     // %17
+        .arg(hx(tc.ctrlHover))       // %18
+        .arg(hx(tc.inputFocus))      // %19
+        .arg(hx(tc.ctrlPress))       // %20
+        .arg(hx(tc.inputBg));        // %21
     setStyleSheet(sheet);
 }
 
