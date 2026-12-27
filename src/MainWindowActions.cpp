@@ -372,12 +372,18 @@ void MainWindow::createActions() {
     });
 
     QMenu* viewMenu = menuBar()->addMenu(tr("&Exibir"));
+    // Guarda o submenu de baixo: a toolsDock nasce DEPOIS deste loop
+    // (ela é montada mais embaixo, junto da timeline) e precisa entrar
+    // aqui depois — senão ela não aparece na lista e, fechada, não tem
+    // como reabrir.
+    QMenu* bottomGroup = nullptr;
     // Menu agrupado por região (estilo Premiere): Esquerda / Direita / Inferior.
     auto addDockGroup = [&](const QString& title, QList<QDockWidget*> docks) {
         if (docks.isEmpty()) return;
         QMenu* sub = viewMenu->addMenu(title);
         for (QDockWidget* d : docks)
             sub->addAction(d->toggleViewAction());
+        if (title == tr("Painéis embaixo")) bottomGroup = sub;
     };
     QList<QDockWidget*> leftDocks, rightDocks, bottomDocks, otherDocks;
     for (QDockWidget* dock : m_allDocks) {
@@ -703,6 +709,11 @@ void MainWindow::createActions() {
     m_toolsDock->setMaximumWidth(38);
     splitDockWidget(m_timelineDock, m_toolsDock, Qt::Horizontal);
     resizeDocks({m_timelineDock, m_toolsDock}, {1920, 38}, Qt::Horizontal);
+    // Esta dock nasceu DEPOIS do loop que montou o menu Exibir (ela é
+    // montada no fim de createActions, junto da timeline) — sem esta
+    // linha ela não entrava em m_allDocks a tempo e, fechada, não tinha
+    // como reabrir pelo menu.
+    if (bottomGroup) bottomGroup->addAction(m_toolsDock->toggleViewAction());
 }
 
 
