@@ -513,39 +513,39 @@ void MainWindow::createActions() {
                            "<img src=':/pierrot_mascote_02.png' width='150'>"
                            "</div>")
             + tr("<b>Pierrot</b> — editor de vídeo de código aberto<br>"
-                 "Versão ") +
-            QString::fromLatin1(PIERROT_VERSION) +
-            tr(" — alfa<br>"
-               "Motores: <b>Colombina</b> v%1"
-               " (kernel) · <b>Laartman</b> v%2"
-               " (codecs)<br><br>"
-               "<b style='color:#c07800'>Ainda em desenvolvimento:</b> mesa, "
-               "lazzi, technicolor, Dottore, velocidade, pivot, analisador, "
-               "workspace, mixer + equalizador e animações.<br><br>"
-               "<b>Workspaces:</b> workspaces + workspace bancada.<br>"
-               "<b>Temas:</b> Japan 95, R4 e Claro.<br><br>"
-               "Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" "
-               "e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso "
-               "pessoal, baseado nas ferramentas que eu acho úteis.<br><br>"
-               "<b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e "
-               "features.<br><br>"
-               "<b>Inspirações adicionais</b>"
-               "<ul>"
-               "<li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls "
-               "(Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li>"
-               "<li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a "
-               "faixa de efeitos expandível e o Graph Editor de keyframes.</li>"
-               "<li><b>DaVinci Resolve</b> — organização por categorias nas "
-               "configurações e o visual de cor/timecode.</li>"
-               "<li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li>"
-               "</ul>"
-               "<a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a>"
-               "<br>YouTube: <a href='https://www.youtube.com/@Inkspoty'>"
-               "youtube.com/@Inkspoty</a>")
-            // Macros FORA do tr(): o extract_strings para nelas e gravaria
-            // a chave truncada (38 chars onde o runtime tem o parágrafo
-            // inteiro) — a tradução nunca casaria no lookup. Placeholders
-            // mantêm o literal puro e o valor entra por .arg().
+                 "Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · "
+                 "<b>Laartman</b> v%3 (codecs)"
+                 "<hr>"
+                 "Pierrot é um editor de vídeo inspirado em 2 programas "
+                 "\"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente "
+                 "escrito pra linux. Para uso pessoal, baseado nas "
+                 "ferramentas que eu acho úteis.<br><br>"
+                 "<b>Recursos:</b> Mesa (composição 2D/3D), Editor de "
+                 "Velocidade, Pan/Crop com keyframes, mixer + equalizador, "
+                 "Graph Editor, workspaces e presets de animação.<br>"
+                 "<b>Temas:</b> Japan 95, R4 e Claro."
+                 "<hr>"
+                 "<b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver "
+                 "o áudio e features.<br><br>"
+                 "<b>Inspirações adicionais</b>"
+                 "<ul>"
+                 "<li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect "
+                 "Controls (Propriedades), Media Pool, Source Monitor e o "
+                 "mixer de áudio.</li>"
+                 "<li><b>Adobe After Effects</b> — o canvas de composição "
+                 "(Mesa), a faixa de efeitos expandível e o Graph Editor de "
+                 "keyframes.</li>"
+                 "<li><b>DaVinci Resolve</b> — organização por categorias "
+                 "nas configurações e o visual de cor/timecode.</li>"
+                 "<li><b>Blender</b> — o HUD de transformação do canvas "
+                 "Mesa.</li>"
+                 "</ul>"
+                 "<hr>"
+                 "<a href='https://github.com/theinkspoty/Pierrot'>"
+                 "github.com/theinkspoty/Pierrot</a> · "
+                 "<a href='https://www.youtube.com/@Inkspoty'>"
+                 "youtube.com/@Inkspoty</a>")
+            .arg(QLatin1String(PIERROT_VERSION))
             .arg(QLatin1String(PIERROT_COLOMBINA_VERSION))
             .arg(QLatin1String(PIERROT_LAARTMAN_VERSION)));
         box.setTextInteractionFlags(Qt::TextBrowserInteraction);
