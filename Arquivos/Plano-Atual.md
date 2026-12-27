@@ -171,7 +171,7 @@ inspeção visual e ajustar se precisar:
 
 | Onde | Valor | Cálculo |
 |---|---|---|
-| `MainWindowActions` | toolsDock travada em **38px** | barra =32 (botão30 + padding2) +6 de folga |
+| `MainWindowActions` | toolsDock: eixo travado em **38px** (coluna→largura / faixa→altura) + **scroll** na paleta | barra =32 (botão30 + padding2) +6 de folga; scroll via `QScrollArea` quando as16 ferramentas não cabem |
 | `MainWindowActions` | arte do Sobre **240px** | retrato1000×1500 →240×360 ao lado do texto |
 | `README.md` | mascote **170px** + lista **padding18** | alturas casadas:529 vs526 |
 | `README.md` | captura **700px** sozinha no topo | proporção1.90 |
