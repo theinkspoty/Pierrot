@@ -58,6 +58,8 @@ const ShortcutDef kShortcutDefs[] = {
     { "redo",    "Refazer",             "Ctrl+Shift+Z",      "Edição" },
     { "delete",  "Excluir",             "Del",               "Edição" },
     { "cut",     "Dividir no playhead", "S",                 "Edição" },
+    { "deleteBefore", "Excluir clipe anterior", "D",          "Edição" },
+    { "deleteAfter",  "Excluir clipe posterior", "F",         "Edição" },
     { "tool0",   "Selecionar",          "0",                 "Ferramentas" },
     { "tool1",   "Mover",               "M",                 "Ferramentas" },
     { "tool2",   "Tesoura",             "R",                 "Ferramentas" },

@@ -446,27 +446,61 @@ void TimelineCommands::deleteLoopLeaveGap(TimelineWidget* tl) {
     emit tl->modified();
 }
 
+// D/F: mexe só no clipe IMEDIATAMENTE adjacente à agulha em cada faixa —
+// não varre a timeline inteira (o bug antigo apagava todos os clipes antes/
+// depois da agulha em todas as faixas).
+//   D: se a agulha está DENTRO de um clipe, encurta a esquerda até a agulha;
+//      senão remove o clipe que termina mais perto dela (o anterior).
+//   F: espelho — encurta a direita, ou remove o próximo.
+// Coleta a mudança PRIMEIRO — só emite undoLabel/editStart/modified se há
+// o que mudar (D/F no vazio não suja o histórico nem marca o projeto).
 void TimelineCommands::deleteClipBeforePlayhead(TimelineWidget* tl) {
     if (!tl || !tl->project()) return;
-    emit tl->editStart();
     const double t = tl->playhead();
+    constexpr double eps = 1e-6;
     QStringList toRemove;
+    struct Trim {
+        Clip* c;
+        double dur;
+    };
+    QVector<Trim> trims;
     auto consider = [&](Track& tr) {
+        Clip* crossing = nullptr;
+        Clip* prev = nullptr;
+        double prevEnd = -1.0;
         for (Clip& c : tr.clips) {
             if (trackLocked(tl, &c)) continue;
-            if (c.pos < t && c.pos + c.dur > t) {
-                // Clipe cruza o playhead: encurta até o playhead.
-                c.dur = t - c.pos;
-            } else if (c.pos + c.dur <= t + 1e-6 && c.pos + c.dur > t - 1e-6) {
-                // Termina exatamente no playhead: ignora.
-            } else if (c.pos + c.dur <= t - 1e-6) {
-                // Termina antes do playhead: remove.
-                toRemove.append(c.id);
+            if (c.pos < t - eps && c.pos + c.dur > t + eps) {
+                crossing = &c; // agulha dentro do clipe
+            } else if (c.pos + c.dur <= t + eps) {
+                // Termina em ou antes da agulha: fica só o mais próximo.
+                const double end = c.pos + c.dur;
+                if (end > prevEnd + eps) {
+                    prevEnd = end;
+                    prev = &c;
+                }
             }
         }
+        if (crossing) {
+            const double newDur = t - crossing->pos;
+            if (newDur <= eps)
+                toRemove.append(crossing->id); // resto nulo → some
+            else if (std::fabs(newDur - crossing->dur) > eps)
+                trims.append({crossing, newDur});
+        } else if (prev) {
+            toRemove.append(prev->id);
+        }
     };
-    for (Track& t : tl->project()->videoTracks) consider(t);
-    for (Track& t : tl->project()->audioTracks) consider(t);
+    for (Track& tr : tl->project()->videoTracks) consider(tr);
+    for (Track& tr : tl->project()->audioTracks) consider(tr);
+
+    toRemove = expandToGroups(tl, toRemove);
+    if (toRemove.isEmpty() && trims.isEmpty()) return;
+
+    emit tl->undoLabel(QObject::tr("Excluir clipe anterior"));
+    emit tl->editStart();
+    for (const Trim& tm : trims)
+        if (!toRemove.contains(tm.c->id)) tm.c->dur = tm.dur;
     if (!toRemove.isEmpty()) doRemoveClipsByIds(tl, toRemove);
     tl->updateScrollRanges();
     tl->update();
@@ -475,26 +509,53 @@ void TimelineCommands::deleteClipBeforePlayhead(TimelineWidget* tl) {
 
 void TimelineCommands::deleteClipAfterPlayhead(TimelineWidget* tl) {
     if (!tl || !tl->project()) return;
-    emit tl->editStart();
     const double t = tl->playhead();
+    constexpr double eps = 1e-6;
     QStringList toRemove;
+    struct Trim {
+        Clip* c;
+        double pos;
+        double in;
+        double dur;
+    };
+    QVector<Trim> trims;
     auto consider = [&](Track& tr) {
+        Clip* crossing = nullptr;
+        Clip* next = nullptr;
         for (Clip& c : tr.clips) {
             if (trackLocked(tl, &c)) continue;
-            if (c.pos < t && c.pos + c.dur > t) {
-                // Clipe cruza o playhead: ajusta início.
-                const double shift = t - c.pos;
-                c.pos = t;
-                c.in += shift;
-                c.dur -= shift;
-            } else if (c.pos >= t - 1e-6) {
-                // Começa depois do playhead: remove.
-                toRemove.append(c.id);
+            if (c.pos < t - eps && c.pos + c.dur > t + eps) {
+                crossing = &c; // agulha dentro do clipe
+            } else if (c.pos >= t - eps) {
+                // Começa em ou depois da agulha: fica só o mais próximo.
+                if (!next || c.pos < next->pos - eps) next = &c;
             }
         }
+        if (crossing) {
+            const double shift = t - crossing->pos;
+            if (crossing->dur - shift <= eps)
+                toRemove.append(crossing->id); // resto nulo → some
+            else
+                trims.append({crossing, t, crossing->in + shift,
+                              crossing->dur - shift});
+        } else if (next) {
+            toRemove.append(next->id);
+        }
     };
-    for (Track& t : tl->project()->videoTracks) consider(t);
-    for (Track& t : tl->project()->audioTracks) consider(t);
+    for (Track& tr : tl->project()->videoTracks) consider(tr);
+    for (Track& tr : tl->project()->audioTracks) consider(tr);
+
+    toRemove = expandToGroups(tl, toRemove);
+    if (toRemove.isEmpty() && trims.isEmpty()) return;
+
+    emit tl->undoLabel(QObject::tr("Excluir clipe posterior"));
+    emit tl->editStart();
+    for (const Trim& tm : trims) {
+        if (toRemove.contains(tm.c->id)) continue;
+        tm.c->pos = tm.pos;
+        tm.c->in = tm.in;
+        tm.c->dur = tm.dur;
+    }
     if (!toRemove.isEmpty()) doRemoveClipsByIds(tl, toRemove);
     tl->updateScrollRanges();
     tl->update();

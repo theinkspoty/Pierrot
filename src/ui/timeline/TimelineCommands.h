@@ -40,9 +40,9 @@ void deleteSelectedLeaveGap(TimelineWidget* tl);
 void deleteLoopRipple(TimelineWidget* tl);
 // Remove clipes na região de loop e deixa lacunas.
 void deleteLoopLeaveGap(TimelineWidget* tl);
-// Remove clipe à esquerda do playhead.
+// Remove o clipe imediatamente anterior à agulha (ou encurta o atual).
 void deleteClipBeforePlayhead(TimelineWidget* tl);
-// Remove clipe à direita do playhead.
+// Remove o clipe imediatamente posterior à agulha (ou encurta o atual).
 void deleteClipAfterPlayhead(TimelineWidget* tl);
 
 // ── Ripple Edit ────────────────────────────────────────────────────────

@@ -225,9 +225,10 @@ void TimelineWidget::keyPressEvent(QKeyEvent* e) {
         QWidget::keyPressEvent(e);
         break;
     case Qt::Key_D:
+        // Ctrl+D: duplicar. O D simples é o atalho global
+        // "Excluir clipe anterior" (MainWindow) — não intercepta aqui.
         if (ctrl) { duplicateSelected(); e->accept(); break; }
-        cutAndDelete();
-        e->accept();
+        QWidget::keyPressEvent(e);
         break;
     case Qt::Key_A:
         if (ctrl) { selectAllClips(); e->accept(); break; }

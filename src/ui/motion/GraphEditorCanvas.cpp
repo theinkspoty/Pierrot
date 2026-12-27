@@ -1246,7 +1246,9 @@ bool GraphCanvas::event(QEvent* e) {
         // Intercepta Delete/Backspace sempre que o canvas estiver focado: o
         // atalho global do MainWindow não pode apagar o clipe enquanto o
         // usuário está editando keyframes (mesmo sem seleção).
-        if (key == Qt::Key_Delete || key == Qt::Key_Backspace) {
+        // F idem: aqui é "reset zoom", não "excluir depois do playhead".
+        if (key == Qt::Key_Delete || key == Qt::Key_Backspace
+            || key == Qt::Key_F) {
             e->accept();
             return true;
         }

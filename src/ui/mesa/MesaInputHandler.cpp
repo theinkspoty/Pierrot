@@ -7,6 +7,7 @@
 #include <QMouseEvent>
 #include <QWheelEvent>
 #include <QKeyEvent>
+#include <QEvent>
 #include <QResizeEvent>
 #include <QMenu>
 #include <QAction>
@@ -951,6 +952,19 @@ void MesaWidget::wheelEvent(QWheelEvent* e) {
 // ═══════════════════════════════════════════════════════════════════════
 // Teclado
 // ═══════════════════════════════════════════════════════════════════════
+
+bool MesaWidget::event(QEvent* e) {
+    // F na Mesa é fitToContent: segura a tecla antes do atalho global
+    // "Excluir clipe posterior" do MainWindow (mesmo padrão do Delete no
+    // GraphCanvas/Pantalone).
+    if (e->type() == QEvent::ShortcutOverride) {
+        if (static_cast<QKeyEvent*>(e)->key() == Qt::Key_F) {
+            e->accept();
+            return true;
+        }
+    }
+    return QWidget::event(e);
+}
 
 void MesaWidget::keyPressEvent(QKeyEvent* e) {
     // Ferramentas estilo After Effects: V=selecionar/mover, W=escalar, R=rotacionar.

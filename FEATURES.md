@@ -239,6 +239,8 @@
 | `J` / `K` / `L` | Shuttle JKL: retroceder / pausar / avançar (repetir acelera) |
 | `Enter` | Pausar e voltar ao cursor |
 | `S` | Dividir clipe no playhead |
+| `D` | Excluir o clipe imediatamente antes da agulha |
+| `F` | Excluir o clipe imediatamente depois da agulha |
 | `Delete` | Excluir clipe selecionado |
 | `←` / `→` | Mover agulha 1 frame |
 | `Alt+←` / `Alt+→` | Deslocar clipes selecionados |
