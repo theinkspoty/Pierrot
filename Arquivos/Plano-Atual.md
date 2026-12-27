@@ -4,7 +4,7 @@
 > de ataque, atualizado a cada entrega (status + commit). Ideias completas
 > em `Ideias-usuario.md`; planos técnicos detalhados nos relatórios.
 
-**Atualizado em:** 2026-12-25 — **pós-release v0.9** (app em **v0.9.1 alpha**)
+**Atualizado em:** 2026-12-27 — **pós-release v0.9** (app em **v0.9.1 alpha**)
 
 ---
 
@@ -145,6 +145,41 @@ regra da cor, paleta, tipografia10–11px/3 níveis, estados, docks —
 - **addr2line do crash + nome do plugin**;
 - **#17/#18** entram na aurora ou ficam pra0.9 funcional?;
 - **Teste de trabalho bruto** do checklist (`plano-teste-trabalho.md`).
+
+## ⚠️ Atenção: workspace precisa de revisão (2026-12-27)
+
+Os perfis de trabalho (**Edição / Áudio / Composição / Efeitos / Bancada**)
+foram levantados para revisão — pontos que apareceram ao auditar
+`MainWindowWorkspace.cpp`:
+
+- **Preset "Edição" contradiz o próprio comentário**: diz *"timeline
+  grande, pool à esquerda, resto fechado"* mas faz
+  `show(m_graphDock, true)`. Veio assim desde o refactor `d308cb6` —
+  decidir se é intencional (quer o graph aberto) ou bug herdado;
+- **ToolsDock ignorada nos presets**: só `show(m_toolsDock, true)`, nunca
+  define largura. Quem cresceu a dock mantém o tamanho errado em
+  **qualquer** preset (agora travada em38, mas o preset não a restaura);
+- **`splitDockWidget` nos presets Áudio e Bancada**: alternar entre eles
+  refaz o split — verificar se acumula ou estabiliza;
+- **Alturas**: só o Edição mexe em altura (`timeline220` vertical);
+  os outros só definem largura.
+
+## ⏳ Temporário — valores NÃO validados visualmente (2026-12-27)
+
+Escolhidos **por cálculo**, sem build rodando. Validar com `ctest` +
+inspeção visual e ajustar se precisar:
+
+| Onde | Valor | Cálculo |
+|---|---|---|
+| `MainWindowActions` | toolsDock travada em **38px** | barra =32 (botão30 + padding2) +6 de folga |
+| `MainWindowActions` | arte do Sobre **240px** | retrato1000×1500 →240×360 ao lado do texto |
+| `README.md` | mascote **170px** + lista **padding18** | alturas casadas:529 vs526 |
+| `README.md` | captura **700px** sozinha no topo | proporção1.90 |
+| `MainWindowActions` | Sobre em **2 colunas** | `<table>` fora do tr() — não testado em runtime |
+
+Nenhum desses foi visto rodando. Se algo ficar estranho, é ajustar o
+valor da tabela — a lógica por trás (centralizar, casar alturas, placeholder
+em vez de macro) continua válida.
 
 ## 📅 Futuro (0.9+)
 
