@@ -507,11 +507,15 @@ void MainWindow::createActions() {
         box.setIcon(QMessageBox::Information);
         box.setTextFormat(Qt::RichText);
         box.setText(
-            // Imagem FORA do tr(): layout não é texto traduzível, e o
-            // extract_strings não precisa de chave pra ela.
-            QStringLiteral("<div align='center'>"
-                           "<img src=':/pierrot_mascote_02.png' width='150'>"
-                           "</div>")
+            // Duas colunas: arte à esquerda, texto à direita. Sem isso o
+            // retrato (1000x1500) empurrava todo o texto para baixo e a
+            // caixa ficava com ~225px só de imagem no topo. O <table> fica
+            // FORA do tr() — layout não é texto traduzível.
+            QStringLiteral("<table><tr>"
+                           "<td valign='top' width='240'>"
+                           "<img src=':/pierrot_mascote_02.png' width='240'>"
+                           "</td>"
+                           "<td valign='top'>")
             + tr("<b>Pierrot</b> — editor de vídeo de código aberto<br>"
                  "Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · "
                  "<b>Laartman</b> v%3 (codecs)"
@@ -547,7 +551,8 @@ void MainWindow::createActions() {
                  "youtube.com/@Inkspoty</a>")
             .arg(QLatin1String(PIERROT_VERSION))
             .arg(QLatin1String(PIERROT_COLOMBINA_VERSION))
-            .arg(QLatin1String(PIERROT_LAARTMAN_VERSION)));
+            .arg(QLatin1String(PIERROT_LAARTMAN_VERSION))
+            + QStringLiteral("</td></tr></table>"));
         box.setTextInteractionFlags(Qt::TextBrowserInteraction);
         box.exec();
     });
