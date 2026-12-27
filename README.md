@@ -30,17 +30,17 @@ pra vídeos sem complexidade, pra uso meu.
 
 <table>
 <tr>
-<td width="150" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="150"></td>
+<td width="170" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="170"></td>
 <td valign="top"><ul style="margin:0; padding:0; font-size:16px">
-<li style="padding:15px 0"><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
-<li style="padding:15px 0"><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
-<li style="padding:15px 0"><strong>Mesa</strong> de composição 2D/3D leve (transform, câmera, malha <code>.obj</code>).</li>
-<li style="padding:15px 0"><strong>Efeitos</strong> nativos + hosts <strong>OFX</strong> e <strong>frei0r</strong>.</li>
-<li style="padding:15px 0"><strong>48 presets de animação</strong> e Graph Editor de keyframes.</li>
-<li style="padding:15px 0"><strong>Efeitos retrô</strong> — VHS, PlayStation 1, Game Boy e Interlacing 480i, com cara de fita e console (estética anos 80/90).</li>
-<li style="padding:15px 0"><strong>25 fundos animados</strong> em loops prontos de 5 s, assados em mp4 e soltos na timeline como mídia comum (dock Fundos).</li>
-<li style="padding:15px 0"><strong>Render que não perde progresso</strong> — exportação em segmentos com retomada; caiu no70%, você continua de lá, não do zero.</li>
-<li style="padding:15px 0"><strong>Três idiomas</strong> — Português, English e 日本語.</li>
+<li style="padding:18px 0"><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
+<li style="padding:18px 0"><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
+<li style="padding:18px 0"><strong>Mesa</strong> de composição 2D/3D leve (transform, câmera, malha <code>.obj</code>).</li>
+<li style="padding:18px 0"><strong>Efeitos</strong> nativos + hosts <strong>OFX</strong> e <strong>frei0r</strong>.</li>
+<li style="padding:18px 0"><strong>48 presets de animação</strong> e Graph Editor de keyframes.</li>
+<li style="padding:18px 0"><strong>Efeitos retrô</strong> — VHS, PlayStation 1, Game Boy e Interlacing 480i, com cara de fita e console (estética anos 80/90).</li>
+<li style="padding:18px 0"><strong>25 fundos animados</strong> em loops prontos de 5 s, assados em mp4 e soltos na timeline como mídia comum (dock Fundos).</li>
+<li style="padding:18px 0"><strong>Render que não perde progresso</strong> — exportação em segmentos com retomada; caiu no70%, você continua de lá, não do zero.</li>
+<li style="padding:18px 0"><strong>Três idiomas</strong> — Português, English e 日本語.</li>
 </ul></td>
 </tr>
 </table>
