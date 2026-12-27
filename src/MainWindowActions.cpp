@@ -16,6 +16,7 @@
 #include "ui/panels/EffectsWidget.h"
 #include "ui/timeline/ClipPropertiesWidget.h"
 #include "ui/dialogs/TextEditorDialog.h"
+#include "ui/dialogs/AboutDialog.h"
 #include "ui/motion/LazziDock.h"
 #include "ui/motion/AnimPresetDock.h"
 #include "ui/panels/ColorDock.h"
@@ -329,12 +330,14 @@ void MainWindow::createActions() {
     });
     editMenu->addAction(overwriteAction);
     editMenu->addSeparator();
-    QAction* delFrontAction = new QAction(tr("Excluir clipe anterior (D)"), this);
-    delFrontAction->setShortcut(QKeySequence(Qt::Key_D));
+    QAction* delFrontAction = new QAction(tr("Excluir clipe anterior"), this);
+    delFrontAction->setShortcut(appKey("deleteBefore", QKeySequence(Qt::Key_D)));
+    delFrontAction->setToolTip(tr("Excluir o clipe imediatamente antes da agulha"));
     connect(delFrontAction, &QAction::triggered, m_timeline, &TimelineWidget::deleteClipBeforePlayhead);
     editMenu->addAction(delFrontAction);
-    QAction* delBackAction = new QAction(tr("Excluir clipe posterior (F)"), this);
-    delBackAction->setShortcut(QKeySequence(Qt::Key_F));
+    QAction* delBackAction = new QAction(tr("Excluir clipe posterior"), this);
+    delBackAction->setShortcut(appKey("deleteAfter", QKeySequence(Qt::Key_F)));
+    delBackAction->setToolTip(tr("Excluir o clipe imediatamente depois da agulha"));
     connect(delBackAction, &QAction::triggered, m_timeline, &TimelineWidget::deleteClipAfterPlayhead);
     editMenu->addAction(delBackAction);
 
@@ -510,59 +513,8 @@ void MainWindow::createActions() {
     QMenu* helpMenu = menuBar()->addMenu(tr("&Ajuda"));
     QAction* aboutAction = helpMenu->addAction(tr("Sobre o Pierrot…"));
     connect(aboutAction, &QAction::triggered, this, [this]() {
-        QMessageBox box(this);
-        box.setWindowTitle(tr("Sobre o Pierrot"));
-        box.setIcon(QMessageBox::Information);
-        box.setTextFormat(Qt::RichText);
-        box.setText(
-            // Duas colunas: arte à esquerda, texto à direita. Sem isso o
-            // retrato (1000x1500) empurrava todo o texto para baixo e a
-            // caixa ficava com ~225px só de imagem no topo. O <table> fica
-            // FORA do tr() — layout não é texto traduzível.
-            QStringLiteral("<table><tr>"
-                           "<td valign='top' width='240'>"
-                           "<img src=':/pierrot_mascote_02.png' width='240'>"
-                           "</td>"
-                           "<td valign='top'>")
-            + tr("<b>Pierrot</b> — editor de vídeo de código aberto<br>"
-                 "Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · "
-                 "<b>Laartman</b> v%3 (codecs)"
-                 "<hr>"
-                 "Pierrot é um editor de vídeo inspirado em 2 programas "
-                 "\"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente "
-                 "escrito pra linux. Para uso pessoal, baseado nas "
-                 "ferramentas que eu acho úteis.<br><br>"
-                 "<b>Recursos:</b> Mesa (composição 2D/3D), Editor de "
-                 "Velocidade, Pan/Crop com keyframes, mixer + equalizador, "
-                 "Graph Editor, workspaces e presets de animação.<br>"
-                 "<b>Temas:</b> Japan 95, R4 e Claro."
-                 "<hr>"
-                 "<b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver "
-                 "o áudio e features.<br><br>"
-                 "<b>Inspirações adicionais</b>"
-                 "<ul>"
-                 "<li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect "
-                 "Controls (Propriedades), Media Pool, Source Monitor e o "
-                 "mixer de áudio.</li>"
-                 "<li><b>Adobe After Effects</b> — o canvas de composição "
-                 "(Mesa), a faixa de efeitos expandível e o Graph Editor de "
-                 "keyframes.</li>"
-                 "<li><b>DaVinci Resolve</b> — organização por categorias "
-                 "nas configurações e o visual de cor/timecode.</li>"
-                 "<li><b>Blender</b> — o HUD de transformação do canvas "
-                 "Mesa.</li>"
-                 "</ul>"
-                 "<hr>"
-                 "<a href='https://github.com/theinkspoty/Pierrot'>"
-                 "github.com/theinkspoty/Pierrot</a> · "
-                 "<a href='https://www.youtube.com/@Inkspoty'>"
-                 "youtube.com/@Inkspoty</a>")
-            .arg(QLatin1String(PIERROT_VERSION))
-            .arg(QLatin1String(PIERROT_COLOMBINA_VERSION))
-            .arg(QLatin1String(PIERROT_LAARTMAN_VERSION))
-            + QStringLiteral("</td></tr></table>"));
-        box.setTextInteractionFlags(Qt::TextBrowserInteraction);
-        box.exec();
+        AboutDialog dlg(this);
+        dlg.exec();
     });
     cfgMenu->addAction(appSettingsAction);
 
@@ -577,13 +529,13 @@ void MainWindow::createActions() {
     toolTb->setMovable(false);
     toolTb->setOrientation(Qt::Vertical);
     // Densidade da spec (Aparencia.md §4.3), um degrau acima do passe: ícone
-    // 18px em botão ~30px. SEM largura fixa — o tbHost (logo abaixo do
-    // bloco) centraliza a paleta na dock, então ela fica no meio conforme a
+    // 18px em botão ~30px. SEM largura fixa — o paletteHost (dentro do
+    // scroll) centraliza a paleta na dock, então ela fica no meio conforme a
     // dock cresce ou encolhe.
     toolTb->setIconSize(QSize(18, 18));
     toolTb->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    // Política FIXA: sem ela o QToolBar estica até preencher a célula da
-    // grade e o Qt::AlignCenter não tem efeito (a barra colaria na borda).
+    // Política FIXA: sem ela o QToolBar estica até preencher o hospedeiro e
+    // o AlignCenter do paletteHost não tem efeito (a barra colaria na borda).
     toolTb->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     // Paleta de ferramentas vertical, como a Tools do Premiere: fica ao lado
     // dos cabeçalhos de faixa, com checkout no hover/pressionado do tema.
@@ -693,25 +645,37 @@ void MainWindow::createActions() {
     // cabeçalhos de faixa). O usuário pode arrastá-la, encaixá-la em outra
     // área ou deixá-la flutuando. splitDockWidget + resizeDocks definem a fatia
     // inicial; o resto é o layout que o usuário salvar (saveState/restoreState).
-    // Hospedeiro da paleta: sem tamanho fixo na toolbar, a grade a CENTRALIZA
-    // na dock nos dois eixos — ela se reajusta ao meio conforme o usuário
-    // redimensiona a dock (mais larga ou mais baixa).
-    // A paleta vive numa QScrollArea: quando as16 ferramentas não couberem
-    // no espaço disponível (dock baixa, janela pequena), o usuário rola em
-    // vez de perder botões. widgetResizable mantém o sizeHint da barra —
-    // se couber, sem scrollbar; se não couber, ela aparece sozinha.
+    //
+    // Adaptação ao tamanho da dock (sem barra de scroll visível):
+    // - A QScrollArea PREENCHE a dock inteira (não centralizada na grade —
+    //   senão ela fica no sizeHint e "não acompanha" quando a dock cresce).
+    // - Barra de scroll SEMPRE escondida: quem precisa rolar usa a roda do
+    //   mouse (ou trackpad). Gente não é burra; uma trilha cinza colada na
+    //   ferramenta só polui a coluna de38px.
+    // - Dentro do scroll, um hospedeiro com layout AlignCenter mantém a
+    //   toolbar no MEIO quando sobra espaço (dock grande → todos os botões
+    //   visíveis, centrados). Quando não cabe, o hospedeiro fica no mínimo
+    //   da toolbar e a área rola.
     auto* toolsScroll = new QScrollArea;
     toolsScroll->setWidgetResizable(true);
     toolsScroll->setFrameShape(QFrame::NoFrame);
-    toolsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    toolsScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    toolsScroll->setWidget(toolTb);
+    toolsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    toolsScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    auto* paletteHost = new QWidget;
+    auto* paletteLay = new QGridLayout(paletteHost);
+    paletteLay->setContentsMargins(0, 0, 0, 0);
+    paletteLay->setSpacing(0);
+    paletteLay->setAlignment(Qt::AlignCenter);
+    paletteLay->addWidget(toolTb, 0, 0, Qt::AlignCenter);
+    toolsScroll->setWidget(paletteHost);
 
     auto* tbHost = new QWidget;
     auto* tbLay = new QGridLayout(tbHost);
     tbLay->setContentsMargins(0, 0, 0, 0);
     tbLay->setSpacing(0);
-    tbLay->addWidget(toolsScroll, 0, 0, Qt::AlignCenter);
+    tbLay->addWidget(toolsScroll, 0, 0); // preenche a dock; centralização
+                                         // é do paletteHost lá dentro
 
     m_toolsDock = makeDock(QStringLiteral("toolsDock"), tr("Ferramentas"),
                            tbHost, Qt::BottomDockWidgetArea);

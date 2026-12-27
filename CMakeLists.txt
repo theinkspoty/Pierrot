@@ -231,6 +231,7 @@ set(PIERROT_APP_SOURCES
     src/ui/panels/ColorDock.cpp
     src/ui/panels/FundosDock.cpp
     src/ui/dialogs/WelcomeWindow.cpp
+    src/ui/dialogs/AboutDialog.cpp
     src/ui/motion/GraphEditorWidget.cpp
     src/ui/motion/GraphEditorCanvas.cpp
     src/ui/motion/GraphEditorStrip.cpp
@@ -307,6 +308,7 @@ set(PIERROT_APP_HEADERS
     src/ui/panels/ColorDock.h
     src/ui/panels/FundosDock.h
     src/ui/dialogs/WelcomeWindow.h
+    src/ui/dialogs/AboutDialog.h
     src/ui/motion/GraphEditorWidget.h
     src/ui/motion/GraphEditorPriv.h
     src/ui/motion/DottoreWidget.h

@@ -35,7 +35,6 @@
 640 × 360	640 × 360
 720p (HD) · 25fps	720p（HD）· 25fps
 720p (HD) · 30fps	720p（HD）· 30fps
-<b>Pierrot</b> — editor de vídeo de código aberto<br>Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · <b>Laartman</b> v%3 (codecs)<hr>Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso pessoal, baseado nas ferramentas que eu acho úteis.<br><br><b>Recursos:</b> Mesa (composição 2D/3D), Editor de Velocidade, Pan/Crop com keyframes, mixer + equalizador, Graph Editor, workspaces e presets de animação.<br><b>Temas:</b> Japan 95, R4 e Claro.<hr><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações adicionais</b><ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls (Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li><li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a faixa de efeitos expandível e o Graph Editor de keyframes.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e o visual de cor/timecode.</li><li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	<b>Pierrot</b> — オープンソース動画エディター<br>バージョン %1 — アルファ · エンジン: <b>Colombina</b> v%2（カーネル） · <b>Laartman</b> v%3（コーデック）<hr>Pierrot は「Sony Vegas 8」と「Final Cut Express 2003」の2本からインスピレーションを受けた動画エディターで、完全に Linux 向けに書かれています。個人利用で、自分が有用だと思うツールに基づいています。<br><br><b>機能:</b> メザ（2D/3D合成）、スピードエディター、Pan/Crop（キーフレーム付き）、ミキサー + イコライザー、グラフエディター、ワークスペース、アニメーションプリセット。<br><b>テーマ:</b> Japan 95、R4、ライト。<hr><b>謝辞:</b> Gumduck（オーディオと機能の開発を手伝ってくれてありがとう）。<br><br><b>その他のインスピレーション</b><ul><li><b>Adobe Premiere Pro</b> — エフェクトパネル、エフェクトコントロール（プロパティ）、メディアプール、ソースモニター、オーディオミキサー。</li><li><b>Adobe After Effects</b> — 合成キャンバス（メザ）、展開可能なエフェクトトラック、キーフレームのグラフエディター。</li><li><b>DaVinci Resolve</b> — 設定のカテゴリ分けとカラーパネル/タイムコードの見た目。</li><li><b>Blender</b> — メザ キャンバスのトランスフォーム HUD。</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
 A cada 1 hora	1 時間ごと
 A cada 10 minutos	10 分ごと
 A cada 20 minutos	20 分ごと
@@ -417,10 +416,12 @@ Excluir (deixa espaço)	削除（空白を残す）
 Excluir (junta os espaços)	削除（隙間を詰める）
 Excluir Mesa	Mesa を削除
 Excluir clipe	クリップを削除
-Excluir clipe anterior (D)	前のクリップを削除（D）
-Excluir clipe posterior (F)	次のクリップを削除（F）
+Excluir clipe anterior	前のクリップを削除
+Excluir clipe posterior	次のクリップを削除
 Excluir clipes	クリップを削除
 Excluir clipes (deixando espaço)	クリップを削除（空白を残す）
+Excluir o clipe imediatamente antes da agulha	再生ヘッドの直前のクリップを削除
+Excluir o clipe imediatamente depois da agulha	再生ヘッドの直後のクリップを削除
 Excluir faixa	トラックを削除
 Excluir faixa de gravação	録画トラックを削除
 Excluir faixas selecionadas ou, se não houver, os clipes selecionados (Delete)	選択したトラックを削除、未選択なら選択したクリップを削除（Delete）
@@ -1229,3 +1230,10 @@ valor padrão	既定値
 ⏸ Parar	⏸ 停止
 ▶ Tocar	▶ 再生
 ● Auto	● 自動
+<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 12 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>48 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>25 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	<b>機能</b><ul><li>In/Out・<b>マルチカメラ</b>・タイムリマップ対応のマルチトラックタイムライン</li><li><b>Mesa</b> 2D/3D コンポジットキャンバス（トランスフォーム・カメラ・OBJメッシュ）</li><li>クリップごとの<b>カラーコレクション</b>（Lumetri）+ トラック単位の12種のブレンドモード</li><li><b>ネイティブエフェクト</b> + <b>OFX</b>・<b>frei0r</b>ホスト · <b>LAINKA</b>（ストップモーション）</li><li><b>48のアニメーションプリセット</b>とキーフレーム Graph Editor</li><li><b>スピードエディター</b>（ベジェエンベロープ） · クリッププリセット</li><li><b>レトロエフェクト</b> — VHS、PlayStation 1、Game Boy、インターレーシング480i</li><li>イコライザー付きオーディオミキサー · アナライザー（スコープ） · ワークスペース</li><li><b>25のアニメーション背景</b> · 再開できるレンダーキュー</li></ul><b>テーマ:</b> ダーク、ライト、Ridge Racer、Japan 95。<br><b>ライセンス:</b> GPL-3.0-or-later — オープンソース。<br><br><b>謝辞:</b> オーディオと機能の開発を手伝ってくれた Gumduck に。<br><br><b>インスピレーション</b> — エディターの仕組みを理解するために研究したもの。コピーは一切していません:<ul><li><b>Adobe Premiere Pro</b> — エフェクトパネル、Effect Controls、メディアプール、ソースモニターとミキサー。</li><li><b>Adobe After Effects</b> — Mesa のキャンバス、エフェクトトラック、Graph Editor。</li><li><b>DaVinci Resolve</b> — 設定のカテゴリ分けとカラータイムコードの見た目。</li><li><b>Blender</b> — Mesa キャンバスのトランスフォーム HUD。</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
+Copia as versões do app para colar num relato de problema	アプリのバージョンをコピーして、不具合報告に貼り付けられます
+Copiar versão	バージョンをコピー
+Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal.	Linux向け動画エディター。Sony Vegas と Final Cut Express (2003) に着想を得て、ゼロから個人利用のために作られています。
+Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4	Pierrot %1（アルファ） · Colombina v%2 · Laartman v%3 · Qt %4
+Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)	バージョン %1 — アルファ · エンジン: Colombina v%2（カーネル） · Laartman v%3（コーデック）
+✓ Copiada	✓ コピーしました

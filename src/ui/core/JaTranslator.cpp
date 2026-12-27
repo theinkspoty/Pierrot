@@ -11,7 +11,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → 日本語. Gerada por
         // tools/i18n/gen_ja.py — não editar manualmente.
-        // Entradas: 1231
+        // Entradas: 1239
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  （%1 件をスキップ）") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  エラー: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  ffmpeg を起動できませんでした。") },
@@ -49,7 +49,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("640 × 360"), QStringLiteral("640 × 360") },
         { QStringLiteral("720p (HD) · 25fps"), QStringLiteral("720p（HD）· 25fps") },
         { QStringLiteral("720p (HD) · 30fps"), QStringLiteral("720p（HD）· 30fps") },
-        { QStringLiteral("<b>Pierrot</b> — editor de vídeo de código aberto<br>Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · <b>Laartman</b> v%3 (codecs)<hr>Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso pessoal, baseado nas ferramentas que eu acho úteis.<br><br><b>Recursos:</b> Mesa (composição 2D/3D), Editor de Velocidade, Pan/Crop com keyframes, mixer + equalizador, Graph Editor, workspaces e presets de animação.<br><b>Temas:</b> Japan 95, R4 e Claro.<hr><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações adicionais</b><ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls (Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li><li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a faixa de efeitos expandível e o Graph Editor de keyframes.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e o visual de cor/timecode.</li><li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>"), QStringLiteral("<b>Pierrot</b> — オープンソース動画エディター<br>バージョン %1 — アルファ · エンジン: <b>Colombina</b> v%2（カーネル） · <b>Laartman</b> v%3（コーデック）<hr>Pierrot は「Sony Vegas 8」と「Final Cut Express 2003」の2本からインスピレーションを受けた動画エディターで、完全に Linux 向けに書かれています。個人利用で、自分が有用だと思うツールに基づいています。<br><br><b>機能:</b> メザ（2D/3D合成）、スピードエディター、Pan/Crop（キーフレーム付き）、ミキサー + イコライザー、グラフエディター、ワークスペース、アニメーションプリセット。<br><b>テーマ:</b> Japan 95、R4、ライト。<hr><b>謝辞:</b> Gumduck（オーディオと機能の開発を手伝ってくれてありがとう）。<br><br><b>その他のインスピレーション</b><ul><li><b>Adobe Premiere Pro</b> — エフェクトパネル、エフェクトコントロール（プロパティ）、メディアプール、ソースモニター、オーディオミキサー。</li><li><b>Adobe After Effects</b> — 合成キャンバス（メザ）、展開可能なエフェクトトラック、キーフレームのグラフエディター。</li><li><b>DaVinci Resolve</b> — 設定のカテゴリ分けとカラーパネル/タイムコードの見た目。</li><li><b>Blender</b> — メザ キャンバスのトランスフォーム HUD。</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>") },
+        { QStringLiteral("<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 12 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>48 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>25 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>"), QStringLiteral("<b>機能</b><ul><li>In/Out・<b>マルチカメラ</b>・タイムリマップ対応のマルチトラックタイムライン</li><li><b>Mesa</b> 2D/3D コンポジットキャンバス（トランスフォーム・カメラ・OBJメッシュ）</li><li>クリップごとの<b>カラーコレクション</b>（Lumetri）+ トラック単位の12種のブレンドモード</li><li><b>ネイティブエフェクト</b> + <b>OFX</b>・<b>frei0r</b>ホスト · <b>LAINKA</b>（ストップモーション）</li><li><b>48のアニメーションプリセット</b>とキーフレーム Graph Editor</li><li><b>スピードエディター</b>（ベジェエンベロープ） · クリッププリセット</li><li><b>レトロエフェクト</b> — VHS、PlayStation 1、Game Boy、インターレーシング480i</li><li>イコライザー付きオーディオミキサー · アナライザー（スコープ） · ワークスペース</li><li><b>25のアニメーション背景</b> · 再開できるレンダーキュー</li></ul><b>テーマ:</b> ダーク、ライト、Ridge Racer、Japan 95。<br><b>ライセンス:</b> GPL-3.0-or-later — オープンソース。<br><br><b>謝辞:</b> オーディオと機能の開発を手伝ってくれた Gumduck に。<br><br><b>インスピレーション</b> — エディターの仕組みを理解するために研究したもの。コピーは一切していません:<ul><li><b>Adobe Premiere Pro</b> — エフェクトパネル、Effect Controls、メディアプール、ソースモニターとミキサー。</li><li><b>Adobe After Effects</b> — Mesa のキャンバス、エフェクトトラック、Graph Editor。</li><li><b>DaVinci Resolve</b> — 設定のカテゴリ分けとカラータイムコードの見た目。</li><li><b>Blender</b> — Mesa キャンバスのトランスフォーム HUD。</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>") },
         { QStringLiteral("A cada 1 hora"), QStringLiteral("1 時間ごと") },
         { QStringLiteral("A cada 10 minutos"), QStringLiteral("10 分ごと") },
         { QStringLiteral("A cada 20 minutos"), QStringLiteral("20 分ごと") },
@@ -276,9 +276,11 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Converte para escala de cinza"), QStringLiteral("グレースケールに変換") },
         { QStringLiteral("Convertendo .blend com o Blender…"), QStringLiteral("Blender で .blend を変換中…") },
         { QStringLiteral("Converter para clipe"), QStringLiteral("クリップに変換") },
+        { QStringLiteral("Copia as versões do app para colar num relato de problema"), QStringLiteral("アプリのバージョンをコピーして、不具合報告に貼り付けられます") },
         { QStringLiteral("Copiar"), QStringLiteral("コピー") },
         { QStringLiteral("Copiar todo o log para a área de transferência"), QStringLiteral("ログ全体をクリップボードにコピー") },
         { QStringLiteral("Copiar tudo"), QStringLiteral("すべてコピー") },
+        { QStringLiteral("Copiar versão"), QStringLiteral("バージョンをコピー") },
         { QStringLiteral("Cor"), QStringLiteral("カラー") },
         { QStringLiteral("Cor %1"), QStringLiteral("カラー %1") },
         { QStringLiteral("Cor 1 do checkboard"), QStringLiteral("チェッカーボードの色 1") },
@@ -375,6 +377,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Editor de Curvas"), QStringLiteral("カーブエディター") },
         { QStringLiteral("Editor de velocidade"), QStringLiteral("スピードエディター") },
         { QStringLiteral("Editor de vídeo"), QStringLiteral("動画エディター") },
+        { QStringLiteral("Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal."), QStringLiteral("Linux向け動画エディター。Sony Vegas と Final Cut Express (2003) に着想を得て、ゼロから個人利用のために作られています。") },
         { QStringLiteral("Edição"), QStringLiteral("編集") },
         { QStringLiteral("Efeitos"), QStringLiteral("エフェクト") },
         { QStringLiteral("Efeitos (%1)"), QStringLiteral("エフェクト（%1）") },
@@ -431,8 +434,8 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Excluir (junta os espaços)"), QStringLiteral("削除（隙間を詰める）") },
         { QStringLiteral("Excluir Mesa"), QStringLiteral("Mesa を削除") },
         { QStringLiteral("Excluir clipe"), QStringLiteral("クリップを削除") },
-        { QStringLiteral("Excluir clipe anterior (D)"), QStringLiteral("前のクリップを削除（D）") },
-        { QStringLiteral("Excluir clipe posterior (F)"), QStringLiteral("次のクリップを削除（F）") },
+        { QStringLiteral("Excluir clipe anterior"), QStringLiteral("前のクリップを削除") },
+        { QStringLiteral("Excluir clipe posterior"), QStringLiteral("次のクリップを削除") },
         { QStringLiteral("Excluir clipes"), QStringLiteral("クリップを削除") },
         { QStringLiteral("Excluir clipes (deixando espaço)"), QStringLiteral("クリップを削除（空白を残す）") },
         { QStringLiteral("Excluir faixa"), QStringLiteral("トラックを削除") },
@@ -441,6 +444,8 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Excluir keyframe"), QStringLiteral("キーフレームを削除") },
         { QStringLiteral("Excluir keyframes selecionados"), QStringLiteral("選択したキーフレームを削除") },
         { QStringLiteral("Excluir marcador"), QStringLiteral("マーカーを削除") },
+        { QStringLiteral("Excluir o clipe imediatamente antes da agulha"), QStringLiteral("再生ヘッドの直前のクリップを削除") },
+        { QStringLiteral("Excluir o clipe imediatamente depois da agulha"), QStringLiteral("再生ヘッドの直後のクリップを削除") },
         { QStringLiteral("Excluir projeto"), QStringLiteral("プロジェクトを削除") },
         { QStringLiteral("Excluir região de loop"), QStringLiteral("ループリージョンを削除") },
         { QStringLiteral("Excluir região de loop (ripple)"), QStringLiteral("ループリージョンを削除（リップル）") },
@@ -816,6 +821,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Personalizada…"), QStringLiteral("カスタム…") },
         { QStringLiteral("Personalizado"), QStringLiteral("カスタム") },
         { QStringLiteral("Personalizado…"), QStringLiteral("カスタム…") },
+        { QStringLiteral("Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4"), QStringLiteral("Pierrot %1（アルファ） · Colombina v%2 · Laartman v%3 · Qt %4") },
         { QStringLiteral("Pierrot %1 — Editor de Vídeo"), QStringLiteral("Pierrot %1 — 動画エディター") },
         { QStringLiteral("Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)"), QStringLiteral("Pierrot (*.Blanc *.ovp);;すべてのファイル (*)") },
         { QStringLiteral("Pierrot (*.Blanc);;Todos os arquivos (*)"), QStringLiteral("Pierrot (*.Blanc);;すべてのファイル (*)") },
@@ -1145,6 +1151,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("Verde ↔ Magenta"), QStringLiteral("緑 ↔ マゼンタ") },
         { QStringLiteral("Vermelho"), QStringLiteral("レッド") },
         { QStringLiteral("Versão %1"), QStringLiteral("バージョン %1") },
+        { QStringLiteral("Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)"), QStringLiteral("バージョン %1 — アルファ · エンジン: Colombina v%2（カーネル） · Laartman v%3（コーデック）") },
         { QStringLiteral("Vertical"), QStringLiteral("垂直") },
         { QStringLiteral("Vibrance"), QStringLiteral("ビブランス") },
         { QStringLiteral("Video Effects (do Pierrot)"), QStringLiteral("映像エフェクト（Pierrot ネイティブ）") },
@@ -1243,6 +1250,7 @@ const QHash<QString, QString>& jaTranslationTable() {
         { QStringLiteral("⏸ Parar"), QStringLiteral("⏸ 停止") },
         { QStringLiteral("▶ Tocar"), QStringLiteral("▶ 再生") },
         { QStringLiteral("● Auto"), QStringLiteral("● 自動") },
+        { QStringLiteral("✓ Copiada"), QStringLiteral("✓ コピーしました") },
         // END-GENERATED
     };
     return table;

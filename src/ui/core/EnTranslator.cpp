@@ -10,7 +10,7 @@ const QHash<QString, QString>& enTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → English. Gerada por
         // tools/i18n/gen_en.py — não editar manualmente.
-        // Entradas: 1317
+        // Entradas: 1325
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  (%1 ignored)") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  Error: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  Could not start ffmpeg.") },
@@ -58,7 +58,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("00:00:00:00"), QStringLiteral("00:00:00:00") },
         { QStringLiteral("3D"), QStringLiteral("3D") },
         { QStringLiteral("3D %1"), QStringLiteral("3D %1") },
-        { QStringLiteral("<b>Pierrot</b> — editor de vídeo de código aberto<br>Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · <b>Laartman</b> v%3 (codecs)<hr>Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso pessoal, baseado nas ferramentas que eu acho úteis.<br><br><b>Recursos:</b> Mesa (composição 2D/3D), Editor de Velocidade, Pan/Crop com keyframes, mixer + equalizador, Graph Editor, workspaces e presets de animação.<br><b>Temas:</b> Japan 95, R4 e Claro.<hr><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações adicionais</b><ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls (Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li><li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a faixa de efeitos expandível e o Graph Editor de keyframes.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e o visual de cor/timecode.</li><li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>"), QStringLiteral("<b>Pierrot</b> — open source video editor<br>Version %1 — alpha · Engines: <b>Colombina</b> v%2 (kernel) · <b>Laartman</b> v%3 (codecs)<hr>Pierrot is a video editor inspired by 2 programs \"Sony Vegas 8\" and \"Final Cut Express 2003\", written entirely for linux. For personal use, based on the tools I find useful.<br><br><b>Features:</b> Mesa (2D/3D composition), Velocity Editor, Pan/Crop with keyframes, mixer + equalizer, Graph Editor, workspaces and animation presets.<br><b>Themes:</b> Japan 95, R4 and Light.<hr><b>Acknowledgements:</b> Gumduck, for helping develop audio and features.<br><br><b>Additional inspirations</b><ul><li><b>Adobe Premiere Pro</b> — Effects panel, Effect Controls (Properties), Media Pool, Source Monitor and the audio mixer.</li><li><b>Adobe After Effects</b> — the composition canvas (Mesa), the expandable effects track and the keyframe Graph Editor.</li><li><b>DaVinci Resolve</b> — settings organized by category and the color/timecode look.</li><li><b>Blender</b> — the Mesa canvas transform HUD.</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>") },
+        { QStringLiteral("<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 12 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>48 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>25 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>"), QStringLiteral("<b>Features</b><ul><li>Multi-track timeline with In/Out, <b>multicam</b> and time remapping</li><li><b>Mesa</b> 2D/3D composition canvas (transform, camera, .obj mesh)</li><li><b>Color correction</b> (Lumetri) per clip + 12 blend modes per track</li><li><b>Effects</b> native + <b>OFX</b> and <b>frei0r</b> hosts · <b>LAINKA</b> (stop motion)</li><li><b>48 animation presets</b> and a keyframe Graph Editor</li><li><b>Speed Editor</b> (bezier envelopes) · clip presets</li><li><b>Retro effects</b> — VHS, PlayStation 1, Game Boy and 480i Interlacing</li><li>Audio mixer with equalizer · Scopes · workspaces</li><li><b>25 animated backgrounds</b> · Render queue with resume</li></ul><b>Themes:</b> Dark, Light, Ridge Racer and Japan 95.<br><b>License:</b> GPL-3.0-or-later — open source.<br><br><b>Acknowledgements:</b> Gumduck, for helping develop the audio and features.<br><br><b>Inspirations</b> — studied to understand how an editor works; nothing was copied:<ul><li><b>Adobe Premiere Pro</b> — Effects panel, Effect Controls, Media Pool, Source Monitor and mixer.</li><li><b>Adobe After Effects</b> — the Mesa canvas, effects track and Graph Editor.</li><li><b>DaVinci Resolve</b> — category organization in settings and the color/timecode look.</li><li><b>Blender</b> — the Mesa canvas transform HUD.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>") },
         { QStringLiteral("A forma aparece no monitor com alças — arraste para mover, redimensionar ou rotacionar. Os valores aqui acompanham em tempo real. Aplicar grava no clipe."), QStringLiteral("The shape appears in the monitor with handles — drag to move, resize or rotate. The values here follow in real time. Apply saves it to the clip.") },
         { QStringLiteral("A renderização está em andamento. Deseja cancelar?"), QStringLiteral("Rendering is in progress. Do you want to cancel?") },
         { QStringLiteral("A:"), QStringLiteral("A:") },
@@ -283,9 +283,11 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Converte para escala de cinza"), QStringLiteral("Convert to grayscale") },
         { QStringLiteral("Convertendo .blend com o Blender…"), QStringLiteral("Converting .blend with Blender…") },
         { QStringLiteral("Converter para clipe"), QStringLiteral("Convert to clip") },
+        { QStringLiteral("Copia as versões do app para colar num relato de problema"), QStringLiteral("Copies the app versions to paste into a bug report") },
         { QStringLiteral("Copiar"), QStringLiteral("Copy") },
         { QStringLiteral("Copiar todo o log para a área de transferência"), QStringLiteral("Copy the whole log to the clipboard") },
         { QStringLiteral("Copiar tudo"), QStringLiteral("Copy all") },
+        { QStringLiteral("Copiar versão"), QStringLiteral("Copy version") },
         { QStringLiteral("Cor"), QStringLiteral("Color") },
         { QStringLiteral("Cor %1"), QStringLiteral("Color %1") },
         { QStringLiteral("Cor 1 do checkboard"), QStringLiteral("Checkerboard color 1") },
@@ -384,6 +386,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Editor de Curvas"), QStringLiteral("Curve Editor") },
         { QStringLiteral("Editor de velocidade"), QStringLiteral("Speed editor") },
         { QStringLiteral("Editor de vídeo"), QStringLiteral("Video editor") },
+        { QStringLiteral("Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal."), QStringLiteral("Video editor for Linux, inspired by Sony Vegas and Final Cut Express (2003) — written from scratch, for personal use.") },
         { QStringLiteral("Edição"), QStringLiteral("Editing") },
         { QStringLiteral("Efeitos"), QStringLiteral("Effects") },
         { QStringLiteral("Efeitos (%1)"), QStringLiteral("Effects (%1)") },
@@ -439,8 +442,8 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Excluir (junta os espaços)"), QStringLiteral("Delete (close gaps)") },
         { QStringLiteral("Excluir Mesa"), QStringLiteral("Delete Mesa") },
         { QStringLiteral("Excluir clipe"), QStringLiteral("Delete clip") },
-        { QStringLiteral("Excluir clipe anterior (D)"), QStringLiteral("Delete previous clip (D)") },
-        { QStringLiteral("Excluir clipe posterior (F)"), QStringLiteral("Delete next clip (F)") },
+        { QStringLiteral("Excluir clipe anterior"), QStringLiteral("Delete previous clip") },
+        { QStringLiteral("Excluir clipe posterior"), QStringLiteral("Delete next clip") },
         { QStringLiteral("Excluir clipes"), QStringLiteral("Delete clips") },
         { QStringLiteral("Excluir clipes (deixando espaço)"), QStringLiteral("Delete clips (leaving a gap)") },
         { QStringLiteral("Excluir faixa"), QStringLiteral("Delete track") },
@@ -449,6 +452,8 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Excluir keyframe"), QStringLiteral("Delete keyframe") },
         { QStringLiteral("Excluir keyframes selecionados"), QStringLiteral("Delete selected keyframes") },
         { QStringLiteral("Excluir marcador"), QStringLiteral("Delete marker") },
+        { QStringLiteral("Excluir o clipe imediatamente antes da agulha"), QStringLiteral("Delete the clip immediately before the playhead") },
+        { QStringLiteral("Excluir o clipe imediatamente depois da agulha"), QStringLiteral("Delete the clip immediately after the playhead") },
         { QStringLiteral("Excluir o perfil \"%1\"?"), QStringLiteral("Delete the profile \"%1\"?") },
         { QStringLiteral("Excluir perfil"), QStringLiteral("Delete profile") },
         { QStringLiteral("Excluir perfil…"), QStringLiteral("Delete profile…") },
@@ -866,6 +871,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Personalizada…"), QStringLiteral("Custom…") },
         { QStringLiteral("Personalizado…"), QStringLiteral("Custom…") },
         { QStringLiteral("Pierrot"), QStringLiteral("Pierrot") },
+        { QStringLiteral("Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4"), QStringLiteral("Pierrot %1 (alpha) · Colombina v%2 · Laartman v%3 · Qt %4") },
         { QStringLiteral("Pierrot %1 — Editor de Vídeo"), QStringLiteral("Pierrot %1 — Video Editor") },
         { QStringLiteral("Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)"), QStringLiteral("Pierrot (*.Blanc *.ovp);;All files (*)") },
         { QStringLiteral("Pierrot (*.Blanc);;Todos os arquivos (*)"), QStringLiteral("Pierrot (*.Blanc);;All files (*)") },
@@ -1206,6 +1212,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Verde ↔ Magenta"), QStringLiteral("Green ↔ Magenta") },
         { QStringLiteral("Vermelho"), QStringLiteral("Red") },
         { QStringLiteral("Versão %1"), QStringLiteral("Version %1") },
+        { QStringLiteral("Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)"), QStringLiteral("Version %1 — alpha · Engines: Colombina v%2 (kernel) · Laartman v%3 (codecs)") },
         { QStringLiteral("Vertical"), QStringLiteral("Vertical") },
         { QStringLiteral("Vibrance"), QStringLiteral("Vibrance") },
         { QStringLiteral("Video Effects (do Pierrot)"), QStringLiteral("Video Effects (from Pierrot)") },
@@ -1328,6 +1335,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("▼"), QStringLiteral("▼") },
         { QStringLiteral("◀"), QStringLiteral("◀") },
         { QStringLiteral("● Auto"), QStringLiteral("● Auto") },
+        { QStringLiteral("✓ Copiada"), QStringLiteral("✓ Copied") },
         // END-GENERATED
     };
     return table;

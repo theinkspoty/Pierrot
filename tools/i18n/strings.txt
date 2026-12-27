@@ -46,7 +46,7 @@
 00:00:00:00
 3D
 3D %1
-<b>Pierrot</b> — editor de vídeo de código aberto<br>Versão %1 — alfa · Motores: <b>Colombina</b> v%2 (kernel) · <b>Laartman</b> v%3 (codecs)<hr>Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso pessoal, baseado nas ferramentas que eu acho úteis.<br><br><b>Recursos:</b> Mesa (composição 2D/3D), Editor de Velocidade, Pan/Crop com keyframes, mixer + equalizador, Graph Editor, workspaces e presets de animação.<br><b>Temas:</b> Japan 95, R4 e Claro.<hr><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações adicionais</b><ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls (Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li><li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a faixa de efeitos expandível e o Graph Editor de keyframes.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e o visual de cor/timecode.</li><li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li></ul><hr><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
+<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 12 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>48 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>25 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
 A forma aparece no monitor com alças — arraste para mover, redimensionar ou rotacionar. Os valores aqui acompanham em tempo real. Aplicar grava no clipe.
 A renderização está em andamento. Deseja cancelar?
 A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no render do clipe unificado (o bake não roda esses plugins).\n\nUnificar mesmo assim e aplicar os efeitos DEPOIS, no clipe único?
@@ -297,9 +297,11 @@ Converte o clipe para escala de cinza.
 Converte para escala de cinza
 Convertendo .blend com o Blender…
 Converter para clipe
+Copia as versões do app para colar num relato de problema
 Copiar
 Copiar todo o log para a área de transferência
 Copiar tudo
+Copiar versão
 Cor %1
 Cor (fill)
 Cor / Technicolor (lift/gamma/gain, curvas, LUT)
@@ -409,6 +411,7 @@ Editar keyframe
 Editar…
 Editor de Curvas
 Editor de velocidade
+Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal.
 Edição
 Efeitos
 Efeitos (%1)
@@ -473,8 +476,8 @@ Excluir (deixa espaço)
 Excluir (junta os espaços)
 Excluir Mesa
 Excluir clipe
-Excluir clipe anterior (D)
-Excluir clipe posterior (F)
+Excluir clipe anterior
+Excluir clipe posterior
 Excluir clipes
 Excluir clipes (deixando espaço)
 Excluir faixa
@@ -483,6 +486,8 @@ Excluir faixas selecionadas ou, se não houver, os clipes selecionados (Delete)
 Excluir keyframe
 Excluir keyframes selecionados
 Excluir marcador
+Excluir o clipe imediatamente antes da agulha
+Excluir o clipe imediatamente depois da agulha
 Excluir o perfil \"%1\"?
 Excluir perfil
 Excluir perfil…
@@ -952,6 +957,7 @@ Permite que esta camada borre nas sub-passadas do motion blur global (Ctrl+Shift
 Persistência do tubo: o quadro anterior vaza nas áreas claras — rastro que acompanha o movimento
 Personalizada…
 Personalizado…
+Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4
 Pierrot %1 — Editor de Vídeo
 Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)
@@ -1333,6 +1339,7 @@ Verde
 Verde ↔ Magenta
 Vermelho
 Versão %1
+Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)
 Vertical
 Vibrance
 Video Effects (do Pierrot)
@@ -1457,3 +1464,4 @@ x
 ▼
 ◀
 ● Auto
+✓ Copiada
