@@ -507,8 +507,13 @@ void MainWindow::createActions() {
         box.setIcon(QMessageBox::Information);
         box.setTextFormat(Qt::RichText);
         box.setText(
-            tr("<b>Pierrot</b> — editor de vídeo de código aberto<br>"
-               "Versão ") +
+            // Imagem FORA do tr(): layout não é texto traduzível, e o
+            // extract_strings não precisa de chave pra ela.
+            QStringLiteral("<div align='center'>"
+                           "<img src=':/pierrot_mascote_02.png' width='150'>"
+                           "</div>")
+            + tr("<b>Pierrot</b> — editor de vídeo de código aberto<br>"
+                 "Versão ") +
             QString::fromLatin1(PIERROT_VERSION) +
             tr(" — alfa<br>"
                "Motores: <b>Colombina</b> v%1"
@@ -542,7 +547,7 @@ void MainWindow::createActions() {
             // inteiro) — a tradução nunca casaria no lookup. Placeholders
             // mantêm o literal puro e o valor entra por .arg().
             .arg(QLatin1String(PIERROT_COLOMBINA_VERSION))
-            .arg(QLatin1String(PIERROT_LAARTMAN_VERSION));
+            .arg(QLatin1String(PIERROT_LAARTMAN_VERSION)));
         box.setTextInteractionFlags(Qt::TextBrowserInteraction);
         box.exec();
     });
