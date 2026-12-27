@@ -18,6 +18,8 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QSizePolicy>
 #include <QTextBrowser>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -25,77 +27,99 @@
 
 namespace {
 
-// A mascote (fundo azul opaco) vira um adereço de cantos arredondados;
-// sem a máscara, o retângulo azul salta no tema escuro.
-QPixmap roundedMascot(int h) {
-    const QPixmap px(QStringLiteral(":/pierrot_mascote_02.png"));
-    if (px.isNull()) return {};
-    const QPixmap fit = px.scaledToHeight(h, Qt::SmoothTransformation);
-    QPixmap out(fit.size());
-    out.fill(Qt::transparent);
-    QPainter p(&out);
-    p.setRenderHint(QPainter::Antialiasing);
-    QPainterPath path;
-    path.addRoundedRect(QRectF(QPointF(0, 0), QSizeF(out.size())), 8, 8);
-    p.setClipPath(path);
-    p.drawPixmap(0, 0, fit);
-    return out;
-}
+// Coluna da arte — LADO ESQUERDO, FIXA.
+//
+// O retrato (1000x1500) não rola: ele fica na coluna da esquerda com
+// largura proporcional à altura-alvo e acompanha a altura disponível
+// (sizePolicy Expanding). O scroll é SÓ do texto à direita — é o pedido
+// do dono: arte estática de um lado, informações rolando do outro.
+//
+// Mantém a proporção em qualquer tamanho (KeepAspectRatio) e arredonda
+// os cantos no pixmap JÁ escalado — senão o raio sairia distorcido.
+class ArtColumn : public QWidget {
+public:
+    explicit ArtColumn(const QPixmap& px, QWidget* parent = nullptr)
+        : QWidget(parent), m_pix(px) {
+        // Largura proporcional à altura-alvo: assim, com essa altura, o
+        // retrato preenche a coluna sem sobra nem corte.
+        if (!px.isNull())
+            setFixedWidth(qRound(kAlturaAlvo * px.width() / double(px.height())));
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override {
+        if (m_pix.isNull()) return;
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        const QPixmap fit = m_pix.scaled(size(), Qt::KeepAspectRatio,
+                                         Qt::SmoothTransformation);
+        const int x = (width() - fit.width()) / 2;
+        const int y = (height() - fit.height()) / 2;
+        QPainterPath path;
+        path.addRoundedRect(QRectF(x, y, fit.width(), fit.height()), 8, 8);
+        p.setClipPath(path);
+        p.drawPixmap(x, y, fit);
+    }
+
+private:
+    static constexpr int kAlturaAlvo = 460; // ~307px de largura no retrato
+    QPixmap m_pix;
+};
 
 } // namespace
 
 AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     setWindowTitle(tr("Sobre o Pierrot"));
-    setMinimumSize(520, 420);
-    resize(640, 560);
+    setMinimumSize(640, 480);
+    resize(720, 560);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(16, 16, 16, 12);
     root->setSpacing(12);
 
-    // ── Cabeçalho: mascote + título + versões + resumo ──────────────
-    auto* header = new QHBoxLayout;
-    header->setSpacing(14);
+    // ── Corpo: arte FIXA à esquerda · texto à direita (só ele rola) ──────
+    auto* bodyRow = new QHBoxLayout;
+    bodyRow->setSpacing(16);
 
-    const QPixmap mascot = roundedMascot(120);
-    auto* art = new QLabel;
-    if (!mascot.isNull()) {
-        art->setPixmap(mascot);
-        art->setFixedWidth(mascot.width());
-    }
-    header->addWidget(art, 0, Qt::AlignTop);
+    const QPixmap mascot(QStringLiteral(":/pierrot_mascote_02.png"));
+    auto* art = new ArtColumn(mascot);
+    bodyRow->addWidget(art); // altura acompanha; largura é a proporção
 
-    auto* titleCol = new QVBoxLayout;
-    titleCol->setSpacing(2);
+    auto* rightCol = new QVBoxLayout;
+    rightCol->setSpacing(4);
 
     auto* title = new QLabel(QStringLiteral("Pierrot"));
     QFont titleFont = title->font();
     titleFont.setPixelSize(ThemeFont::xl);
     titleFont.setBold(true);
     title->setFont(titleFont);
-    titleCol->addWidget(title);
+    rightCol->addWidget(title);
 
     auto* version = new QLabel(tr("Versão %1 — alfa · Motores: Colombina v%2 "
                                   "(kernel) · Laartman v%3 (codecs)"));
     version->setWordWrap(true);
-    titleCol->addWidget(version);
+    rightCol->addWidget(version);
 
     auto* tagline = new QLabel(
         tr("Editor de vídeo para Linux, inspirado no Sony Vegas e no Final "
            "Cut Express (2003) — escrito do zero, para uso pessoal."));
     tagline->setWordWrap(true);
-    titleCol->addWidget(tagline);
-    titleCol->addStretch();
-    header->addLayout(titleCol, 1);
-
-    root->addLayout(header);
+    rightCol->addWidget(tagline);
 
     auto* sep = new QFrame;
     sep->setFrameShape(QFrame::HLine);
     sep->setFrameShadow(QFrame::Sunken);
-    root->addWidget(sep);
+    rightCol->addWidget(sep);
 
-    // ── Corpo: HTML com links clicáveis e seleção de texto ──────────
+    // Só o conteúdo rola — título e versões ficam fixos.
+    auto* scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+
     auto* body = new QTextBrowser;
     body->setOpenExternalLinks(true);
     body->setReadOnly(true);
@@ -144,9 +168,13 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
            "github.com/theinkspoty/Pierrot</a> · "
            "<a href='https://www.youtube.com/@Inkspoty'>"
            "youtube.com/@Inkspoty</a>"));
-    root->addWidget(body, 1);
+    scroll->setWidget(body);
+    rightCol->addWidget(scroll, 1); // rola quando não couber
 
-    // ── Rodapé: copiar versão + fechar ──────────────────────────────
+    bodyRow->addLayout(rightCol, 1);
+    root->addLayout(bodyRow, 1);
+
+    // ── Rodapé: fixo, fora do scroll ────────────────────────────────────
     auto* footer = new QHBoxLayout;
     footer->setSpacing(8);
 

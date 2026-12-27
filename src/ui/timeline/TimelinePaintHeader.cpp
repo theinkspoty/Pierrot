@@ -13,6 +13,8 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QLinearGradient>
+#include <QRadialGradient>
 #include <QStyleOptionRubberBand>
 #include <QRubberBand>
 #include <QStyle>
@@ -41,8 +43,11 @@
 
 static constexpr int kColorStripW = 24;
 
-// Cadeado pequeno do cabeçalho (definido abaixo de drawTrackHeader).
-static void drawTrackLockIcon(QPainter& p, const QRect& r, bool locked);
+// Cadeado pequeno do cabeçalho (definido abaixo de drawTrackHeader). As
+// cores têm padrão do tema; o modo card passa a tinta do card.
+static void drawTrackLockIcon(QPainter& p, const QRect& r, bool locked,
+                              const QColor& cNormal = themeColors().iconMuted,
+                              const QColor& cLocked = themeColors().trackLabelText);
 
 // Ícone de menu (≡) do cabeçalho.
 static void drawTrackMenuIcon(QPainter& p, const QRect& r, const QColor& c) {
@@ -124,10 +129,11 @@ QRect TimelineWidget::headerMeterRect(int y, int rowH) const {
 }
 
 // Seta de recolher/expandir do cabeçalho (▾ expandida, › recolhida).
-static void drawCollapseArrow(QPainter& p, const QRect& r, bool collapsed) {
+static void drawCollapseArrow(QPainter& p, const QRect& r, bool collapsed,
+                              const QColor& c = themeColors().iconNormal) {
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(Qt::NoPen);
-    p.setBrush(themeColors().iconNormal);
+    p.setBrush(c);
     QPainterPath ar;
     if (collapsed) {
         ar.moveTo(r.x() + 2, r.y() + 3);
@@ -145,12 +151,13 @@ static void drawCollapseArrow(QPainter& p, const QRect& r, bool collapsed) {
 
 // Thumb em LOSANGO dos sliders do cabeçalho (Opac/Vol/Pan) — identidade
 // da casa (keyframe = losango em todo lugar, Pantalone DiamondSlider,
-// decisão do dono em19/12). Cores mantêm as da timeline (fill = texto da
-// faixa, contorno = fundo) — só a forma muda.
-static void drawDiamondThumb(QPainter& p, const QPoint& c, const QColor& fill) {
-    const double r = 5.5;
+// decisão do dono em19/12). No card sólido: miolo na COR DA FAIXA e
+// borda na tinta do card — visível no poço escuro e no fill claro.
+static void drawDiamondThumb(QPainter& p, const QPoint& c, const QColor& fill,
+                             const QColor& border) {
+    const double r = 6.5;
     p.setBrush(fill);
-    p.setPen(QPen(themeColors().trackBg, 1.4));
+    p.setPen(QPen(border, 1.4));
     const QPointF dia[4] = {QPointF(c.x(), c.y() - r), QPointF(c.x() + r, c.y()),
                             QPointF(c.x(), c.y() + r), QPointF(c.x() - r, c.y())};
     p.drawPolygon(dia, 4);
@@ -205,23 +212,52 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         p.fillRect(0, y, H, rowH, selTint);
         p.fillRect(kColorStripW, y, 2, rowH, themeColors().accent);
     }
-    p.setPen(QColor(255, 255, 255, 14));
-    p.drawLine(kColorStripW, y, H - 1, y);
-
     const QFont basef = p.font();
-    // Barra lateral colorida CHAPADA (estilo Vegas — §4.5: Vegas não usa
-    // gradiente; cor sólida + sombra de1px de relevo). Número em cima
-    // (preto nas claras, branco nas escuras) e, embaixo, ícone minúsculo
-    // do TIPO da faixa: câmera = vídeo, alto-falante = áudio. Na faixa
-    // recolhida/baixa só o número (não cabe o ícone).
     const QColor tc = trackColorAt(tr, index);
+    // Tinta do card por luminância PERCEBIDA (não a lightness HSL do
+    // readableTextOn): âmbar/amarelo claros pedem letra escura mesmo com
+    // HSL lightness média. Só aqui — os clipes continuam no helper.
+    const int lum = (299 * tc.red() + 587 * tc.green() + 114 * tc.blue()) / 1000;
+    const QColor ink = lum > 135 ? QColor(0x1A, 0x1A, 0x1A) : QColor(0xEA, 0xEA, 0xEA);
     const bool miniStrip = tr.collapsed || (rowH - kResizeHandleH) < 24;
-    if (!miniStrip) {
-        p.fillRect(0, y, kColorStripW, rowH, tc);
-        p.fillRect(kColorStripW - 1, y, 1, rowH, tc.darker(150));
 
-        const QColor ink = tc.lightness() > 140 ? QColor(24, 24, 24)
-                                                : Qt::white;
+    // Destaque superior só no modo tira (recolhida/baixa): no modo card a
+    // folga entre cards faz a separação.
+    if (miniStrip) {
+        p.setPen(QColor(255, 255, 255, 14));
+        p.drawLine(kColorStripW, y, H - 1, y);
+    }
+
+    // ── Card sólido da faixa (identidade: cor chapada estilo rascunho) ──
+    // Retângulo arredondado com ~2px de folga em cima/embaixo (a folga
+    // mostra o base do cabeçalho), gradiente sutil tc→darker(108) e bisel
+    // de "metal pintado": luz no topo, sombra na base. Tudo que vem é
+    // recortado no card; o modo tira/recolhida fica como estava.
+    QPainterPath cardPath;
+    if (!miniStrip) {
+        cardPath.addRoundedRect(QRectF(2, y + 2, H - 4, rowH - 4), 3, 3);
+        p.save();
+        QLinearGradient grad(0, y + 2, 0, y + rowH - 2);
+        grad.setColorAt(0.0, tc);
+        grad.setColorAt(1.0, tc.darker(108));
+        p.fillPath(cardPath, grad);
+        if (selected) {
+            p.setPen(QPen(themeColors().accent, 1.6));
+            p.setBrush(Qt::NoBrush);
+            p.drawPath(cardPath);
+        }
+        p.setClipPath(cardPath);
+    }
+
+    // Barra lateral do card, um tom mais escuro que o corpo (dois
+    // segmentos como no rascunho). Número em cima (preto nas claras,
+    // branco nas escuras) e, embaixo, ícone minúsculo do TIPO da faixa:
+    // câmera = vídeo, alto-falante = áudio. Na faixa recolhida/baixa só
+    // o chip numerado (não cabe o ícone).
+    if (!miniStrip) {
+        p.fillRect(0, y, kColorStripW, rowH, tc.darker(125));
+        p.fillRect(kColorStripW - 1, y, 1, rowH, tc.darker(165));
+
         QFont cf = basef;
         cf.setBold(true);
         cf.setPointSizeF(9.0);
@@ -231,9 +267,44 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
                    Qt::AlignCenter, QString::number(index + 1));
         p.setFont(basef);
         drawTrackTypeGlyph(p, QRect(4, y + rowH / 2 + 1, 16, 14), tr.audio, ink);
+
+        // Borda CURVA com a forma ORIGINAL: a zona VIVA aponta para a
+        // direita (para dentro da escura) na linha dos medidores — Opac/Vol
+        // em y+27, o rabisco do dono (27/12). Ombros em kHeaderW-102; a
+        // curva alcança +20px na altura do slider (controle = ombro+40).
+        // O y do controle (zcy) faz o vértice do quadrático cair exatamente
+        // em y+27 em qualquer altura de faixa.
+        const int zs = kHeaderW - 102;
+        const int zc = zs + 40; // vértice em zs+20 (t=0.5 do quadrático)
+        const double zcy =
+            y + std::clamp(54.0 - rowH / 2.0, 2.0, double(rowH - 2));
+        auto zoneEdge = [&] {
+            QPainterPath e;
+            e.moveTo(zs, y + 2);
+            e.quadTo(zc, zcy, zs, y + rowH - 2);
+            return e;
+        };
+        QPainterPath zone = zoneEdge();
+        zone.lineTo(H - 2, y + rowH - 2);
+        zone.lineTo(H - 2, y + 2);
+        zone.closeSubpath();
+        p.fillPath(zone, tc.darker(200));
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QPen(tc.darker(195), 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(zoneEdge());
+        p.setRenderHint(QPainter::Antialiasing, false);
+
+        // Bisel metal pintado: 1px de luz no topo, 1px de sombra na base.
+        p.setPen(QPen(QColor(255, 255, 255, 70), 1));
+        p.drawLine(QPointF(5, y + 2.5), QPointF(H - 5, y + 2.5));
+        p.setPen(QPen(QColor(0, 0, 0, 60), 1));
+        p.drawLine(QPointF(5, y + rowH - 2.5), QPointF(H - 5, y + rowH - 2.5));
     }
-    p.setPen(themeColors().trackBorder);
-    p.drawLine(0, y + rowH - 1, H, y + rowH - 1); // separador entre faixas
+    if (miniStrip) {
+        p.setPen(themeColors().trackBorder);
+        p.drawLine(0, y + rowH - 1, H, y + rowH - 1); // separador entre faixas
+    }
 
     const bool hidden = !tr.visible;
     const QString tag = tr.fxTrack ? QStringLiteral("FX")
@@ -305,44 +376,75 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         return;
     }
 
-    const QColor glyph = themeColors().iconNormal;
-    const QColor glyphDim = themeColors().iconMuted;
-    const QColor activeBlue = themeColors().accent;
+    // Tinta do card (contraste com a cor da faixa) em alfa, para wells e
+    // ícones: inkA(60) bem translúcido, inkA(175) quase opaco.
+    auto inkA = [&](int a) { return QColor(ink.red(), ink.green(), ink.blue(), a); };
+    // Zona escura é sempre para BRANCO (o dono, 27/12): com o painel bem
+    // escuro e sólido, ícones e fills brancos têm o máximo de contraste —
+    // inclusive nos cards claros (âmbar), onde o ink seria escuro.
+    auto whiteA = [](int a) { return QColor(0xEA, 0xEA, 0xEA, a); };
 
-    // ── Linha 1: Identificador + nome à esquerda; controles à direita ────
+    // ── Linha 1: TÍTULO (tag V1/A1/FX) + subtítulo (nome da faixa) ──────
+    // Tipografia 2 níveis da referência (VIDEO 01 / MAIN CAMERA). A
+    // largura para antes da zona escura (zx) para o texto não cair em
+    // cima dos controles.
     {
         int nameX = kColorStripW + 8;
         if (tr.fxTrack) {
-            drawCollapseArrow(p, headerBtnRect(y, 0), !isFxExpanded(tr.id));
+            drawCollapseArrow(p, headerBtnRect(y, 0), !isFxExpanded(tr.id), ink);
             nameX = kColorStripW + 16;
         }
-        const QRect nr(nameX, y + 4, (kHeaderW - 82) - nameX, 18);
-        QFont nf = basef;
-        nf.setBold(true);
-        nf.setPointSizeF(9.0);
-        p.setFont(nf);
-        p.setPen(hidden ? themeColors().disabledText : themeColors().trackLabelText);
-        const QString nm = p.fontMetrics().elidedText(fullLabel, Qt::ElideRight, nr.width());
-        p.drawText(nr, int(Qt::AlignLeft | Qt::AlignVCenter), nm);
+        // Largura para antes da borda curva (a borda mínima é o ombro em
+        // kHeaderW-102; na altura do texto ela afasta para a direita) — com
+        // folga, para não cair em cima da zona escura.
+        const int nameMax = std::min((kHeaderW - 82) - nameX, (kHeaderW - 104) - nameX);
+        QFont tgf = basef;
+        tgf.setBold(true);
+        tgf.setPointSizeF(9.5);
+        p.setFont(tgf);
+        p.setPen(hidden ? themeColors().disabledText : ink);
+        p.drawText(QRect(nameX, y + 2, nameMax, 12),
+                   int(Qt::AlignLeft | Qt::AlignVCenter), tag);
+        QFont subf = basef;
+        subf.setPointSizeF(7.0);
+        p.setFont(subf);
+        p.setPen(hidden ? themeColors().disabledText : inkA(185));
+        const QString sub = p.fontMetrics().elidedText(tr.name, Qt::ElideRight, nameMax);
+        p.drawText(QRect(nameX, y + 13, nameMax, 9),
+                   int(Qt::AlignLeft | Qt::AlignVCenter), sub);
         p.setFont(basef);
     }
 
     // Controles da linha 1 (à direita): M/S (áudio) ou Olho (vídeo), Cadeado, Menu (≡).
+    // Tecla GROSSA de console (gradiente: luz em cima, sombra embaixo) com
+    // LED quando acesa — M âmbar, S verde. É o áudio que ganha peso visual;
+    // o vídeo fica com o ícone flat do olho.
     if (tr.audio) {
-        auto msBtn = [&](int slot, const QString& label, bool active) {
+        auto msBtn = [&](int slot, const QString& label, bool active, const QColor& led) {
             const QRect r = headerBtnRect(y, slot).adjusted(1, 2, -1, -2);
             p.setRenderHint(QPainter::Antialiasing, true);
             if (active) {
-                p.setPen(QPen(activeBlue.lighter(130), 1.0));
-                p.setBrush(activeBlue);
-                p.drawRoundedRect(r, 3, 3);
-                p.setPen(themeColors().highlightedText);
-            } else {
-                p.setPen(QPen(themeColors().inputBorder, 1.0));
-                p.setBrush(themeColors().button);
-                p.drawRoundedRect(r, 3, 3);
-                p.setPen(glyph);
+                // Halo do LED aceso (glow da referência).
+                QRadialGradient gl(QPointF(r.center()), r.width());
+                gl.setColorAt(0, QColor(led.red(), led.green(), led.blue(), 55));
+                gl.setColorAt(1, QColor(led.red(), led.green(), led.blue(), 0));
+                p.setPen(Qt::NoPen);
+                p.setBrush(gl);
+                p.drawEllipse(QPointF(r.center()), r.width(), r.width());
             }
+            QLinearGradient kg(r.left(), r.top(), r.left(), r.bottom());
+            if (active) {
+                kg.setColorAt(0, led.lighter(115));
+                kg.setColorAt(1, led);
+                p.setPen(QPen(led.darker(145), 1.0));
+            } else {
+                kg.setColorAt(0, whiteA(95));
+                kg.setColorAt(1, whiteA(45));
+                p.setPen(QPen(whiteA(130), 1.0));
+            }
+            p.setBrush(kg);
+            p.drawRoundedRect(r, 2, 2);
+            p.setPen(active ? QColor(0x14, 0x18, 0x14) : QColor(0xEA, 0xEA, 0xEA));
             p.setRenderHint(QPainter::Antialiasing, false);
             QFont bf = basef;
             bf.setBold(true);
@@ -351,15 +453,13 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             p.drawText(r, Qt::AlignCenter, label);
             p.setFont(basef);
         };
-        msBtn(6, QStringLiteral("M"), tr.muted);
-        msBtn(7, QStringLiteral("S"), tr.solo);
+        msBtn(6, QStringLiteral("M"), tr.muted, QColor(0xE8, 0x8A, 0x3C));
+        msBtn(7, QStringLiteral("S"), tr.solo, QColor(0x3A, 0xD4, 0x6E));
     } else {
-        drawOutputToggleIcon(p, headerBtnRect(y, 5), tr, glyph, hidden);
+        drawOutputToggleIcon(p, headerBtnRect(y, 5), tr, QColor(0xEA, 0xEA, 0xEA), hidden);
     }
-    drawTrackLockIcon(p, headerLockRect(y), tr.locked);
-    QColor menuCol = glyph;
-    menuCol.setAlpha(185);
-    drawTrackMenuIcon(p, headerBtnRect(y, 10), menuCol);
+    drawTrackLockIcon(p, headerLockRect(y), tr.locked, whiteA(175), QColor(0xEA, 0xEA, 0xEA));
+    drawTrackMenuIcon(p, headerBtnRect(y, 10), whiteA(195));
 
     // ── Linha 2: Valor + slider horizontal interativo (Opacidade / Volume) ─
     if (contentH >= 42) {
@@ -390,36 +490,34 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         QFont vf = basef;
         vf.setPointSizeF(7.6);
         p.setFont(vf);
-        p.setPen(hidden ? themeColors().disabledText : themeColors().iconMuted);
+        p.setPen(hidden ? themeColors().disabledText : inkA(175));
         const int lw = p.fontMetrics().horizontalAdvance(label);
         p.drawText(vr, int(Qt::AlignLeft | Qt::AlignVCenter), label);
         vf.setBold(altered);
         p.setFont(vf);
-        p.setPen(!hidden && altered ? activeBlue.lighter(120) : themeColors().trackLabelText);
+        p.setPen(hidden ? themeColors().disabledText : ink);
         p.drawText(vr.adjusted(lw, 0, 0, 0), int(Qt::AlignLeft | Qt::AlignVCenter), val);
         p.setFont(basef);
 
-        // Trilho do slider horizontal com borda sutil para contraste
+        // Trilho do slider: bem escuro (poço rebaixado, como no rascunho),
+        // fill em tinta e thumb losango na COR DA FAIXA com borda de tinta.
         const int cy = sr.center().y();
         const QRect groove(sr.left() + 5, cy - 2, std::max(8, sr.width() - 10), 4);
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(themeColors().inputBorder, 0.8));
-        p.setBrush(themeColors().trackBg);
-        p.drawRoundedRect(groove, 2, 2);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 85));
+        p.drawRoundedRect(groove, 1, 1);
 
         const int fillW = qRound(groove.width() * frac);
         if (fillW > 0) {
             p.setPen(Qt::NoPen);
-            // Preenchimento na COR DA FAIXA (identidade §4.1 — o pedido
-            // "colocar uma cor" de2026-12-10); o estado é o texto em accent.
-            p.setBrush(hidden ? glyphDim : tc);
-            p.drawRoundedRect(QRect(groove.left(), groove.top(), fillW, groove.height()), 2, 2);
+            p.setBrush(hidden ? whiteA(150) : QColor(0xEA, 0xEA, 0xEA));
+            p.drawRoundedRect(QRect(groove.left(), groove.top(), fillW, groove.height()), 1, 1);
         }
 
-        // Thumb em LOSANGO (identidade da casa) com borda escura e miolo claro
+        // Thumb em LOSANGO (identidade da casa), maior que antes (13px).
         const int tx = groove.left() + fillW;
-        drawDiamondThumb(p, QPoint(tx, cy),
-                         hidden ? glyphDim : themeColors().trackLabelText);
+        drawDiamondThumb(p, QPoint(tx, cy), tc, ink);
         p.setRenderHint(QPainter::Antialiasing, false);
 
         // Mini escala + meter: marcas ALINHADAS em dB (0 no topo, -60 em
@@ -429,10 +527,10 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             const QRect mr = headerMeterRect(y, rowH);
             if (!mr.isEmpty()) {
                 p.setPen(Qt::NoPen);
-                p.setBrush(themeColors().trackBg);
+                p.setBrush(QColor(0, 0, 0, 85));
                 p.drawRect(mr);
                 // Tique a cada12 dB, do topo (-60 embaixo) ao0.
-                p.setPen(themeColors().trackLabelBg);
+                p.setPen(whiteA(95));
                 for (int d = 0; d >= -60; d -= 12) {
                     const int my = int(mr.top() + mr.height() * (-d / 60.0));
                     p.drawLine(mr.left() - 2, my, mr.right(), my);
@@ -441,7 +539,7 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
                 QFont sf = basef;
                 sf.setPointSizeF(6.0);
                 p.setFont(sf);
-                p.setPen(glyphDim);
+                p.setPen(whiteA(175));
                 for (int d : {0, -36}) {
                     const int my = int(mr.top() + mr.height() * (-d / 60.0));
                     p.drawText(QRect(kHeaderW - 31, my - 4, 18, 8),
@@ -470,14 +568,13 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         QFont pf = basef;
         pf.setPointSizeF(7.6);
         p.setFont(pf);
-        p.setPen(hidden ? themeColors().disabledText : themeColors().iconMuted);
+        p.setPen(hidden ? themeColors().disabledText : inkA(175));
         const QString plabel = QObject::tr("Pan:") + QStringLiteral(" ");
         const int plw = p.fontMetrics().horizontalAdvance(plabel);
         p.drawText(pv, int(Qt::AlignLeft | Qt::AlignVCenter), plabel);
         pf.setBold(panAltered);
         p.setFont(pf);
-        p.setPen(!hidden && panAltered ? activeBlue.lighter(120)
-                                       : themeColors().trackLabelText);
+        p.setPen(hidden ? themeColors().disabledText : ink);
         p.drawText(pv.adjusted(plw, 0, 0, 0), int(Qt::AlignLeft | Qt::AlignVCenter),
                    pval);
         p.setFont(basef);
@@ -485,38 +582,42 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         const int pcy = pr.center().y();
         const QRect pgr(pr.left() + 5, pcy - 2, std::max(8, pr.width() - 10), 4);
         p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(themeColors().inputBorder, 0.8));
-        p.setBrush(themeColors().trackBg);
-        p.drawRoundedRect(pgr, 2, 2);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0, 0, 0, 85));
+        p.drawRoundedRect(pgr, 1, 1);
         // Marca do centro (posição neutra do pan).
-        p.setPen(QPen(themeColors().iconMuted, 1));
+        p.setPen(QPen(whiteA(140), 1));
         p.drawLine(pgr.left() + pgr.width() / 2, pgr.top() - 1,
                    pgr.left() + pgr.width() / 2, pgr.bottom() + 1);
         const double pfrac = std::clamp((pan + 1.0) / 2.0, 0.0, 1.0);
         const int ptx = pgr.left() + qRound(pgr.width() * pfrac);
-        drawDiamondThumb(p, QPoint(ptx, pcy),
-                         hidden ? glyphDim : themeColors().trackLabelText);
+        drawDiamondThumb(p, QPoint(ptx, pcy), tc, ink);
         p.setRenderHint(QPainter::Antialiasing, false);
     }
 
     // ── Alça de redimensionamento sutil ──────────────────────────────────
     const int gy0 = y + rowH - kResizeHandleH;
-    p.fillRect(kColorStripW, gy0, H - kColorStripW, kResizeHandleH, base.darker(115));
-    p.setPen(themeColors().iconMuted);
+    p.fillRect(kColorStripW, gy0, H - kColorStripW, kResizeHandleH,
+               miniStrip ? base.darker(115) : tc.darker(130));
+    p.setPen(miniStrip ? themeColors().iconMuted : whiteA(150));
     const int gx0 = kColorStripW + (H - kColorStripW - 18) / 2;
     for (int i = 0; i < 3; ++i)
         p.drawPoint(gx0 + i * 6, gy0 + 2);
-    // Devolve o brush ao chamador: o último setBrush aqui (botão do Pan)
-    // deixava trackLabelText e o drawRect da SELEÇÃO da faixa seguinte
-    // preenchia a linha inteira de branco (bug da "faixa branca").
+    // Recorta o card e devolve o estado ao chamador; depois força NoBrush:
+    // o último setBrush aqui (botão do Pan) deixava trackLabelText e o
+    // drawRect da SELEÇÃO da faixa seguinte preenchia a linha inteira de
+    // branco (bug da "faixa branca").
+    if (!miniStrip) p.restore();
     p.setBrush(Qt::NoBrush);
 }
 
 // Cadeado pequeno do cabeçalho, como no Premiere: ícone no tom muted do tema;
-// travado acende no texto do cabeçalho (não há "vermelho de lock").
-static void drawTrackLockIcon(QPainter& p, const QRect& r, bool locked) {
+// travado acende no texto do cabeçalho (não há "vermelho de lock"). No card
+// sólido as cores vêm da tinta do card.
+static void drawTrackLockIcon(QPainter& p, const QRect& r, bool locked,
+                              const QColor& cNormal, const QColor& cLocked) {
     p.setRenderHint(QPainter::Antialiasing, true);
-    const QColor c = locked ? themeColors().trackLabelText : themeColors().iconMuted;
+    const QColor c = locked ? cLocked : cNormal;
     const double cx = r.center().x();
     const double top = r.y() + 2.0;
     // Alça (arreio) do cadeado.
@@ -528,8 +629,9 @@ static void drawTrackLockIcon(QPainter& p, const QRect& r, bool locked) {
     p.setPen(Qt::NoPen);
     p.setBrush(c);
     p.drawRoundedRect(QRectF(cx - 4.5, top + 4, 9, 7), 1.5, 1.5);
-    // Buraco da fechadura.
-    p.setBrush(themeColors().base);
+    // Buraco da fechadura: oposto ao corpo (legível no card e no tema).
+    p.setBrush(c.lightnessF() > 0.5 ? QColor(0, 0, 0, 190)
+                                    : QColor(255, 255, 255, 210));
     p.drawRoundedRect(QRectF(cx - 1.4, top + 6.2, 2.8, 3), 0.8, 0.8);
     p.setRenderHint(QPainter::Antialiasing, false);
 }
