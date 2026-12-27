@@ -90,6 +90,55 @@ def extract(text):
     return out
 
 
+def find_tr_with_macro():
+    """Detecta tr() com identificador (macro/variável) entre literais adjacentes.
+
+    O extract para nelas e grava a chave TRUNCADA — em runtime o Qt entrega o
+    literal COMPLETO (o pré-processador expande os macros na compilação), então
+    a tradução nunca casa no lookup e o texto cai em pt-BR mesmo com o idioma
+    trocado. É o mesmo bug da caixa "Sobre" (chave de38 chars onde o runtime
+    tem o parágrafo inteiro).
+
+    A forma correta é placeholder + .arg(), que mantém o literal puro.
+
+    Retorna lista de (arquivo, linha, trecho) para o check_i18n reportar.
+    """
+    out = []
+    for path in iter_source_files():
+        text = open(path, encoding="utf-8").read()
+        for m in TR_RE.finditer(text):
+            i = m.end()
+            lit = []
+            broke = None
+            while True:
+                sm = STR_RE.match(text, i)
+                if not sm:
+                    broke = i
+                    break
+                lit.append(sm.group(1))
+                i = sm.end()
+                j = i
+                while j < len(text) and text[j] in " \t\n\r":
+                    j += 1
+                if j < len(text) and text[j] == '"':
+                    i = j
+                    continue
+                broke = j
+                break
+            if broke is None or not lit:
+                continue  # tr() sem literal inicial: outro problema, não este
+            k = broke
+            while k < len(text) and text[k] in " \t\n\r":
+                k += 1
+            # Fim normal da chamada: ')' ou ',' (tr aceita até4 argumentos).
+            if k >= len(text) or text[k] in "),":
+                continue
+            line = text.count("\n", 0, broke) + 1
+            frag = text[broke:k + 40].split("\n")[0].strip()
+            out.append((os.path.relpath(path, REPO), line, frag))
+    return out
+
+
 def unescape(s):
     """Resolve os escapes C++ mais comuns para o texto real.
 

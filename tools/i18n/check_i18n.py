@@ -72,6 +72,20 @@ def main():
         print("[%s] %s: %d/%d strings traduzidas (%.1f%%)"
               % (status, lang, len(done & known), len(known), pct))
 
+    # 4) tr() com macro/expressão entre literais — o extrator trunca a chave
+    #    e a tradução nunca casa em runtime (ver extract_strings.find_tr_with_macro)
+    import extract_strings as es
+    hits = es.find_tr_with_macro()
+    if hits:
+        print("[FALHA] tr() com macro entre literais — a chave sai TRUNCADA "
+              "e a tradução nunca casa no lookup:")
+        for path, line, frag in hits:
+            print("   %s:%d  %s" % (path, line, frag[:72]))
+        print("   corrija com placeholder + .arg() no lugar do macro dentro do tr()")
+        errors += 1
+    else:
+        print("[ok] nenhum tr() com macro entre literais")
+
     return 1 if errors else 0
 
 

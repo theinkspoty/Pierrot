@@ -13,6 +13,7 @@
  s	 s
  °	 °
  — Protótipo 4<br>Motores: <b>Colombina</b> v	 — Prototype 4<br>Engines: <b>Colombina</b> v
+ — alfa<br>Motores: <b>Colombina</b> v%1 (kernel) · <b>Laartman</b> v%2 (codecs)<br><br><b style='color:#c07800'>Ainda em desenvolvimento:</b> mesa, lazzi, technicolor, Dottore, velocidade, pivot, analisador, workspace, mixer + equalizador e animações.<br><br><b>Workspaces:</b> workspaces + workspace bancada.<br><b>Temas:</b> Japan 95, R4 e Claro.<br><br>Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso pessoal, baseado nas ferramentas que eu acho úteis.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações adicionais</b><ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls (Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li><li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a faixa de efeitos expandível e o Graph Editor de keyframes.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e o visual de cor/timecode.</li><li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a><br>YouTube: <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	 — alpha<br>Engines: <b>Colombina</b> v%1 (kernel) · <b>Laartman</b> v%2 (codecs)<br><br><b style='color:#c07800'>Still in development:</b> mesa, lazzi, technicolor, Dottore, velocity, pivot, analyzer, workspace, mixer + equalizer and animations.<br><br><b>Workspaces:</b> workspaces + bancada workspace.<br><b>Themes:</b> Japan 95, R4 and Light.<br><br>Pierrot is a video editor inspired by 2 programs \"Sony Vegas 8\" and \"Final Cut Express 2003\", written entirely for linux. For personal use, based on the tools I find useful.<br><br><b>Acknowledgements:</b> Gumduck, for helping develop audio and features.<br><br><b>Additional inspirations</b><ul><li><b>Adobe Premiere Pro</b> — Effects panel, Effect Controls (Properties), Media Pool, Source Monitor and the audio mixer.</li><li><b>Adobe After Effects</b> — the composition canvas (Mesa), the expandable effects track and the keyframe Graph Editor.</li><li><b>DaVinci Resolve</b> — settings organized by category and the color/timecode look.</li><li><b>Blender</b> — the Mesa canvas transform HUD.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a><br>YouTube: <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
 %1 (cópia)	%1 (copy)
 %1 *	%1 *
 %1 itens	%1 items
@@ -41,6 +42,7 @@
 + Retângulo	+ Rectangle
 +kf	+kf
 , grupo %1	, group %1
+0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema.	0 = same priority as the interface; 15 = low (default). The higher, the less proxy generation disturbs the rest of the system.
 00:00:00:00	00:00:00:00
 3D	3D
 3D %1	3D %1
@@ -48,6 +50,7 @@
 A forma aparece no monitor com alças — arraste para mover, redimensionar ou rotacionar. Os valores aqui acompanham em tempo real. Aplicar grava no clipe.	The shape appears in the monitor with handles — drag to move, resize or rotate. The values here follow in real time. Apply saves it to the clip.
 A renderização está em andamento. Deseja cancelar?	Rendering is in progress. Do you want to cancel?
 A:	A:
+Abra um projeto antes de usar os fundos.	Open a project before using the backgrounds.
 Abra uma mídia no Source Monitor primeiro (duplo-clique na Central de Mídias).	Open a media file in the Source Monitor first (double-click it in the Media Pool).
 Abre a correção de cor estilo Lumetri no clipe	Opens the Lumetri-style color correction on the clip
 Abre o editor do clipe de texto selecionado	Opens the editor of the selected text clip
@@ -66,6 +69,7 @@ Abrir o trimmer ao soltar uma mídia na timeline	Open the trimmer when dropping 
 Abrir pasta	Open folder
 Abrir projeto	Open project
 Abrir projeto… (Ctrl+O)	Open project… (Ctrl+O)
+Abrir relatório	Open report
 Abrir script	Open script
 Abrir…	Open…
 Acentuada	Accented
@@ -87,6 +91,7 @@ Adicionar…	Add…
 Adicione pastas onde seus plugins OFX (.ofx) estão instalados. O Pierrot já procura em ~/.config/pierrot/ofx e /usr/lib/ofx por padrão.	Add the folders where your OFX plugins (.ofx) are installed. Pierrot already looks in ~/.config/pierrot/ofx and /usr/lib/ofx by default.
 Adição (add)	Add
 Adjust	Adjust
+Aero / Frutiger	Aero / Frutiger
 Agrupar	Group
 Agrupar faixas	Group tracks
 Agrupar faixas em pasta…	Group tracks into folder…
@@ -118,6 +123,7 @@ Aplicar Preset	Apply Preset
 Aplicar Preset…	Apply Preset…
 Arquivo de projeto inválido:\n%1	Invalid project file:\n%1
 Arquivo de projeto recusado (versão não suportada):\n%1	Project file rejected (unsupported version):\n%1
+Arquivo não existe:\n%1	File does not exist:\n%1
 Arquivo:	File:
 Arquivos MKV são suportados experimentalmente e podem apresentar problemas de reprodução, áudio ou exportação.	MKV files are supported experimentally and may have playback, audio or export issues.
 Arquivos de texto (*.txt);;Todos (*.*)	Text files (*.txt);;All files (*.*)
@@ -130,8 +136,10 @@ Arrastar no canvas gira no eixo Y	Dragging on the canvas rotates on the Y axis
 Arrastar no canvas gira no eixo Z (roll)	Dragging on the canvas rotates on the Z axis (roll)
 Arraste efeitos da lista para cá\nou selecione um clipe na timeline	Drag effects from the list here\nor select a clip on the timeline
 Arraste os pontos na vertical (ganho ±12 dB).	Drag the points vertically (gain ±12 dB).
+Arraste um fundo para a timeline. Clique duplo insere no playhead. As miniaturas já animam sozinhas; o primeiro uso de cada fundo assa um vídeo de 5 s em cache (leva ~1 s) e os seguintes são instantâneos.	Drag a background onto the timeline. Double-click inserts it at the playhead. Thumbnails animate on their own; the first use of each background bakes a 5 s video into cache (~1 s) and the next ones are instant.
 Arraste um keyframe para a esquerda/direita para mover sua posição no tempo	Drag a keyframe left/right to move its position in time
 As exportações rodam em sequência (um ffmpeg por vez).	Exports run one after another (one ffmpeg at a time).
+Assando o fundo “%1”… (só na primeira vez)	Baking background “%1”… (first time only)
 Atalho	Shortcut
 Atalhos do teclado	Keyboard shortcuts
 Ativa	Enables
@@ -181,6 +189,8 @@ Bitrate áudio:	Audio bitrate:
 Black & White	Black & White
 Blend:	Blend:
 Blur & Sharpen	Blur & Sharpen
+Bolhas céu	Sky bubbles
+Bolhas verde	Green bubbles
 Borra o movimento do clipe por amostragem temporal (MotiOn).	Blurs the clip motion by temporal sampling (MotiOn).
 Borra o quadro inteiro por amostragem temporal. Cada camada precisa do flag 'Motion blur (allow)'.	Blurs the whole frame by temporal sampling. Each layer needs the 'Motion blur (allow)' flag.
 Bounce	Bounce
@@ -231,6 +241,7 @@ Clipe: %1	Clip: %1
 Clique cria keyframe linear (P)	Click creates a linear keyframe (P)
 Clique no gráfico para criar keyframes; arraste para mover; duplo clique remove. Export usa a mesma curva (pré-render).	Click the graph to create keyframes; drag to move; double click removes. Export uses the same curve (pre-render).
 Clique num atalho e, em seguida, pressione a nova combinação de teclas para alterá-lo. Esc cancela.	Click a shortcut, then press the new key combination to change it. Esc cancels.
+Clássicos	Classics
 Cobre o aplicativo inteiro (timeline, playhead, monitor, gráficos) por definir as cores de toda a UI. Chaves ausentes herdam do tema acima. Requer reinício do aplicativo.	Covers the whole application (timeline, playhead, monitor, graphs) by defining the colors of the entire UI. Missing keys inherit from the theme above. Requires an application restart.
 Codificar vídeo por hardware no export (NVENC/VAAPI)	Hardware-encode video on export (NVENC/VAAPI)
 Codificação	Encoding
@@ -283,6 +294,7 @@ Cor:	Color:
 Correção de cor (Lumetri)	Color correction (Lumetri)
 Correção de cor…	Color correction…
 Cor…	Color…
+Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
 Criar Mesa	Create Mesa
 Criar clipe de texto	Create text clip
 Criar multicam	Create multicam
@@ -399,11 +411,13 @@ Escorregar (Ctrl+U)	Slip (Ctrl+U)
 Escuro	Dark
 Espelhar Horizontal	Flip Horizontal
 Espelhar Vertical	Flip Vertical
+Espelho d'água	Water mirror
 Espessura contorno (%):	Outline width (%):
 Esquerda	Left
 Esquerda:	Left:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.	This feature is under development and may have performance issues or give incorrect results in the preview and in the export. We recommend following the next Pierrot versions before using it in real projects.
-Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo 	This project was saved by a newer version of Pierrot\n(schema %1%2 — this app is schema %3, group 
+Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.	This FFmpeg build has no libx264 encoder — baking backgrounds is not possible.
+Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.	This project was saved by a newer version of Pierrot\n(schema %1%2 — this app is schema %3, group %4).\n\nUpdate Pierrot to open this file.
 Esticar Velocidade (W)	Stretch Speed (W)
 Estilo	Style
 Estilo das faixas: minimizada, normal ou grande (experimental)	Track style: minimized, normal or large (experimental)
@@ -497,6 +511,7 @@ Freq	Freq
 Fundo	Background
 Fundo colorido	Colored background
 Fundo transparente	Transparent background
+Fundos	Backgrounds
 G	G
 GAIN  (realces)	GAIN  (highlights)
 GAMMA (meios)	GAMMA (mids)
@@ -507,19 +522,24 @@ Gain	Gain
 Gamma	Gamma
 Ganho	Gain
 Gaussian Blur	Gaussian Blur
-Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
+Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
 Gerador	Generator
 Geral	General
 Gerando proxy	Generating proxy
 Gerando proxy: %1 restante(s)…	Generating proxy: %1 remaining…
 Gerando proxy…	Generating proxy…
 Gerar proxy a partir de (largura):	Generate proxy from (width):
+Gerar proxy por hardware (GPU)	Generate proxy on hardware (GPU)
 Gerenciar perfis de atalhos	Manage shortcut profiles
 Gizmo 3D + keyframes de transform no dock Pivot	3D gizmo + transform keyframes in the Pivot dock
 Grade	Grid
 Grade de Terços	Rule of Thirds
+Grade magenta	Magenta grid
+Grade neon	Neon grid
 Grade:	Grid:
 Gradiente	Gradient
+Gradiente fluindo	Flowing gradient
+Gradiente pôr do sol	Sunset gradient
 Gradiente…	Gradient…
 Grande	Large
 Granulado retrô: quantização de cor + dithering estilo PlayStation 1	Retro grain: color quantization + PlayStation 1 style dithering
@@ -538,6 +558,7 @@ Histograma	Histogram
 Histórico	History
 Histórico de Edições	Edit History
 Hold	Hold
+Holofotes	Spotlights
 Horizontal	Horizontal
 Idioma	Language
 Idle (laço)	Idle (loop)
@@ -570,6 +591,7 @@ Importação concluída: %1 arquivo(s) adicionado(s).	Import finished: %1 file(s
 In	In
 In aqui (I)	In here (I)
 Informe o caminho de saída.	Enter the output path.
+Inglês	English
 Iniciar fila	Start queue
 Insere o trecho In→Out do Source Monitor no playhead da timeline, empurrando os clipes seguintes	Inserts the In→Out range of the Source Monitor at the timeline playhead, pushing the following clips
 Insere um clipe de texto no playhead	Inserts a text clip at the playhead
@@ -642,10 +664,13 @@ Limites: %1–%2 × %3–%4 px · %5–%6 fps	Limits: %1–%2 × %3–%4 px · %
 Limpar	Clear
 Limpar loop	Clear loop
 Limpar região de loop	Clear loop region
+Limpar relatórios	Clear reports
 Limpar todos os marcadores	Clear all markers
 Linear	Linear
 Linear (padrão)	Linear (default)
 Lista	List
+Listras diagonais	Diagonal stripes
+Listras solares	Sun stripes
 Log da renderização: %1	Render log: %1
 Loop (repete o trecho in/out)	Loop (repeats the in/out range)
 Low Shelf	Low Shelf
@@ -727,6 +752,7 @@ Mídia gerada (gerador)	Generated media (generator)
 Mídia importada por arrasto.	Media imported by drag and drop.
 Mídia inválida	Invalid media
 NVIDIA %1 — GPU %2	NVIDIA %1 — GPU %2
+Na última execução o Pierrot fechou de repente (possível falha).\n\nUm relatório de crash foi gerado com detalhes técnicos:\n%1	On the last run Pierrot closed unexpectedly (possible crash).\n\nA crash report was generated with technical details:\n%1
 Nada para importar.	Nothing to import.
 Nativos	Native
 Negativo escurece as bordas	Negative darkens the edges
@@ -761,6 +787,7 @@ Não foi possível abrir o arquivo.	Could not open the file.
 Não foi possível abrir o arquivo:\n%1	Could not open the file:\n%1
 Não foi possível copiar o arquivo.	Could not copy the file.
 Não foi possível escrever o arquivo.	Could not write the file.
+Não foi possível gerar o fundo “%1”.	Could not generate the background “%1”.
 Não foi possível gravar o arquivo:\n%1\n\n%2	Could not write the file:\n%1\n\n%2
 Não foi possível iniciar o ffmpeg. Instale o ffmpeg e tente novamente.	Could not start ffmpeg. Install ffmpeg and try again.
 Não foi possível ler o arquivo.	Could not read the file.
@@ -769,6 +796,8 @@ Não foi possível salvar a imagem.	Could not save the image.
 Não foi possível salvar o arquivo.	Could not save the file.
 Não há quadro para exportar neste momento.	There is no frame to export right now.
 O clipe tem texto. Como criar a cópia?	The clip has text. How should the copy be made?
+O fundo “%1” foi gerado, mas não entrou na Central de Mídias.	The background “%1” was generated but did not make it into the Media Pool.
+O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo para tomar efeito.	Japanese and English are already available. Requires an application restart to take effect.
 O perfil \"%1\" já existe. Sobrescrever?	The profile \"%1\" already exists. Overwrite?
 O projeto contém mídia em 4K ou superior. O preview pode engasgar nesses arquivos — reduza a qualidade do preview (botão no monitor) para aliviar a reprodução.	The project contains 4K or higher media. The preview may stutter on those files — lower the preview quality (button in the monitor) to ease playback.
 O projeto tem alterações não salvas. Deseja salvá-las antes de continuar?	The project has unsaved changes. Do you want to save them before continuing?
@@ -781,6 +810,10 @@ OFX: frame %1/%2	OFX: frame %1/%2
 OK	OK
 Obturador (%):	Shutter (%):
 On	On
+Ondas Aero	Aero waves
+Ondas curtas	Short waves
+Ondas esmeralda	Emerald waves
+Ondas senoidais	Sine waves
 Opacidade (%):	Opacity (%):
 Opacidade (0–100%):	Opacity (0–100%):
 Opacidade da faixa	Track opacity
@@ -824,6 +857,8 @@ Pierrot	Pierrot
 Pierrot %1 — Editor de Vídeo	Pierrot %1 — Video Editor
 Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)	Pierrot (*.Blanc *.ovp);;All files (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)	Pierrot (*.Blanc);;All files (*)
+Pierrot fechou inesperadamente	Pierrot closed unexpectedly
+Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.	Full pipeline on the GPU: decode (NVDEC) + scale (scale_cuda) + encode (NVENC). Without NVENC Pierrot falls back to libx264 automatically.
 Pivot	Pivot
 Pivot (3D do clipe)	Pivot (clip 3D)
 Pivot · %1  |  arraste=girar  Shift=Z  Ctrl=escala/snap  RX/RY/RZ=eixo	Pivot · %1  |  drag=rotate  Shift=Z  Ctrl=scale/snap  RX/RY/RZ=axis
@@ -844,6 +879,7 @@ Pivot: mover no eixo V	Pivot: move on the V axis
 Pivot: mover no eixo Z (profundidade)	Pivot: move on the Z axis (depth)
 Pivot: trackball livre — arraste na esfera (Ctrl=snap 15°)	Pivot: free trackball — drag on the sphere (Ctrl=snap 15°)
 Placa usada na codificação por hardware.\n\"Automática\" deixa o ffmpeg escolher.	Board used in hardware encoding.\n\"Automatic\" lets ffmpeg choose.
+Plasma suave	Soft plasma
 Plugins	Plugins
 Plugins OFX	OFX plugins
 Plugins OFX (ex.: DaVinci/Resolve, Sapphire, BorisFX) encontrados no sistema.	OFX plugins (e.g. DaVinci/Resolve, Sapphire, BorisFX) found on the system.
@@ -863,6 +899,7 @@ Preto e Branco	Black and White
 Preto e branco	Black and white
 Pretos	Blacks
 Preview externo — Pierrot	External preview — Pierrot
+Prioridade do processo de proxy:	Proxy process priority:
 Procurar .cube…	Browse for .cube…
 Profundidade:	Depth:
 Program: 	Program: 
@@ -872,6 +909,7 @@ Projeto aberto: %1	Project opened: %1
 Projeto de versão antiga	Older version project
 Projeto de versão mais nova	Newer version project
 Projeto fechado salvo: %1	Closed project saved: %1
+Projeto não encontrado	Project not found
 Projeto salvo automaticamente (%1).	Project auto-saved (%1).
 Projeto salvo: %1	Project saved: %1
 Projetos recentes	Recent projects
@@ -901,6 +939,8 @@ R	R
 RX	RX
 RY	RY
 RZ	RZ
+Raios dourados	Golden rays
+Raios girando	Spinning rays
 Realces	Highlights
 Reaplica o arranjo de painéis guardado antes de uma atualização que dispensou o layout antigo.	Reapplies the panel layout saved before an update that dropped the old layout.
 Reaplicar o arranjo de painéis guardado (versão de layout %1) e substituir o atual?	Reapply the saved panel layout (layout version %1) and replace the current one?
@@ -965,12 +1005,15 @@ Restaurar padrão do atalho selecionado	Restore the selected shortcut default
 Resto	Rest
 Reta	Straight
 Retroceder (JKL)	Reverse (JKL)
+Retrô	Retro
 Reverb	Reverb
 Reverb EX	Reverb EX
 Reverb simples (Schroeder) no áudio do clipe	Simple reverb (Schroeder) on the clip audio
 Ridge Racer (R4)	Ridge Racer (R4)
 Ripple	Ripple
 Ripple (B)	Ripple (B)
+Ripple na superfície	Surface ripple
+Ripple turquesa	Turquoise ripple
 Rodas	Wheels
 Rolamento (N)	Roller (N)
 Rotação	Rotation
@@ -1075,6 +1118,8 @@ Só remover da lista	Only remove from the list
 Sólido…	Solid…
 T	T
 TEXTO	TEXT
+TV azul	Blue TV
+TV estático	TV static
 Tamanho (%):	Size (%):
 Tamanho X	Size X
 Tamanho Y	Size Y
@@ -1117,6 +1162,7 @@ Transição \"%1\" aplicada em %2 clipe(s).	Transition \"%1\" applied to %2 clip
 Transição \"%1\" aplicada em %2 clipe(s). %3 sem sobreposição — arraste um clipe para sobrepor o anterior.	Transition \"%1\" applied to %2 clip(s). %3 has no overlap — drag a clip to overlap the previous one.
 Transição de saída	Exit transition
 Transição: %1 no clipe selecionado	Transition: %1 on the selected clip
+Transições	Transitions
 Transparência:	Opacity:
 Travar layout	Lock layout
 Travar/destravar o layout dos painéis (Ctrl+L)	Lock/unlock the panel layout (Ctrl+L)
@@ -1135,6 +1181,8 @@ Valor	Value
 Valor:	Value:
 Varinha	Magic wand
 Varinha: clique cria ponto suave; arraste as alças entorta a velocidade (B)	Magic wand: click creates a smooth point; drag the handles to twist the speed (B)
+Varredura CRT	CRT scanlines
+Varredura âmbar	Amber scanlines
 Vectorscope	Vectorscope
 Velocidade	Speed
 Velocidade constante %1×. Clique na linha (ou use Curva) para criar o envelope.	Constant speed %1×. Click the line (or use Curve) to create the envelope.
@@ -1150,6 +1198,7 @@ Vertical	Vertical
 Vibrance	Vibrance
 Video Effects (do Pierrot)	Video Effects (from Pierrot)
 Video Transitions	Video Transitions
+Vidro Aero	Aero glass
 Vinheta	Vignette
 Vinheta / LUT	Vignette / LUT
 Visualização em lista (colunas, como o Premiere)	List view (columns, like Premiere)
@@ -1202,6 +1251,9 @@ Workspace: %1	Workspace: %1
 Workspaces	Workspaces
 Write (grava durante a reprodução)	Write (records during playback)
 X:	X:
+Xadres céu	Sky checkerboard
+Xadres finos	Fine checkerboard
+Xadres rolando	Rolling checkerboard
 Y:	Y:
 Z	Z
 Zera recorte, zoom, posição, rotação, achatamento, âncora e opacidade do clipe	Resets the clip crop, zoom, position, rotation, flattening, anchor and opacity
@@ -1228,6 +1280,7 @@ imagem	image
 keyframes do clipe	clip keyframes
 kf	kf
 malha	mesh
+polígono	polygon
 retângulo	rectangle
 t = %1  ·  frame %2\nv = %3  ·  %4	t = %1  ·  frame %2\nv = %3  ·  %4
 text:Bom dia\nfont:Impact\ncolor:#FFDD00\nease:elastic\ndur:2s\nscale:0->1 @0s-0.6s\ny:120->0 @0s-0.6s\nrot:-10->0 @0s-0.7s	text:Good morning\nfont:Impact\ncolor:#FFDD00\nease:elastic\ndur:2s\nscale:0->1 @0s-0.6s\ny:120->0 @0s-0.6s\nrot:-10->0 @0s-0.7s
@@ -1235,6 +1288,7 @@ trecho: %1 → %2  (%3 s)	range: %1 → %2  (%3 s)
 trecho: —	range: —
 valor padrão	default value
 x	x
+Água	Water
 Áudio	Audio
 Âncora X (px):	Anchor X (px):
 Âncora X:	Anchor X:
@@ -1262,56 +1316,3 @@ x	x
 ▼	▼
 ◀	◀
 ● Auto	● Auto
-Inglês	English
-O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo para tomar efeito.	Japanese and English are already available. Requires an application restart to take effect.
-Abrir relatório	Open report
-Arquivo não existe:\n%1	File does not exist:\n%1
-Limpar relatórios	Clear reports
-Na última execução o Pierrot fechou de repente (possível falha).\n\nUm relatório de crash foi gerado com detalhes técnicos:\n%1	On the last run Pierrot closed unexpectedly (possible crash).\n\nA crash report was generated with technical details:\n%1
-Pierrot fechou inesperadamente	Pierrot closed unexpectedly
-Projeto não encontrado	Project not found
-Transições	Transitions
-polígono	polygon
-Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
-Gerar proxy por hardware (GPU)	Generate proxy on hardware (GPU)
-Prioridade do processo de proxy:	Proxy process priority:
-Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.	Full pipeline on the GPU: decode (NVDEC) + scale (scale_cuda) + encode (NVENC). Without NVENC Pierrot falls back to libx264 automatically.
-0 = mesma prioridade da interface; 15 = baixa (padrão). Quanto mais alto, menos a geração de proxy atrapalha o resto do sistema.	0 = same priority as the interface; 15 = low (default). The higher, the less proxy generation disturbs the rest of the system.
-Abra um projeto antes de usar os fundos.	Open a project before using the backgrounds.
-Aero / Frutiger	Aero / Frutiger
-Arraste um fundo para a timeline. Clique duplo insere no playhead. As miniaturas já animam sozinhas; o primeiro uso de cada fundo assa um vídeo de 5 s em cache (leva ~1 s) e os seguintes são instantâneos.	Drag a background onto the timeline. Double-click inserts it at the playhead. Thumbnails animate on their own; the first use of each background bakes a 5 s video into cache (~1 s) and the next ones are instant.
-Assando o fundo “%1”… (só na primeira vez)	Baking background “%1”… (first time only)
-Bolhas céu	Sky bubbles
-Bolhas verde	Green bubbles
-Clássicos	Classics
-Espelho d'água	Water mirror
-Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.	This FFmpeg build has no libx264 encoder — baking backgrounds is not possible.
-Fundos	Backgrounds
-Grade magenta	Magenta grid
-Grade neon	Neon grid
-Gradiente fluindo	Flowing gradient
-Gradiente pôr do sol	Sunset gradient
-Holofotes	Spotlights
-Listras diagonais	Diagonal stripes
-Listras solares	Sun stripes
-Não foi possível gerar o fundo “%1”.	Could not generate the background “%1”.
-O fundo “%1” foi gerado, mas não entrou na Central de Mídias.	The background “%1” was generated but did not make it into the Media Pool.
-Ondas Aero	Aero waves
-Ondas curtas	Short waves
-Ondas esmeralda	Emerald waves
-Ondas senoidais	Sine waves
-Plasma suave	Soft plasma
-Raios dourados	Golden rays
-Raios girando	Spinning rays
-Retrô	Retro
-Ripple na superfície	Surface ripple
-Ripple turquesa	Turquoise ripple
-TV azul	Blue TV
-TV estático	TV static
-Varredura CRT	CRT scanlines
-Varredura âmbar	Amber scanlines
-Vidro Aero	Aero glass
-Xadres céu	Sky checkerboard
-Xadres finos	Fine checkerboard
-Xadres rolando	Rolling checkerboard
-Água	Water

@@ -511,8 +511,8 @@ void MainWindow::createActions() {
                "Versão ") +
             QString::fromLatin1(PIERROT_VERSION) +
             tr(" — alfa<br>"
-               "Motores: <b>Colombina</b> v" PIERROT_COLOMBINA_VERSION
-               " (kernel) · <b>Laartman</b> v" PIERROT_LAARTMAN_VERSION
+               "Motores: <b>Colombina</b> v%1"
+               " (kernel) · <b>Laartman</b> v%2"
                " (codecs)<br><br>"
                "<b style='color:#c07800'>Ainda em desenvolvimento:</b> mesa, "
                "lazzi, technicolor, Dottore, velocidade, pivot, analisador, "
@@ -536,7 +536,13 @@ void MainWindow::createActions() {
                "</ul>"
                "<a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a>"
                "<br>YouTube: <a href='https://www.youtube.com/@Inkspoty'>"
-               "youtube.com/@Inkspoty</a>"));
+               "youtube.com/@Inkspoty</a>")
+            // Macros FORA do tr(): o extract_strings para nelas e gravaria
+            // a chave truncada (38 chars onde o runtime tem o parágrafo
+            // inteiro) — a tradução nunca casaria no lookup. Placeholders
+            // mantêm o literal puro e o valor entra por .arg().
+            .arg(QLatin1String(PIERROT_COLOMBINA_VERSION))
+            .arg(QLatin1String(PIERROT_LAARTMAN_VERSION));
         box.setTextInteractionFlags(Qt::TextBrowserInteraction);
         box.exec();
     });

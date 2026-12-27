@@ -13,7 +13,7 @@
  s
  st
  °
- — alfa<br>Motores: <b>Colombina</b> v
+ — alfa<br>Motores: <b>Colombina</b> v%1 (kernel) · <b>Laartman</b> v%2 (codecs)<br><br><b style='color:#c07800'>Ainda em desenvolvimento:</b> mesa, lazzi, technicolor, Dottore, velocidade, pivot, analisador, workspace, mixer + equalizador e animações.<br><br><b>Workspaces:</b> workspaces + workspace bancada.<br><b>Temas:</b> Japan 95, R4 e Claro.<br><br>Pierrot é um editor de vídeo inspirado em 2 programas \"Sony Vegas 8\" e \"Final Cut Express 2003\", totalmente escrito pra linux. Para uso pessoal, baseado nas ferramentas que eu acho úteis.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações adicionais</b><ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls (Propriedades), Media Pool, Source Monitor e o mixer de áudio.</li><li><b>Adobe After Effects</b> — o canvas de composição (Mesa), a faixa de efeitos expandível e o Graph Editor de keyframes.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e o visual de cor/timecode.</li><li><b>Blender</b> — o HUD de transformação do canvas Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a><br>YouTube: <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
 %1 (cópia)
 %1 *
 %1 arquivo(s) já estavam no projeto e foram ignorados.
@@ -463,7 +463,7 @@ Esquerda
 Esquerda:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.
 Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.
-Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo 
+Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.
 Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).
 Esticar Velocidade (W)
 Estilo

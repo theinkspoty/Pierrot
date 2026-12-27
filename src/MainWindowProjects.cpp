@@ -281,12 +281,13 @@ void MainWindow::openProjectFile(const QString& path) {
         QMessageBox::critical(
             this, tr("Projeto de versão mais nova"),
             tr("Este projeto foi salvo por uma versão mais nova do Pierrot\n"
-               "(schema %1%2 — este app é o schema %3, grupo " PIERROT_VERSION_GROUP ").\n\n"
+               "(schema %1%2 — este app é o schema %3, grupo %4).\n\n"
                "Atualize o Pierrot para abrir este arquivo.")
                 .arg(fileVer)
                 .arg(fileGroup.isEmpty() ? QString()
                                          : tr(", grupo %1").arg(fileGroup))
-                .arg(Project::kSchemaVersion));
+                .arg(Project::kSchemaVersion)
+                .arg(QLatin1String(PIERROT_VERSION_GROUP)));
         return;
     }
     bool convertOld = false;
