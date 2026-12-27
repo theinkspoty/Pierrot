@@ -92,6 +92,8 @@
 #include <QPainterPath>
 #include <QPolygonF>
 #include <QComboBox>
+#include <QScrollArea>
+#include <QFrame>
 #include <QTimer>
 #include <QTime>
 #include <QProgressBar>
@@ -694,19 +696,25 @@ void MainWindow::createActions() {
     // Hospedeiro da paleta: sem tamanho fixo na toolbar, a grade a CENTRALIZA
     // na dock nos dois eixos — ela se reajusta ao meio conforme o usuário
     // redimensiona a dock (mais larga ou mais baixa).
+    // A paleta vive numa QScrollArea: quando as16 ferramentas não couberem
+    // no espaço disponível (dock baixa, janela pequena), o usuário rola em
+    // vez de perder botões. widgetResizable mantém o sizeHint da barra —
+    // se couber, sem scrollbar; se não couber, ela aparece sozinha.
+    auto* toolsScroll = new QScrollArea;
+    toolsScroll->setWidgetResizable(true);
+    toolsScroll->setFrameShape(QFrame::NoFrame);
+    toolsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    toolsScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    toolsScroll->setWidget(toolTb);
+
     auto* tbHost = new QWidget;
     auto* tbLay = new QGridLayout(tbHost);
     tbLay->setContentsMargins(0, 0, 0, 0);
     tbLay->setSpacing(0);
-    tbLay->addWidget(toolTb, 0, 0, Qt::AlignCenter);
+    tbLay->addWidget(toolsScroll, 0, 0, Qt::AlignCenter);
 
     m_toolsDock = makeDock(QStringLiteral("toolsDock"), tr("Ferramentas"),
                            tbHost, Qt::BottomDockWidgetArea);
-    // Largura TRAVADA: a barra é vertical (32px naturais: botão min-width30
-    // + padding2) e centralizada no tbHost — se a dock crescer, sobra vazio
-    // em volta. min = max =38: nem cresce pra os lados nem encolhe.
-    m_toolsDock->setMinimumWidth(38);
-    m_toolsDock->setMaximumWidth(38);
     splitDockWidget(m_timelineDock, m_toolsDock, Qt::Horizontal);
     resizeDocks({m_timelineDock, m_toolsDock}, {1920, 38}, Qt::Horizontal);
     // Esta dock nasceu DEPOIS do loop que montou o menu Exibir (ela é
@@ -714,6 +722,40 @@ void MainWindow::createActions() {
     // linha ela não entrava em m_allDocks a tempo e, fechada, não tinha
     // como reabrir pelo menu.
     if (bottomGroup) bottomGroup->addAction(m_toolsDock->toggleViewAction());
+
+    // ── Eixo travado acompanha a FORMA da dock ──────────────────────────
+    // Coluna (mais alta que larga) trava a LARGURA e a barra fica vertical;
+    // faixa (mais larga que alta) trava a ALTURA e a barra vira horizontal
+    // — senão16 botões empilhados não cabem numa faixa de38px.
+    //
+    // Libera os limites ANTES de decidir: com max-width38 segurando, a
+    // dock nunca cresceria numa área nova, a geometria continuaria
+    // "coluna" e a decisão travaria errada pra sempre.
+    auto applyToolsAxis = [this, toolTb]() {
+        const QSize s = m_toolsDock->size();
+        const bool coluna = s.height() >= s.width();
+        toolTb->setOrientation(coluna ? Qt::Vertical : Qt::Horizontal);
+        if (coluna) {
+            m_toolsDock->setMinimumWidth(38);
+            m_toolsDock->setMaximumWidth(38);
+            m_toolsDock->setMinimumHeight(0);
+            m_toolsDock->setMaximumHeight(QWIDGETSIZE_MAX);
+        } else {
+            m_toolsDock->setMinimumHeight(38);
+            m_toolsDock->setMaximumHeight(38);
+            m_toolsDock->setMinimumWidth(0);
+            m_toolsDock->setMaximumWidth(QWIDGETSIZE_MAX);
+        }
+    };
+    connect(m_toolsDock, &QDockWidget::dockLocationChanged, this,
+            [this, applyToolsAxis](Qt::DockWidgetArea) {
+                m_toolsDock->setMinimumWidth(0);
+                m_toolsDock->setMaximumWidth(QWIDGETSIZE_MAX);
+                m_toolsDock->setMinimumHeight(0);
+                m_toolsDock->setMaximumHeight(QWIDGETSIZE_MAX);
+                QTimer::singleShot(0, this, applyToolsAxis);
+            });
+    QTimer::singleShot(0, this, applyToolsAxis);
 }
 
 
