@@ -696,7 +696,11 @@ void MainWindow::createActions() {
 
     m_toolsDock = makeDock(QStringLiteral("toolsDock"), tr("Ferramentas"),
                            tbHost, Qt::BottomDockWidgetArea);
-    m_toolsDock->setMinimumWidth(36);
+    // Largura TRAVADA: a barra é vertical (32px naturais: botão min-width30
+    // + padding2) e centralizada no tbHost — se a dock crescer, sobra vazio
+    // em volta. min = max =38: nem cresce pra os lados nem encolhe.
+    m_toolsDock->setMinimumWidth(38);
+    m_toolsDock->setMaximumWidth(38);
     splitDockWidget(m_timelineDock, m_toolsDock, Qt::Horizontal);
     resizeDocks({m_timelineDock, m_toolsDock}, {1920, 38}, Qt::Horizontal);
 }
