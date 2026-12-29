@@ -664,10 +664,15 @@ void TimelineWidget::mousePressEvent(QMouseEvent* e) {
             }
         } else if (m_tool == ToolSelect || m_tool == ToolMove) {
             // Espaço vazio com a ferramenta de seleção: caixa de seleção
-            // (marquee). Com Ctrl, soma aos já selecionados.
+            // (marquee). Com Ctrl, soma aos já selecionados. A âncora é
+            // gravada em coordenadas de conteúdo (tempo/y) pra sobreviver a
+            // scroll durante o arraste.
             m_dragMode = Marquee;
             m_dragStart = e->pos();
-            m_marqueeRect = QRect(e->pos(), QSize(0, 0));
+            m_marqueeT0 = xToTime(e->pos().x());
+            m_marqueeY0 = e->pos().y() + m_viewTop;
+            m_marqueeCursor = e->pos();
+            syncMarqueeToView();
             update();
         } else {
             m_selected.clear();

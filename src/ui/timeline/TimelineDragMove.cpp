@@ -479,15 +479,13 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                     }
                 }
             }
-            // Recorta o marquee à área de conteúdo (fora do header e da
-            // régua). Sem isso, o selectInMarquee usava o rect bruto e
-            // selecionava clipes com t0 < m_viewStart (xToTime no header)
-            // quando o arraste "subia" para o cabeçalho — pior com a
-            // timeline scrolled para o meio (header logo abaixo da régua).
-            m_marqueeRect = QRect(m_dragStart, e->pos()).normalized()
-                                .intersected(QRect(kHeaderW, kRulerH,
-                                                   qMax(1, width() - kHeaderW),
-                                                   qMax(1, height() - kRulerH)));
+            // A âncora do marquee é de CONTEÚDO (m_marqueeT0/m_marqueeY0) e
+            // só o canto livre segue o mouse — syncMarqueeToView recorta à
+            // área de conteúdo (fora do header/régua) e refaz o retângulo
+            // a cada passo, então scroll/zoom no meio do arraste não
+            // descoloca a caixa das faixas onde ela começou.
+            m_marqueeCursor = e->pos();
+            syncMarqueeToView();
             update();
             return;
         }

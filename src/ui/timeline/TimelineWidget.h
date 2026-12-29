@@ -377,6 +377,7 @@ private:
     void splitClipAt(Clip* c, double t, QStringList* newIds = nullptr);
     void duplicateClip(Clip* c);
     void selectInMarquee(bool add);
+    void syncMarqueeToView(); // refaz m_marqueeRect da âncora de conteúdo
     void razorSplitAt(double t);
     // Novas ferramentas de edição (Kdenlive + Premiere Pro)
     void rippleTrimLeft(Clip* c, double newIn);
@@ -577,6 +578,12 @@ private:
     double m_zoomT0 = 0.0;
     double m_zoomT1 = 0.0;
     QRect m_marqueeRect;
+    // Âncora do marquee em coordenadas de CONTEÚDO (tempo + y do conteúdo),
+    // não de viewport: assim a caixa acompanha scroll/zoom em vez de "subir"
+    // quando o usuário rola pra pegar mais faixas (bug do dono, 27/12).
+    double m_marqueeT0 = 0.0;
+    int m_marqueeY0 = 0;
+    QPoint m_marqueeCursor; // canto livre do marquee (viewport)
     QPoint m_mousePos{-1, -1}; // posição atual do mouse (destaque das alças)
     QString m_hoverCornerClip; // clipe cujo canto de fade está sob o mouse
     int m_hoverCornerSide = 0; // -1 esquerdo, +1 direito, 0 nenhum

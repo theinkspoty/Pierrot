@@ -115,10 +115,15 @@ TimelineWidget::TimelineWidget(QWidget* parent) : QWidget(parent) {
     m_vbar = new QScrollBar(Qt::Vertical, this);
     connect(m_hbar, &QScrollBar::valueChanged, this, [this](int v) {
         m_viewStart = v / m_pps;
+        // Marquee em arraste: a âncora é de conteúdo, então a caixa é
+        // refazida aqui — sem isso ela ficava fixa na viewport e "subia"
+        // em relação às faixas quando o usuário rolava (bug, 27/12).
+        if (m_dragMode == Marquee) syncMarqueeToView();
         refreshView();
     });
     connect(m_vbar, &QScrollBar::valueChanged, this, [this](int v) {
         m_viewTop = v;
+        if (m_dragMode == Marquee) syncMarqueeToView();
         refreshView();
     });
     // Coalesce: várias waveforms/thumbs prontas em sequência não disparam
@@ -231,6 +236,22 @@ void TimelineWidget::invalidateSceneContent() {
 void TimelineWidget::refreshView() {
     m_staticDirty = true;
     update();
+}
+
+// Refaz o retângulo do marquee a partir da âncora em coordenadas de
+// CONTEÚDO (m_marqueeT0/m_marqueeY0) e do canto livre na viewport. A view
+// pode ter rolado ou zoomado desde o press: sem refazer, a caixa ficava
+// parada na tela e "subia" em relação às faixas quando o usuário rolava
+// pra pegar mais (bug do dono, 27/12). O recorte à área de conteúdo evita
+// que a seleção vá pra header/régua (xToTime < viewStart).
+void TimelineWidget::syncMarqueeToView() {
+    if (m_dragMode != Marquee) return;
+    const QPoint anchor(qRound(timeToX(m_marqueeT0)),
+                        m_marqueeY0 - m_viewTop);
+    m_marqueeRect = QRect(anchor, m_marqueeCursor).normalized()
+                        .intersected(QRect(kHeaderW, kRulerH,
+                                           qMax(1, width() - kHeaderW),
+                                           qMax(1, height() - kRulerH)));
 }
 
 void TimelineWidget::setProject(Project* p) {
