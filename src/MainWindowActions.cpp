@@ -94,6 +94,8 @@
 #include <QPolygonF>
 #include <QComboBox>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QWheelEvent>
 #include <QFrame>
 #include <QTimer>
 #include <QTime>
@@ -112,6 +114,54 @@ static QKeySequence appKey(const char* id, const QKeySequence& fallback) {
     const QString v = QSettings().value(QStringLiteral("shortcuts/") + QLatin1String(id)).toString();
     return v.isEmpty() ? fallback : QKeySequence(v);
 }
+
+namespace {
+// ── Rodo do mouse anti-bug da paleta de ferramentas (Tools) ──────────────
+// A dock esconde as barras de scroll de propósito: quem rola é a roda do
+// mouse. O QAbstractScrollArea::wheelEvent do Qt, porém, MANDA o evento
+// direto pra scrollbar do eixo da roda e NÃO tem fallback — se esse eixo
+// está sem range, a scrollbar aceita o evento e não faz nada.
+//
+// Cenário que perdia o movimento: a dock em FAIXA (orientação horizontal,
+// eixo travado em 38px) mais estreita que a paleta — a roda vertical caía
+// na scrollbar vertical (sem range, já que tudo cabe na altura) e as
+// últimas ferramentas ficavam inalcançáveis, sem barra e sem rolagem.
+// O caso espelho (coluna com algo mais largo que 38px) tinha o mesmo
+// defeito.
+//
+// Aqui: mantida a regra de dominância do Qt (|dx| > |dy| escolhe o eixo),
+// mas se o eixo escolhido está morto e o outro tem range, rola no outro —
+// em qualquer orientação, redimensionamento, dock flutuante, aba ou
+// encaixe. Fora isso, cai no comportamento padrão do Qt.
+class ToolsScroll : public QScrollArea {
+public:
+    explicit ToolsScroll(QWidget* parent = nullptr) : QScrollArea(parent) {}
+
+protected:
+    void wheelEvent(QWheelEvent* e) override {
+        QScrollBar* v = verticalScrollBar();
+        QScrollBar* h = horizontalScrollBar();
+        const int dx = e->angleDelta().x();
+        const int dy = e->angleDelta().y();
+        const bool vMorto = !v || v->maximum() <= v->minimum();
+        const bool hMorto = !h || h->maximum() <= h->minimum();
+        if (qAbs(dx) > qAbs(dy)) {
+            // Eixo horizontal escolhido e morto → rola o vertical.
+            if (hMorto && !vMorto) {
+                v->setValue(v->value() - dx); // value - delta = convenção do Qt
+                e->accept();
+                return;
+            }
+        } else if (vMorto && !hMorto) {
+            // Eixo vertical escolhido e morto → rola o horizontal (faixa).
+            h->setValue(h->value() - dy);
+            e->accept();
+            return;
+        }
+        QScrollArea::wheelEvent(e);
+    }
+};
+} // namespace
 
 void MainWindow::createActions() {
     const auto stdIcon = [this](QStyle::StandardPixmap sp) {
@@ -656,7 +706,7 @@ void MainWindow::createActions() {
     //   toolbar no MEIO quando sobra espaço (dock grande → todos os botões
     //   visíveis, centrados). Quando não cabe, o hospedeiro fica no mínimo
     //   da toolbar e a área rola.
-    auto* toolsScroll = new QScrollArea;
+    auto* toolsScroll = new ToolsScroll;
     toolsScroll->setWidgetResizable(true);
     toolsScroll->setFrameShape(QFrame::NoFrame);
     toolsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
