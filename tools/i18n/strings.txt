@@ -15,7 +15,9 @@
  °
 %1 (cópia)
 %1 *
+%1 arquivo(s) de mídia reconectado(s) — salve o projeto (Ctrl+S) para gravar os novos caminhos.
 %1 arquivo(s) já estavam no projeto e foram ignorados.
+%1 de %2 reconectado(s) — %3 ainda ausente(s).
 %1 itens
 %1 itens · %2 selecionados
 %1 · %2 s — arraste para mover no tempo
@@ -63,6 +65,7 @@ Abrir a janela inicial (novo projeto / recentes)
 Abrir as configurações do aplicativo
 Abrir do disco…
 Abrir editor de texto
+Abrir mesmo assim
 Abrir no Source
 Abrir o editor de texto completo do clipe
 Abrir o projeto selecionado
@@ -453,7 +456,10 @@ Escala X (%):
 Escala Y
 Escala Y (%):
 Escala:
+Escolha a pasta onde os arquivos estão
 Escolha uma categoria
+Escolhe o arquivo novo para o item selecionado — os outros ausentes da mesma pasta com o mesmo nome são reconectados também
+Escolhe uma pasta e procura todos os arquivos ausentes por nome, recursivamente
 Escolher cor
 Escorregar (Ctrl+U)
 Escuro
@@ -466,6 +472,7 @@ Esquerda:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.
 Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.
+Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.
 Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).
 Esticar Velocidade (W)
 Estilo
@@ -744,6 +751,9 @@ Linear (padrão)
 Lista
 Listras diagonais
 Listras solares
+Localizar %1
+Localizar tudo…
+Localizar…
 Log da renderização: %1
 Look aplicado: %1
 Looks
@@ -833,6 +843,7 @@ Mídia gerada (gerador)
 Mídia importada por arrasto.
 Mídia inválida
 Mídia já presente
+Mídia não encontrada
 NVIDIA %1 — GPU %2
 Na última execução o Pierrot fechou de repente (possível falha).\n\nUm relatório de crash foi gerado com detalhes técnicos:\n%1
 Nada para importar.
@@ -1287,6 +1298,7 @@ Tipo:
 Tocar/parar o Source (Espaço)
 Todas (contínuas)
 Todas as exportações foram concluídas.
+Todos os %1 arquivo(s) reconectado(s).
 Tom:
 Topo:
 Touch (grava enquanto segura)

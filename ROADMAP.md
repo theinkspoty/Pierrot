@@ -95,8 +95,8 @@ O Pierrot não compete em feature count: compete em **não perder trabalho**.
 
 - [x] **Backup rotativo do `.Blanc`** — `~/Pierrot/backups/`, N=10, em todo
   save/autosave (`MainWindow::makeBackupCopy`).
-- [ ] **Tela de "mídia faltando" + relink** — listar arquivos sumidos e
-  re-apontar em lote.
+- [x] **Tela de "mídia faltando" + relink** — listar arquivos sumidos e
+  re-apontar em lote (`MissingMediaDialog`, abre na abertura do projeto).
 - [x] **Teste real de render/export** — `tst_export_pipeline` roda o ffmpeg de
   verdade, extrai quadro e compara com `generatorFrame()`.
 - [x] **CI GitHub Actions** — build Qt6 + `ctest`, sanitizers e AppImage como
@@ -148,7 +148,7 @@ profissional/ecossistema em terceiro.
 - [ ] **Migração `.ovp` → `.Blanc`** com backup do original antes de converter.
 - [ ] **Recuperação por backup** — se o `.Blanc` não parsear, oferecer o backup
   rotativo mais recente.
-- [ ] **Tela "mídia faltando" + relink** (ver "Núcleo de foco"; canônico
+- [x] **Tela "mídia faltando" + relink** (ver "Núcleo de foco"; canônico
   ali).
 - [ ] **Limite de RAM em 4K** — auditoria dos buffers do
   `FrameWorker`/`MediaCache` (pendência original: nota de auditoria antiga,

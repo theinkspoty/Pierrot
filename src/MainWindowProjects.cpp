@@ -16,6 +16,7 @@
 #include "ui/panels/EffectsWidget.h"
 #include "ui/timeline/ClipPropertiesWidget.h"
 #include "ui/dialogs/TextEditorDialog.h"
+#include "ui/dialogs/MissingMediaDialog.h"
 #include "ui/motion/LazziDock.h"
 #include "ui/motion/AnimPresetDock.h"
 #include "ui/panels/ColorDock.h"
@@ -274,7 +275,9 @@ void MainWindow::openProjectFile(const QString& path) {
     // anterior): avisa que a conversão é one-way e, em caso positivo, migra e
     // já regrava o arquivo no formato novo (o backup rotativo protege o
     // original).
-    const QJsonObject obj = doc.object();
+    // Não-const: a tela de relink pode re-apontar filePaths no JSON
+    // antes do fromJson (ver bloco "Mídia ausente" abaixo).
+    QJsonObject obj = doc.object();
     const int fileVer = Project::schemaOf(obj);
     const QString fileGroup = Project::formatGroupOf(obj);
     if (fileVer > Project::kSchemaVersion) {
@@ -308,13 +311,28 @@ void MainWindow::openProjectFile(const QString& path) {
         if (btn != QMessageBox::Yes) return; // mantém o projeto atual intacto
         convertOld = true;
     }
+    // ── Mídia ausente → tela de relink (estilo Vegas) ────────────────────
+    // Varre o JSON ANTES do fromJson: cancelar a tela aqui deixa o projeto
+    // atual intacto (nada foi carregado ainda) e os reconexões escolhidos
+    // são aplicados direto no JSON — o modelo nasce já com os caminhos
+    // novos, e o probe de proxy/preview dos passos seguinte enxerga tudo.
+    // Só checa MediaItem::filePath — cgLutPath e Track::meshPath ficam
+    // pra uma passada futura (são anexos, não mídia de timeline).
+    const auto missingMedia = Project::findMissingMedia(obj);
+    QHash<QString, QString> relinks;
+    if (!missingMedia.isEmpty()) {
+        MissingMediaDialog dlg(missingMedia, this);
+        if (dlg.exec() != QDialog::Accepted) return; // não abre
+        relinks = dlg.relinks();
+        Project::relinkMedia(obj, relinks);
+    }
+
     if (!m_project.fromJson(obj)) {
         // Defensivo: o portão acima já recusou, mas fromJson é a autoridade.
         QMessageBox::warning(this, tr("Abrir projeto"),
                              tr("Arquivo de projeto recusado (versão não suportada):\n%1").arg(path));
         return;
-    }
-    ++m_projGen; // troca de projeto: invalida callbacks de save em voo
+    }    ++m_projGen; // troca de projeto: invalida callbacks de save em voo
     if (m_project.videoTracks.isEmpty()) m_project.addTrack(false);
     if (m_project.audioTracks.isEmpty()) m_project.addTrack(true);
 
@@ -356,6 +374,16 @@ void MainWindow::openProjectFile(const QString& path) {
                 .arg(QLatin1String(PIERROT_LAARTMAN_VERSION)));
     } else {
         statusBar()->showMessage(tr("Projeto aberto: %1").arg(path));
+    }
+    // Relink na abertura: o projeto em disco ainda tem os caminhos
+    // antigos — marca como modificado pra o save persistir os novos e
+    // avisa o que mudou.
+    if (!relinks.isEmpty()) {
+        setModified();
+        statusBar()->showMessage(
+            tr("%1 arquivo(s) de mídia reconectado(s) — salve o projeto "
+               "(Ctrl+S) para gravar os novos caminhos.").arg(relinks.size()),
+            8000);
     }
 }
 

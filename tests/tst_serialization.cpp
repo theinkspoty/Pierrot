@@ -9,6 +9,8 @@
 // texto e Mesas.
 
 #include <QtTest>
+#include <QTemporaryDir>
+#include <QFile>
 
 #include "colombina/models/ClipAttrs.h"
 #include "colombina/models/Project.h"
@@ -271,6 +273,8 @@ private slots:
     void legacyTransitionKeysKeepDefaults();
     void maskKeyframesRoundTripAndInterpolate();
     void legacyDoubledMeshIsRecovered();
+    void findMissingMediaDetectsGoneFiles();
+    void relinkMediaRewritesPathsInBatch();
 };
 
 void TestSerialization::roundTripIsLossless() {
@@ -717,6 +721,94 @@ void TestSerialization::legacyTransitionKeysKeepDefaults() {
     QCOMPARE(out["videoTracks"].toArray()[0].toObject()["clips"].toArray()[0]
                  .toObject()["transitionType"].toString(),
              QStringLiteral("wipeleft"));
+}
+
+// ── Tela de "mídia faltando" (relink estilo Vegas) ──────────────────────
+// findMissingMedia varre o JSON ANTES do fromJson e reporta só o que não
+// existe em disco: mídia gerada (isSolid) e caminho vazio nunca contam.
+void TestSerialization::findMissingMediaDetectsGoneFiles() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString viva = dir.filePath(QStringLiteral("viva.mp4"));
+    QFile f(viva);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("x");
+    f.close();
+    const QString morta = dir.filePath(QStringLiteral("morta.mp4"));
+
+    Project p = makeProject(); // m1 = /tmp/video.mp4 (provavelmente ausente)
+    MediaItem gerada;
+    gerada.id = QStringLiteral("m5");
+    gerada.isSolid = true;
+    gerada.filePath = QString(); // gerada nunca tem arquivo
+    p.media.append(gerada);
+    MediaItem comArquivo;
+    comArquivo.id = QStringLiteral("m6");
+    comArquivo.filePath = viva;
+    p.media.append(comArquivo);
+    MediaItem sumiu;
+    sumiu.id = QStringLiteral("m7");
+    sumiu.filePath = morta;
+    sumiu.name = QStringLiteral("sumiu");
+    p.media.append(sumiu);
+
+    const auto missing = Project::findMissingMedia(p.toJson());
+
+    // Só a m7 (arquivo sumido) e a m1 (/tmp/video.mp4, se não existir) —
+    // nem m5 (isSolid), nem m6 (arquivo vivo).
+    QStringList ids;
+    for (const auto& mm : missing) ids << mm.id;
+    QVERIFY(ids.contains(QStringLiteral("m7")));
+    QVERIFY(!ids.contains(QStringLiteral("m6")));
+    QVERIFY(!ids.contains(QStringLiteral("m5")));
+    for (const auto& mm : missing)
+        QVERIFY2(!QFile::exists(mm.path),
+                 qPrintable(QStringLiteral("reportado como ausente: %1")
+                                .arg(mm.path)));
+    // A m7 carrega o que a tela precisa exibir.
+    bool achou = false;
+    for (const auto& mm : missing)
+        if (mm.id == QStringLiteral("m7")) {
+            achou = true;
+            QCOMPARE(mm.path, morta);
+            QCOMPARE(mm.name, QStringLiteral("sumiu"));
+        }
+    QVERIFY(achou);
+}
+
+// relinkMedia re-aponta em lote por caminho antigo: o mesmo arquivo
+// importado N vezes (vários MediaItem com o filePath igual) muda de uma
+// vez; itens com outro caminho ficam intocados.
+void TestSerialization::relinkMediaRewritesPathsInBatch() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString novo = dir.filePath(QStringLiteral("novo.mp4"));
+
+    Project p = makeProject();
+    MediaItem duplicada;
+    duplicada.id = QStringLiteral("m8");
+    duplicada.filePath = p.media[0].filePath; // mesmo path da m1
+    p.media.append(duplicada);
+
+    QJsonObject o = p.toJson();
+    const QString antigo = o["media"].toArray()[0].toObject()["filePath"].toString();
+    QVERIFY(!antigo.isEmpty());
+
+    QHash<QString, QString> relinks;
+    relinks.insert(antigo, novo);
+    relinks.insert(QStringLiteral("/caminho/inexistente/x.mp4"),
+                   QStringLiteral("/ignorado/y.mp4"));
+    const int changed = Project::relinkMedia(o, relinks);
+
+    QCOMPARE(changed, 2); // m1 e m8 (mesmo path) — o resto intocado
+    const QJsonArray ma = o["media"].toArray();
+    QCOMPARE(ma[0].toObject()["filePath"].toString(), novo);
+    int iguais = 0;
+    for (const QJsonValue& v : ma)
+        if (v.toObject()["filePath"].toString() == novo) ++iguais;
+    QCOMPARE(iguais, 2);
+    // Relink vazio não mexe em nada.
+    QCOMPARE(Project::relinkMedia(o, QHash<QString, QString>()), 0);
 }
 
 QTEST_APPLESS_MAIN(TestSerialization)

@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonValue>
 #include <QDebug>
+#include <QFile>
 
 static QJsonObject mediaToJson(const MediaItem& m) {
     QJsonObject o;
@@ -898,4 +899,47 @@ bool Project::fromJson(const QJsonObject& o) {
         }
     }
     return true;
+}
+
+// ── Mídia ausente em disco (tela de relink, estilo Vegas) ────────────────
+// Varre o JSON ANTES do fromJson: a tela de relink roda na abertura do
+// projeto e, se o usuário cancelar, nada foi carregado — o projeto atual
+// segue intacto. Mídias geradas (isSolid) têm filePath vazio por definição
+// e nunca entram na lista; idem caminhos vazios.
+QVector<Project::MissingMedia>
+Project::findMissingMedia(const QJsonObject& projectJson) {
+    QVector<MissingMedia> out;
+    const QJsonArray ma = projectJson["media"].toArray();
+    for (const QJsonValue& v : ma) {
+        const QJsonObject o = v.toObject();
+        if (o["isSolid"].toBool()) continue;
+        const QString fp = o["filePath"].toString();
+        if (fp.isEmpty() || QFile::exists(fp)) continue;
+        MissingMedia mm;
+        mm.id = o["id"].toString();
+        mm.name = o["name"].toString();
+        mm.path = fp;
+        out.append(mm);
+    }
+    return out;
+}
+
+// Relink em lote por caminho: o mesmo arquivo pode estar importado várias
+// vezes (vários MediaItem com o filePath igual) — todos apontam pro mesmo
+// novo caminho de uma vez.
+int Project::relinkMedia(QJsonObject& projectJson,
+                         const QHash<QString, QString>& relinks) {
+    if (relinks.isEmpty()) return 0;
+    int changed = 0;
+    QJsonArray ma = projectJson["media"].toArray();
+    for (int i = 0; i < ma.size(); ++i) {
+        QJsonObject o = ma[i].toObject();
+        const QString np = relinks.value(o["filePath"].toString());
+        if (np.isEmpty()) continue;
+        o["filePath"] = np;
+        ma[i] = o;
+        ++changed;
+    }
+    if (changed > 0) projectJson["media"] = ma;
+    return changed;
 }

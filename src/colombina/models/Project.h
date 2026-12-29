@@ -1318,6 +1318,29 @@ public:
         return o["formatGroup"].toString();
     }
 
+    // ── Mídia ausente em disco (tela de relink, estilo Vegas) ────────────
+    // Um MediaItem cujo filePath gravado não existe mais no disco (arquivo
+    // movido, renomeado ou apagado).
+    struct MissingMedia {
+        QString id;   // MediaItem::id
+        QString name; // nome de exibição (MediaItem::name)
+        QString path; // filePath gravado — o que sumiu
+    };
+
+    // Varre a chave "media" do JSON do projeto e devolve os itens cujo
+    // filePath NÃO existe em disco. Mídias geradas (isSolid) e caminhos
+    // vazios nunca contam — elas não apontam pra arquivo nenhum. É a base
+    // da tela de relink; roda ANTES do fromJson pra que cancelar a tela
+    // não toque no projeto atual.
+    static QVector<MissingMedia> findMissingMedia(const QJsonObject& projectJson);
+
+    // Reconecta em lote: para cada (caminho antigo → caminho novo) do
+    // mapa, re-aponta TODO item de "media" cujo filePath casa com o
+    // antigo (o mesmo arquivo pode estar importado mais de uma vez).
+    // Devolve quantos itens foram alterados.
+    static int relinkMedia(QJsonObject& projectJson,
+                           const QHash<QString, QString>& relinks);
+
     QJsonObject toJson() const;
     // false = RECUSADO (schema mais novo que o suportado); o projeto NÃO é
     // modificado. Arquivos antigos (schema menor) carregam com migração.
