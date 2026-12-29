@@ -214,11 +214,11 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
     }
     const QFont basef = p.font();
     const QColor tc = trackColorAt(tr, index);
-    // Tinta do card por luminância PERCEBIDA (não a lightness HSL do
-    // readableTextOn): âmbar/amarelo claros pedem letra escura mesmo com
-    // HSL lightness média. Só aqui — os clipes continuam no helper.
-    const int lum = (299 * tc.red() + 587 * tc.green() + 114 * tc.blue()) / 1000;
-    const QColor ink = lum > 135 ? QColor(0x1A, 0x1A, 0x1A) : QColor(0xEA, 0xEA, 0xEA);
+    // Tinta do card SEMPRE clara (pedido do dono, 27/12): a regra antiga
+    // trocava pra letra escura por luminância nos cards claros (âmbar/
+    // amarelo) e o V3 ficava com texto preto enquanto os outros eram
+    // brancos — o dono quer todos iguais. Os clipes continuam no helper.
+    const QColor ink = QColor(0xEA, 0xEA, 0xEA);
     const bool miniStrip = tr.collapsed || (rowH - kResizeHandleH) < 24;
 
     // Destaque superior só no modo tira (recolhida/baixa): no modo card a
@@ -268,20 +268,22 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
         p.setFont(basef);
         drawTrackTypeGlyph(p, QRect(4, y + rowH / 2 + 1, 16, 14), tr.audio, ink);
 
-        // Borda CURVA com a forma ORIGINAL: a zona VIVA aponta para a
-        // direita (para dentro da escura) na linha dos medidores — Opac/Vol
-        // em y+27, o rabisco do dono (27/12). Ombros em kHeaderW-102; a
-        // curva alcança +20px na altura do slider (controle = ombro+40).
-        // O y do controle (zcy) faz o vértice do quadrático cair exatamente
-        // em y+27 em qualquer altura de faixa.
-        const int zs = kHeaderW - 102;
-        const int zc = zs + 40; // vértice em zs+20 (t=0.5 do quadrático)
+        // Borda em CHEVRON (duas retas, PONTUDA): a zona VIVA aponta para a
+        // direita na linha dos medidores — Opac/Vol em y+27. Ombros em
+        // kHeaderW-122, ponta +9px além (proporção da referência do dono,
+        // 27/12: o branco termina antes do trilho, sem invadir a zona
+        // escura). O zty repõe o y do vértice do quadrático antigo — o
+        // dono achou a curva arredondada demais e pediu ponta (27/12).
+        const int zs = kHeaderW - 122;
         const double zcy =
             y + std::clamp(54.0 - rowH / 2.0, 2.0, double(rowH - 2));
+        const double ztx = zs + 9;
+        const double zty = (y + 2 + 2 * zcy + (y + rowH - 2)) / 4.0;
         auto zoneEdge = [&] {
             QPainterPath e;
             e.moveTo(zs, y + 2);
-            e.quadTo(zc, zcy, zs, y + rowH - 2);
+            e.lineTo(ztx, zty);
+            e.lineTo(zs, y + rowH - 2);
             return e;
         };
         QPainterPath zone = zoneEdge();
@@ -395,9 +397,9 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             nameX = kColorStripW + 16;
         }
         // Largura para antes da borda curva (a borda mínima é o ombro em
-        // kHeaderW-102; na altura do texto ela afasta para a direita) — com
+        // kHeaderW-122; na altura do texto ela afasta para a direita) — com
         // folga, para não cair em cima da zona escura.
-        const int nameMax = std::min((kHeaderW - 82) - nameX, (kHeaderW - 104) - nameX);
+        const int nameMax = std::min((kHeaderW - 82) - nameX, (kHeaderW - 124) - nameX);
         QFont tgf = basef;
         tgf.setBold(true);
         tgf.setPointSizeF(9.5);
