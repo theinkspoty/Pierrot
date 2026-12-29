@@ -382,11 +382,31 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
         auto* autoLay = new QFormLayout(autoBox);
         autoLay->addRow(m_autoSave);
         autoLay->addRow(tr("Intervalo:"), m_autoInterval);
+        // Docks experimentais: painéis em teste que ficam FORA da criação
+        // enquanto desligados (sem resto de código morto na janela). O
+        // efeito é na próxima abertura — por isso o aviso de reinício.
+        auto* expBox = new QGroupBox(tr("Docks experimentais"), page);
+        auto* expLay = new QVBoxLayout(expBox);
+        m_expDocks = new QCheckBox(tr("Ativar docks experimentais (Fundos animados)"), page);
+        m_expDocks->setChecked(s.value("experimentalDocks", false).toBool());
+        m_expDocks->setToolTip(tr("Liga painéis ainda em teste. Requer reinício "
+                                  "do aplicativo para tomar efeito."));
+        expLay->addWidget(m_expDocks);
+        auto* expHint = new QLabel(
+            tr("Esses docks estão em desenvolvimento e ainda não estão "
+               "prontos — podem mudar ou desaparecer entre as atualizações. "
+               "Quando ficarem estáveis, saem desta aba de configurações e "
+               "passam a aparecer normalmente."), expBox);
+        expHint->setStyleSheet(
+            QStringLiteral("color: %1;").arg(themeColors().placeholderText.name()));
+        expHint->setWordWrap(true);
+        expLay->addWidget(expHint);
         v->addWidget(mkvBox);
         v->addWidget(themeBox);
         v->addWidget(palBox);
         v->addWidget(langBox);
         v->addWidget(autoBox);
+        v->addWidget(expBox);
         v->addStretch(1);
         m_stack->addWidget(page);
     }
@@ -989,6 +1009,11 @@ bool SettingsDialog::autoSaveEnabled() const { return m_autoSave->isChecked(); }
 bool SettingsDialog::proxiesEnabled() {
     return QSettings().value("proxiesEnabled", true).toBool();
 }
+bool SettingsDialog::experimentalDocksEnabled() {
+    // Desligado por padrão: o dock Fundos animados é experimental e some
+    // da janela até o usuário ligar aqui e reiniciar.
+    return QSettings().value("experimentalDocks", false).toBool();
+}
 int SettingsDialog::autoSaveMinutes() const { return m_autoInterval->value(); }
 bool SettingsDialog::mkvWarning() const { return m_mkvWarn->isChecked(); }
 
@@ -1004,6 +1029,7 @@ void SettingsDialog::accept() {
     FFmpegDecoder::setHardwareDecodeEnabled(m_hwDecode->isChecked());
     s.setValue("proxiesEnabled", m_proxies->isChecked());
     ProxyManager::instance().setEnabled(m_proxies->isChecked());
+    s.setValue("experimentalDocks", m_expDocks->isChecked());
     s.setValue("proxyMinWidth", m_proxyMinWidth->value());
     ProxyManager::instance().setThresholdWidth(m_proxyMinWidth->value());
     s.setValue("proxyHwEncode", m_proxyHwEncode->isChecked());

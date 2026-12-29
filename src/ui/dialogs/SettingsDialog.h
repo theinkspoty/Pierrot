@@ -41,6 +41,9 @@ public:
     // Pasta padrão onde o diálogo de exportação abre. Opcional (ativável).
     static bool exportDefaultDirEnabled();
     static QString exportDefaultDir();
+    // Docks experimentais (Fundos animados): painéis em teste, escondidos
+    // por padrão. Lido na criação das docks — mudou, reinicia o app.
+    static bool experimentalDocksEnabled();
 
     // Valores escolhidos no diálogo (aplicar depois do OK).
     bool autoSaveEnabled() const;
@@ -71,6 +74,7 @@ private:
     QCheckBox* m_trimmer = nullptr;
     QCheckBox* m_hwDecode = nullptr;
     QCheckBox* m_proxies = nullptr;
+    QCheckBox* m_expDocks = nullptr; // docks experimentais (Fundos animados)
     QSpinBox*  m_proxyMinWidth = nullptr; // limiar de largura p/ gerar proxy
     QCheckBox* m_proxyHwEncode = nullptr; // proxy via GPU (NVENC+scale_cuda)
     QSpinBox*  m_proxyNice = nullptr;     // prioridade (nice) do ffmpeg do proxy

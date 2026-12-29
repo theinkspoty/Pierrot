@@ -10,7 +10,7 @@ const QHash<QString, QString>& enTranslationTable() {
         // BEGIN-GENERATED
         // Tabela de tradução pt-BR → English. Gerada por
         // tools/i18n/gen_en.py — não editar manualmente.
-        // Entradas: 1496
+        // Entradas: 1500
         { QStringLiteral("  (%1 ignorado(s))"), QStringLiteral("  (%1 ignored)") },
         { QStringLiteral("  Erro: %1"), QStringLiteral("  Error: %1") },
         { QStringLiteral("  Não foi possível iniciar o ffmpeg."), QStringLiteral("  Could not start ffmpeg.") },
@@ -182,6 +182,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Ativar Reverb EX"), QStringLiteral("Enable Reverb EX") },
         { QStringLiteral("Ativar Reverb LS"), QStringLiteral("Enable Reverb LS") },
         { QStringLiteral("Ativar VHS"), QStringLiteral("Enable VHS") },
+        { QStringLiteral("Ativar docks experimentais (Fundos animados)"), QStringLiteral("Enable experimental docks (Animated Backgrounds)") },
         { QStringLiteral("Ativar salvamento automático"), QStringLiteral("Enable autosave") },
         { QStringLiteral("Ativar/Desativar"), QStringLiteral("Enable/Disable") },
         { QStringLiteral("Ativar/Desativar efeito"), QStringLiteral("Enable/Disable effect") },
@@ -405,6 +406,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Dividir clipes"), QStringLiteral("Split clips") },
         { QStringLiteral("Dividir e excluir"), QStringLiteral("Split and delete") },
         { QStringLiteral("Dividir no playhead"), QStringLiteral("Split at the playhead") },
+        { QStringLiteral("Docks experimentais"), QStringLiteral("Experimental docks") },
         { QStringLiteral("Dottore"), QStringLiteral("Dottore") },
         { QStringLiteral("Dottore — %1"), QStringLiteral("Dottore — %1") },
         { QStringLiteral("Dottore — Motion"), QStringLiteral("Dottore — Motion") },
@@ -490,6 +492,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Esquerda"), QStringLiteral("Left") },
         { QStringLiteral("Esquerda:"), QStringLiteral("Left:") },
         { QStringLiteral("Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais."), QStringLiteral("This feature is under development and may have performance issues or give incorrect results in the preview and in the export. We recommend following the next Pierrot versions before using it in real projects.") },
+        { QStringLiteral("Esses docks estão em desenvolvimento e ainda não estão prontos — podem mudar ou desaparecer entre as atualizações. Quando ficarem estáveis, saem desta aba de configurações e passam a aparecer normalmente."), QStringLiteral("These docks are under development and not ready yet — they may change or disappear between updates. Once they are stable, they leave this settings tab and show up normally.") },
         { QStringLiteral("Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível."), QStringLiteral("This FFmpeg build has no libx264 encoder — baking backgrounds is not possible.") },
         { QStringLiteral("Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo."), QStringLiteral("This project was saved by a newer version of Pierrot\n(schema %1%2 — this app is schema %3, group %4).\n\nUpdate Pierrot to open this file.") },
         { QStringLiteral("Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, ou abra o projeto mesmo assim — o que não for reconectado fica ausente."), QStringLiteral("These files are part of the project but are no longer on disk. Locate them to relink, or open the project anyway — anything not relinked stays missing.") },
@@ -764,6 +767,7 @@ const QHash<QString, QString>& enTranslationTable() {
         { QStringLiteral("Lento"), QStringLiteral("Slow") },
         { QStringLiteral("Lift"), QStringLiteral("Lift") },
         { QStringLiteral("Lift = sombras · Gamma = meios · Gain = realces"), QStringLiteral("Lift = shadows · Gamma = mids · Gain = highlights") },
+        { QStringLiteral("Liga painéis ainda em teste. Requer reinício do aplicativo para tomar efeito."), QStringLiteral("Turns on panels still in testing. Requires restarting the app to take effect.") },
         { QStringLiteral("Limiar (só claros):"), QStringLiteral("Threshold (bright only):") },
         { QStringLiteral("Limites: %1–%2 × %3–%4 px · %5–%6 fps"), QStringLiteral("Limits: %1–%2 × %3–%4 px · %5–%6 fps") },
         { QStringLiteral("Limpar"), QStringLiteral("Clear") },

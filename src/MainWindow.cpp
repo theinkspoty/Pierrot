@@ -638,8 +638,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     });
     connect(m_timeline, &TimelineWidget::mesaOpenRequested, this, [this](const QString& mesaId) {
         m_mesa->setMesaId(mesaId);
-        m_mesaDock->show();
-        m_mesaDock->raise();
+        // Dock pode não existir (Mesa escondida — kDocksExperimentaisVisiveis).
+        if (m_mesaDock) {
+            m_mesaDock->show();
+            m_mesaDock->raise();
+        }
         m_mesa->refresh();
     });
     // Tracks enviadas para a Mesa → atualiza o dock se for a Mesa aberta.
@@ -697,7 +700,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             statusBar()->showMessage(tr("Crie uma Mesa antes de importar .obj."), 3500);
             return;
         }
-        if (!m_mesaDock->isVisible()) {
+        if (m_mesaDock && !m_mesaDock->isVisible()) {
             m_mesaDock->show();
             m_mesaDock->raise();
         }
@@ -719,7 +722,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             statusBar()->showMessage(tr("Crie uma Mesa antes de importar .blend."), 3500);
             return;
         }
-        if (!m_mesaDock->isVisible()) {
+        if (m_mesaDock && !m_mesaDock->isVisible()) {
             m_mesaDock->show();
             m_mesaDock->raise();
         }
@@ -757,24 +760,27 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Dock Fundos: mesmo contrato da pool (hover/soltura direta), mas o
     // card materializa o fundo — assa o MP4, registra a MediaItem e só
     // então solta. Clique duplo entra no playhead em vez de soltar.
-    connect(m_fundosWidget, &FundosDock::dragHover, m_timeline,
-            &TimelineWidget::showDropHover);
-    connect(m_fundosWidget, &FundosDock::dragHoverCleared, m_timeline,
-            &TimelineWidget::hideDropHover);
-    connect(m_fundosWidget, &FundosDock::mediaDropped, this,
-            [this](const QStringList& ids, const QPoint& g) {
-        if (m_timeline->rect().contains(m_timeline->mapFromGlobal(g)))
-            m_timeline->dropMediaAt(ids, g);
-    });
-    connect(m_fundosWidget, &FundosDock::mediaInserted, m_timeline,
-            &TimelineWidget::addMediaAtPlayhead);
-    connect(m_fundosWidget, &FundosDock::backgroundAdded, this,
-            [this](const QString&) {
-        m_pool->refreshFromProject();
-        setModified();
-    });
-    connect(m_fundosWidget, &FundosDock::editStart, this,
-            &MainWindow::pushUndo);
+    // Só existe se "Docks experimentais" estiver ligado nas configurações.
+    if (m_fundosWidget) {
+        connect(m_fundosWidget, &FundosDock::dragHover, m_timeline,
+                &TimelineWidget::showDropHover);
+        connect(m_fundosWidget, &FundosDock::dragHoverCleared, m_timeline,
+                &TimelineWidget::hideDropHover);
+        connect(m_fundosWidget, &FundosDock::mediaDropped, this,
+                [this](const QStringList& ids, const QPoint& g) {
+            if (m_timeline->rect().contains(m_timeline->mapFromGlobal(g)))
+                m_timeline->dropMediaAt(ids, g);
+        });
+        connect(m_fundosWidget, &FundosDock::mediaInserted, m_timeline,
+                &TimelineWidget::addMediaAtPlayhead);
+        connect(m_fundosWidget, &FundosDock::backgroundAdded, this,
+                [this](const QString&) {
+            m_pool->refreshFromProject();
+            setModified();
+        });
+        connect(m_fundosWidget, &FundosDock::editStart, this,
+                &MainWindow::pushUndo);
+    }
     connect(m_timeline, &TimelineWidget::editStart, this, &MainWindow::pushUndo);
     connect(m_timeline, &TimelineWidget::undoLabel, this, &MainWindow::setUndoLabel);
     connect(m_timeline, &TimelineWidget::loopChanged, m_preview, &PreviewWidget::setLoopRange);

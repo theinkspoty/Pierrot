@@ -1494,3 +1494,7 @@ Vol:	Vol:
 Volume	Volume
 Wow & Flutter:	Wow & Flutter:
 Zoom	Zoom
+Ativar docks experimentais (Fundos animados)	Enable experimental docks (Animated Backgrounds)
+Docks experimentais	Experimental docks
+Esses docks estão em desenvolvimento e ainda não estão prontos — podem mudar ou desaparecer entre as atualizações. Quando ficarem estáveis, saem desta aba de configurações e passam a aparecer normalmente.	These docks are under development and not ready yet — they may change or disappear between updates. Once they are stable, they leave this settings tab and show up normally.
+Liga painéis ainda em teste. Requer reinício do aplicativo para tomar efeito.	Turns on panels still in testing. Requires restarting the app to take effect.

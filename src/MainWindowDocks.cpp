@@ -103,6 +103,16 @@
 #include <QFutureWatcher>
 #include <QThreadPool>
 
+// ── Docks escondidas dos usuários ──────────────────────────────────────
+// Mesa, Velocidade e Pivot são experimentais: o dono as tirou da interface
+// pra ninguém ligar por curiosidade e acabar estragando o próprio projeto
+// (29/12). Sem entrada nas configurações — só o Fundos tem caminho de
+// ligar (checkbox "Docks experimentais"). Os WIDGETS continuam criados
+// (muitos connects/refreshes do app dependem deles); o que não nasce é o
+// DOCK — sem dock, nada jamais mostra a janela. Pra devolver, ligue esta
+// chave.
+constexpr bool kDocksExperimentaisVisiveis = false;
+
 QDockWidget* MainWindow::makeDock(const QString& objectName, const QString& title,
                                   QWidget* content, Qt::DockWidgetArea area) {
     QDockWidget* dock = new QDockWidget(title, this);
@@ -166,17 +176,20 @@ void MainWindow::createDocks() {
     splitDockWidget(m_timelineDock, m_graphDock, Qt::Vertical);
 
     // Editor de Velocidade — aba do Editor de Curvas (mesma família de UI).
-    m_velocityDock = makeDock(QStringLiteral("velocityDock"), tr("Velocidade"),
-                              m_velocity, Qt::BottomDockWidgetArea);
-    tabifyDockWidget(m_graphDock, m_velocityDock);
-    m_velocityDock->hide();
-
     // Pivot — aba do Editor de Curvas/Velocidade (edição 3D do clipe).
-    m_pivotDock = makeDock(QStringLiteral("pivotDock"), tr("Pivot"),
-                           m_pivot, Qt::BottomDockWidgetArea);
-    tabifyDockWidget(m_graphDock, m_pivotDock);
-    tabifyDockWidget(m_velocityDock, m_pivotDock);
-    m_pivotDock->hide();
+    // Ambos escondidos dos usuários: kDocksExperimentaisVisiveis.
+    if (kDocksExperimentaisVisiveis) {
+        m_velocityDock = makeDock(QStringLiteral("velocityDock"), tr("Velocidade"),
+                                  m_velocity, Qt::BottomDockWidgetArea);
+        tabifyDockWidget(m_graphDock, m_velocityDock);
+        m_velocityDock->hide();
+
+        m_pivotDock = makeDock(QStringLiteral("pivotDock"), tr("Pivot"),
+                               m_pivot, Qt::BottomDockWidgetArea);
+        tabifyDockWidget(m_graphDock, m_pivotDock);
+        tabifyDockWidget(m_velocityDock, m_pivotDock);
+        m_pivotDock->hide();
+    }
 
     // Dottore — segundo viewer de edição de motion (formas). Nasce à direita,
     // ao lado do Preview (mesma área do Pantalone), para editar e ver o
@@ -238,11 +251,16 @@ void MainWindow::createDocks() {
     // Fundos — biblioteca de fundos animados (miniatura ao vivo; arrastar
     // assa um MP4 em cache e vira mídia comum). Mesma família das faixas
     // criativas da direita: Lazzi, Animação, Fundos, Technicolor.
-    m_fundosWidget = new FundosDock(this);
-    m_fundosWidget->setTimeline(m_timeline);
-    m_fundosDock = makeDock(QStringLiteral("fundosDock"), tr("Fundos"),
-                            m_fundosWidget, Qt::RightDockWidgetArea);
-    tabifyDockWidget(m_animPresetDock, m_fundosDock);
+    // EXPERIMENTAL: fora por padrão; liga em Configurações → Geral →
+    // "Docks experimentais" e reinicia. Sem o dock, os connects de
+    // FundosDock no MainWindow ficam guardados por m_fundosWidget != null.
+    if (SettingsDialog::experimentalDocksEnabled()) {
+        m_fundosWidget = new FundosDock(this);
+        m_fundosWidget->setTimeline(m_timeline);
+        m_fundosDock = makeDock(QStringLiteral("fundosDock"), tr("Fundos"),
+                                m_fundosWidget, Qt::RightDockWidgetArea);
+        tabifyDockWidget(m_animPresetDock, m_fundosDock);
+    }
 
     // Technicolor — correção de cor e looks analógicos.
     m_colorWidget = new ColorDock(this);
@@ -312,13 +330,17 @@ void MainWindow::createDocks() {
     tabifyDockWidget(m_mixerDock, m_equalizerDock);
     m_equalizerDock->hide();
 
-    // Mesa (composição 2D) — dock ao lado do preview.
+    // Mesa (composição 2D) — dock ao lado do preview. O widget nasce
+    // mesmo escondido (connects/refreshes do app o usam); o DOCK fica de
+    // fora — kDocksExperimentaisVisiveis.
     m_mesa = new MesaWidget(this);
     m_mesa->setProject(&m_project);
-    m_mesaDock = makeDock(QStringLiteral("mesaDock"), tr("Mesa"),
-                          m_mesa, Qt::RightDockWidgetArea);
-    tabifyDockWidget(m_pantaloneDock, m_mesaDock);
-    m_mesaDock->hide();
+    if (kDocksExperimentaisVisiveis) {
+        m_mesaDock = makeDock(QStringLiteral("mesaDock"), tr("Mesa"),
+                              m_mesa, Qt::RightDockWidgetArea);
+        tabifyDockWidget(m_pantaloneDock, m_mesaDock);
+        m_mesaDock->hide();
+    }
 
     // Histórico de edições (undo/redo) — dock à direita, agrupado na pilha
     // de Efeitos/Express.
@@ -359,8 +381,9 @@ void MainWindow::createDocks() {
                             scopeBox, Qt::RightDockWidgetArea);
     // Fica na pilha da Mesa (área direita, ao lado do preview), como o
     // comentário acima descreve. raise() deixa a aba Analyzer selecionada
-    // quando o usuário abre o dock.
-    tabifyDockWidget(m_mesaDock, m_scopesDock);
+    // quando o usuário abre o dock. Sem a Mesa (escondida), o Analisador
+    // cai na pilha do Pantalone — continua à direita, junto ao preview.
+    tabifyDockWidget(m_mesaDock ? m_mesaDock : m_pantaloneDock, m_scopesDock);
     m_scopesDock->raise();
     m_scopesDock->hide();
     auto* scopeTimer = new QTimer(this);
@@ -403,7 +426,10 @@ void MainWindow::applyInitialDockWidths() {
     resizeDocks({m_poolDock}, {420}, Qt::Horizontal);
     resizeDocks({m_fileBrowserDock}, {220}, Qt::Horizontal);
     resizeDocks({m_effectsDock, m_expressDock, m_histDock}, {260}, Qt::Horizontal);
-    resizeDocks({m_pantaloneDock, m_mesaDock, m_scopesDock}, {280}, Qt::Horizontal);
+    if (m_mesaDock)
+        resizeDocks({m_pantaloneDock, m_mesaDock, m_scopesDock}, {280}, Qt::Horizontal);
+    else
+        resizeDocks({m_pantaloneDock, m_scopesDock}, {280}, Qt::Horizontal);
     // Paleta de ferramentas: coluna estreita ao lado da timeline (Tools).
     if (m_toolsDock) resizeDocks({m_toolsDock}, {38}, Qt::Horizontal);
 }

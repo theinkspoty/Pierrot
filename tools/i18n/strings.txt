@@ -167,6 +167,7 @@ Ativar Resolução PS1
 Ativar Reverb EX
 Ativar Reverb LS
 Ativar VHS
+Ativar docks experimentais (Fundos animados)
 Ativar salvamento automático
 Ativar/Desativar
 Ativar/Desativar efeito
@@ -387,6 +388,7 @@ Dividir clipe no playhead (S)
 Dividir clipes
 Dividir e excluir
 Dividir no playhead
+Docks experimentais
 Dottore
 Dottore — %1
 Dottore — Motion
@@ -470,6 +472,7 @@ Espessura contorno (%):
 Esquerda
 Esquerda:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.
+Esses docks estão em desenvolvimento e ainda não estão prontos — podem mudar ou desaparecer entre as atualizações. Quando ficarem estáveis, saem desta aba de configurações e passam a aparecer normalmente.
 Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.
 Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.
@@ -739,6 +742,7 @@ Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e 
 Lento
 Lift
 Lift = sombras · Gamma = meios · Gain = realces
+Liga painéis ainda em teste. Requer reinício do aplicativo para tomar efeito.
 Limiar (só claros):
 Limites: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar
