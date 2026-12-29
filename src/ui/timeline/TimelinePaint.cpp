@@ -764,6 +764,12 @@ void TimelineWidget::renderOverlays(QPainter& p) {
     const int R = kRulerH;
 
     if (m_loopOut > m_loopIn) {
+        // Recorta à área de conteúdo: com a view rolada, o início do loop
+        // passa de kHeaderW e a faixa, as bordas, as tabs e o badge vazariam
+        // por cima do cabeçalho das faixas. Mesmo corte da marquee — o loop é
+        // o único overlay que ficava de fora.
+        p.save();
+        p.setClipRect(QRect(H, 0, width() - H, height()), Qt::IntersectClip);
         const int lx0 = (int)timeToX(m_loopIn);
         const int lx1 = (int)timeToX(m_loopOut);
         p.fillRect(QRect(lx0, 0, lx1 - lx0, R), QColor(140, 195, 255, 90));
@@ -801,6 +807,7 @@ void TimelineWidget::renderOverlays(QPainter& p) {
             p.drawText(badge, Qt::AlignCenter, tag);
             p.setFont(p.font());
         }
+        p.restore();
     }
 
     // Chip de range (in–out do clipe) só enquanto o mouse está sobre ele e o
@@ -842,28 +849,45 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         }
     }
 
-    const double px = H + (m_playhead - m_viewStart) * m_pps;
-    if (px >= H && px <= width()) {
-        p.setPen(themeColors().playhead);
-        p.drawLine((int)px, R, (int)px, height());
-        QPolygon tri;
-        tri << QPoint((int)px - 6, 0) << QPoint((int)px + 6, 0) << QPoint((int)px, 9);
+    // ── Agulha (playhead) ────────────────────────────────────────────────────
+    // Cabeça quadrada, fina e sólida — um bloco único de cor, sem moldura e
+    // sem luz interna: quanto mais enxuta, mais a linha carrega a agulha. A
+    // haste nasce embaixo do bloco (acabou o vazio que existia na régua) e
+    // carrega halo na cor da própria agulha: mesma receita de 2 passadas da
+    // guia de snap, mas sem o branco — agulha e guia continuam se
+    // distinguindo.
+    constexpr int kHeadTop = 2;
+    auto drawNeedle = [&](double x, const QColor& core, const QColor& fill,
+                          double halfW, int headH, bool main) {
+        const int ix = (int)x;
+        const int y0 = kHeadTop + headH - 1; // haste começa sob o bloco
+        const bool dragging = main && m_dragMode == PlayheadDrag;
+        QColor halo = core;
+        halo.setAlpha(dragging ? 95 : 70);
+        p.setPen(QPen(halo, 3));
+        p.drawLine(ix, y0, ix, height());
+        p.setPen(QPen(core, dragging ? 2 : 1));
+        p.drawLine(ix, y0, ix, height());
+        // AA só no bloco: a haste de 1 px tem que continuar nítida.
+        p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(Qt::NoPen);
-        p.setBrush(themeColors().playheadHandle);
-        p.drawPolygon(tri);
-    }
+        p.setBrush(fill);
+        p.drawRoundedRect(QRectF(x - halfW, kHeadTop, halfW * 2.0, headH),
+                          2.0, 2.0);
+        p.setRenderHint(QPainter::Antialiasing, false);
+    };
 
+    const double px = H + (m_playhead - m_viewStart) * m_pps;
+    if (px >= H && px <= width())
+        drawNeedle(px, themeColors().playhead, themeColors().playheadHandle,
+                   4.0, 8, true);
+
+    // Ponteiro branco (m_cursorT) — mesma família, branco e um pouco menor.
     if (m_cursorT >= 0.0) {
         const double cx = timeToX(m_cursorT);
-        if (cx >= H && cx <= width()) {
-            p.setPen(QPen(QColor(255, 255, 255, 230), 1));
-            p.drawLine((int)cx, R, (int)cx, height());
-            QPolygon ctri;
-            ctri << QPoint((int)cx - 5, 0) << QPoint((int)cx + 5, 0) << QPoint((int)cx, 8);
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(255, 255, 255, 235));
-            p.drawPolygon(ctri);
-        }
+        if (cx >= H && cx <= width())
+            drawNeedle(cx, QColor(255, 255, 255, 230),
+                       QColor(255, 255, 255, 235), 3.5, 7, false);
     }
 
     // Indicador da tesoura: linha branca vertical seguindo o mouse (mesmo sem
@@ -920,13 +944,20 @@ void TimelineWidget::renderOverlays(QPainter& p) {
     if (m_dragMode == ZoomSelect) {
         const int zx1 = (int)timeToX(m_zoomT0);
         const int zx2 = (int)timeToX(m_zoomT1);
-        const QRect zr(QPoint(std::min(zx1, zx2), R), QPoint(std::max(zx1, zx2), height()));
+        // Recorta à área de conteúdo: arrastando o zoom com a view rolada, o
+        // retângulo passava de kHeaderW e cobria o cabeçalho das faixas.
+        const QRect zr = QRect(QPoint(std::min(zx1, zx2), R),
+                               QPoint(std::max(zx1, zx2), height()))
+            .intersected(QRect(H, R, qMax(1, width() - H),
+                               qMax(1, height() - R)));
         // Seleção de zoom com os tokens do tema (selectionRect/Fill) — o
         // CE_RubberBand padrão do Qt é BRANCO translúcido (2026-12-10:
         // "aquela coisa branca" na faixa), nossa cara é o azul do tema.
-        p.setPen(QPen(themeColors().selectionRect, 1));
-        p.setBrush(themeColors().selectionFill);
-        p.drawRect(zr);
+        if (!zr.isEmpty()) {
+            p.setPen(QPen(themeColors().selectionRect, 1));
+            p.setBrush(themeColors().selectionFill);
+            p.drawRect(zr);
+        }
     } else if (m_dragMode == Marquee) {
         // Recorta a caixa à área do timeline (não deve cobrir o cabeçalho
         // das faixas nem a régua).
@@ -946,6 +977,11 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         const int gx0 = (int)timeToX(m_dragHoverT);
         const int gx1 = (int)timeToX(m_dragHoverT + m_dragHoverDur);
         const QRect ghost(gx0, hy + 2, qMax(1, gx1 - gx0), hh - 4);
+        // Recorta à área de conteúdo: com autoscroll durante o arraste, o
+        // ghost (borda, texto e a linha vertical) cruzava kHeaderW.
+        p.save();
+        p.setClipRect(QRect(H, R, qMax(1, width() - H), qMax(1, height() - R)),
+                      Qt::IntersectClip);
         p.setPen(QPen(QColor(140, 200, 255), 1));
         p.fillRect(ghost.adjusted(1, 1, -1, -1), QColor(90, 165, 255, 95));
         p.drawRect(ghost);
@@ -956,6 +992,7 @@ void TimelineWidget::renderOverlays(QPainter& p) {
         }
         p.setPen(QColor(140, 200, 255, 180));
         p.drawLine(gx0, hy, gx0, hy + hh);
+        p.restore();
     }
 
     if (m_dragMode == TrackDrag) {
