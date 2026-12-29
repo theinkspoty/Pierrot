@@ -340,6 +340,11 @@ void MainWindow::createDocks() {
                               m_mesa, Qt::RightDockWidgetArea);
         tabifyDockWidget(m_pantaloneDock, m_mesaDock);
         m_mesaDock->hide();
+    } else {
+        // Sem dock, o widget vira filho direto da MainWindow sem layout —
+        // flutuaria em (0,0) por cima do menu (o "cantinho" da Mesa).
+        // Escondido, os connects/refreshes continuam funcionando.
+        m_mesa->hide();
     }
 
     // Histórico de edições (undo/redo) — dock à direita, agrupado na pilha
