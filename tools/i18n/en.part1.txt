@@ -1323,3 +1323,174 @@ Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (200
 Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4	Pierrot %1 (alpha) · Colombina v%2 · Laartman v%3 · Qt %4
 Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)	Version %1 — alpha · Engines: Colombina v%2 (kernel) · Laartman v%3 (codecs)
 ✓ Copiada	✓ Copied
+%1 arquivo(s) de mídia reconectado(s) — salve o projeto (Ctrl+S) para gravar os novos caminhos.	%1 media file(s) relinked — save the project (Ctrl+S) to store the new paths.
+%1 de %2 reconectado(s) — %3 ainda ausente(s).	%1 of %2 relinked — %3 still missing.
+Abrir mesmo assim	Open anyway
+Escolha a pasta onde os arquivos estão	Choose the folder where the files are
+Escolhe o arquivo novo para o item selecionado — os outros ausentes da mesma pasta com o mesmo nome são reconectados também	Picks the new file for the selected item — other missing files in the same folder with the same name get relinked too
+Escolhe uma pasta e procura todos os arquivos ausentes por nome, recursivamente	Picks a folder and searches for all missing files by name, recursively
+Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.	These files are part of the project but are no longer on disk. Locate them to relink, or open the project anyway — anything not relinked stays missing.
+Localizar %1	Locate %1
+Localizar tudo…	Locate all…
+Localizar…	Locate…
+Mídia não encontrada	Media not found
+Todos os %1 arquivo(s) reconectado(s).	All %1 file(s) relinked.
+  ✗ Interrompido por limite de memória.	  ✗ Interrupted by memory limit.
+ st	 st
+%1 arquivo(s) já estavam no projeto e foram ignorados.	%1 file(s) were already in the project and were ignored.
+A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no render do clipe unificado (o bake não roda esses plugins).\n\nUnificar mesmo assim e aplicar os efeitos DEPOIS, no clipe único?	The selection has OFX/frei0r effects — they are LOST when rendering the unified clip (bake does not run these plugins).\n\nUnify anyway and apply the effects AFTERWARDS, on the single clip?
+Altura	Height
+Aplicar look ao clipe selecionado	Apply look to the selected clip
+Arraste = mover · cantos = escala · alça do topo = girar	Drag = move · corners = scale · top handle = rotate
+Ativar Fantasma de Fósforo	Enable Phosphor Ghost
+Ativar Game Boy	Enable Game Boy
+Ativar Interlacing480i	Enable Interlacing480i
+Ativar Partículas	Enable Particles
+Ativar Pitch Shift	Enable Pitch Shift
+Ativar Resolução PS1	Enable PS1 Resolution
+Ativar Reverb LS	Enable Reverb LS
+Ativar VHS	Enable VHS
+Auto-keyframe: mover/escalar/girar cria ou atualiza keyframes de transform no playhead.	Auto-keyframe: moving/scaling/rotating creates or updates transform keyframes at the playhead.
+Baixa resolução + ampliação por vizinho mais próximo — blocos e escadas do PS1 (160–640 px)	Low resolution + nearest-neighbor upscale — PS1 blocks and stair-steps (160–640 px)
+Blur	Blur
+Borda (stroke)	Border (stroke)
+Borda px	Border px
+Campos alternados estilo Dreamcast: metade das linhas vem do quadro anterior — dentes de pente em movimento	Dreamcast-style interlacing: half of the lines come from the previous frame — moving comb teeth
+Cantos	Corners
+Cine Suave	Smooth Cine
+Cinza	Gray
+Clique para aplicar ao clipe selecionado.	Click to apply to the selected clip.
+Clique para digitar um valor exato	Click to type an exact value
+Comportamentos estilo PSX: pó, faíscas, chuva, neve, mosca e fragmentação da imagem (com direção)	PSX-style behaviors: dust, sparks, rain, snow, flies and image fragmentation (with direction)
+Concatenando %1 segmentos…	Concatenating %1 segment(s)…
+Concatenando…	Concatenating…
+Cor (fill)	Color (fill)
+Cor / Technicolor (lift/gamma/gain, curvas, LUT)	Color / Technicolor (lift/gamma/gain, curves, LUT)
+Cor da borda	Border color
+Cor da forma	Shape color
+Correção	Correction
+Crepúsculo	Twilight
+Curvas RGB	RGB Curves
+DMG (verde)	DMG (green)
+Desfoca o clipe de saída durante a transição	Blurs the outgoing clip during the transition
+Dica: se você não tem o hábito de salvar com Ctrl+S, ative o salvamento automático para não perder trabalho.	Tip: if you are not in the habit of saving with Ctrl+S, turn on auto-save so you do not lose work.
+Direção (°):	Direction (°):
+Dottore	Dottore
+Dottore — %1	Dottore — %1
+Dottore — Motion	Dottore — Motion
+Dropouts (falhas):	Dropouts (failures):
+Efeitos Frei0r (plugins)	Frei0r effects (plugins)
+Elipse…	Ellipse…
+Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir E o arraste magnético (puxar um clipe leva os de trás junto).	Snap to the grid and to clip edges (T). Turning the magnet off also disables auto-join (ripple) on cut/delete AND magnetic dragging (dragging a clip pulls the ones behind).
+Entrada Reduzida	Reduced Input
+Erro no segmento %1/%2: %3	Error in segment %1/%2: %3
+Erro: não foi possível criar a pasta de segmentos em %1.	Error: could not create the segments folder at %1.
+Escala	Scale
+Escala X	Scale X
+Escala Y	Scale Y
+Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).	Stretches the image/video to fill the whole\nproject, without letterbox bars\n(Vegas: Maintain Aspect Ratio = No).
+Exportação dividida em %1 segmentos — cadeia de no máximo %2 clipes por segmento.	Export split into %1 segments — a chain of at most %2 clips per segment.
+Exportação interrompida por limite de memória (código %1).	Export interrupted by memory limit (code %1).
+Falha ao concatenar os segmentos (código %1). Eles foram mantidos — exportar de novo retoma de onde parou.	Failed to concatenate the segments (code %1). They were kept — exporting again resumes where it stopped.
+Falha ao montar o comando do segmento.	Failed to build the segment command.
+Falha na concatenação. Veja o log acima.	Concatenation failed. See the log above.
+Fallback LAINKA via filtros ffmpeg: apenas stop motion, jitter e flicker.	LAINKA fallback via ffmpeg filters: stop motion, jitter and flicker only.
+Fantasma de Fósforo	Phosphor Ghost
+Fim (End)	End
+Fita VHS anos80/90: tracking, dropouts, vazamento cromático, wow&flutter, head-switch e OSD	80/90s VHS tape: tracking, dropouts, chroma bleed, wow&flutter, head-switch and OSD
+Forma	Shape
+Força (vazamento):	Strength (bleed):
+Força do campo:	Field strength:
+Fresco	Fresco
+Game Boy	Game Boy
+Gerando proxies: %1 restante(s)…	Generating proxies: %1 remaining…
+Gerando proxy de %1 — %2 restante(s)…	Generating proxy for %1 — %2 remaining…
+Gerando proxy de %1…	Generating proxy for %1…
+Geração de proxies concluída — %1 falha(s) (ver log; o clipe afetado segue no original).	Proxy generation done — %1 failure(s) (see log; the affected clip stays on the original).
+Girar	Rotate
+Handheld4 tons: reduz pra ~160×144 e mapeia a luminância pra4 cores de paleta (DMG + variantes)	Handheld 4 tones: reduces to ~160×144 and maps luminance to a 4-color palette (DMG + variants)
+Head-switch (faixa no rodapé)	Head-switch (footer strip)
+Interlacing480i	Interlacing480i
+Início (Home)	Home
+Já há uma renderização em andamento — nova ignorada.	A render is already running — the new one is ignored.
+Largura	Width
+Largura alvo:	Target width:
+Limiar (só claros):	Threshold (bright only):
+Look aplicado: %1	Look applied: %1
+Looks	Looks
+Memória do ffmpeg em %1 KB, teto de %2 KB — parada controlada.	ffmpeg memory at %1 KB, cap of %2 KB — controlled stop.
+Meu look	My look
+Mistura úmida do Reverb LS (0–100%)	Reverb LS wet mix (0–100%)
+Mistura:	Mix:
+Movimento	Motion
+Muda o tom sem mudar a duração (±12 semitons)	Changes pitch without changing duration (±12 semitons)
+Mídia já presente	Media already present
+Neutro Revelado	Revealed Neutral
+Nome do look:	Look name:
+Nostálgico	Nostalgic
+Não foi possível criar a lista de segmentos (%1).	Could not create the segment list (%1).
+Não foi possível criar diretório temporário.	Could not create temporary directory.
+Não foi possível gravar o segmento %1 (%2).	Could not write segment %1 (%2).
+Não foi possível iniciar o ffmpeg no segmento %1.	Could not start ffmpeg in segment %1.
+Não foi possível iniciar o ffmpeg.	Could not start ffmpeg.
+O clipe selecionado não é uma forma (use \"Forma\" na Central de Mídias)	The selected clip is not a shape (use \"Shape\" in the Media Pool)
+O ffmpeg falhou:\n%1	ffmpeg failed:\n%1
+O próximo clipe desliza da direita	The next clip slides in from the right
+O próximo clipe entra ampliado e assenta em 1.0	The next clip comes in enlarged and settles at 1.0
+O próximo clipe gira enquanto entra	The next clip spins as it enters
+OSD: PLAY ▶ + contador	OSD: PLAY ▶ + counter
+Opac:	Opacity:
+Opacidade	Opacity
+Os efeitos OFX afetados não entram na exportação.	The affected OFX effects do not make it into the export.
+Paleta:	Palette:
+Pan:	Pan:
+Partículas	Particles
+Película Quente	Warm Film
+Persistência do tubo: o quadro anterior vaza nas áreas claras — rastro que acompanha o movimento	Tube persistence: the previous frame leaks into the bright areas — a trail that follows the motion
+Pitch Shift	Pitch Shift
+Plate própria do Pierrot: mix + tamanho da sala (coexiste com o Reverb EX)	Pierrot's own plate: mix + room size (coexists with Reverb EX)
+Posição X	X position
+Posição Y	Y position
+Preencher quadro (esticar)	Fill frame (stretch)
+Proxies prontos — pode editar sem esperar.	Proxies ready — you can edit without waiting.
+Quantidade:	Amount:
+RGB	RGB
+Renderiza os clipes selecionados num clipe só (vídeo+áudio); os efeitos passam a agir sobre o conjunto — compound/flattening estilo Vegas	Renders the selected clips into a single clip (video+audio); effects then act on the whole — Vegas-style compound/flattening
+Renderizando clipe unificado…	Rendering unified clip…
+Resetar %1	Reset %1
+Resetar curva ativa	Reset active curve
+Resolução PS1	PS1 Resolution
+Retângulo	Rectangle
+Retângulo…	Rectangle…
+Reverb LS	Reverb LS
+Rosa	Pink
+Salvar Look	Save Look
+Salvar look atual	Save current look
+Segmento %1/%2	Segment %1/%2
+Segmento %1/%2 (%3 s → %4 s)	Segment %1/%2 (%3 s → %4 s)
+Segmento %1/%2 concluído.	Segment %1/%2 done.
+Segmento %1/%2 falhou (código %3).	Segment %1/%2 failed (code %3).
+Segmento %1/%2 interrompido por limite de memória.	Segment %1/%2 interrupted by memory limit.
+Segmento %1/%2 já gravado — pulado.	Segment %1/%2 already written — skipped.
+Segmentos já gravados foram mantidos — exportar de novo retoma de onde parou.	Already-written segments were kept — exporting again resumes where it stopped.
+Selecione um clipe de forma	Select a shape clip
+Slide	Slide
+Slide Left	Slide Left
+Slide ← (próximo vem da direita)	Slide ← (next comes from the right)
+Spin	Spin
+Tamanho da sala do Reverb LS (0–100%)	Reverb LS room size (0–100%)
+Tamanho:	Size:
+Technicolor	Technicolor
+Tipo (0=pó,1=faísca,2=chuva,3=neve,4=mosca,5=fragmentar):	Type (0=dust,1=spark,2=rain,3=snow,4=fly,5=fragment):
+Tom:	Pitch:
+Tracking (banda):	Tracking (band):
+Unificado	Unified
+Unificar clipes	Unify clips
+Unificar seleção em clipe…	Unify selection into a clip…
+VHS Simulator	VHS Simulator
+Vazamento cromático:	Chroma bleed:
+Velocidade:	Speed:
+Vol:	Vol:
+Volume	Volume
+Wow & Flutter:	Wow & Flutter:
+Zoom	Zoom
