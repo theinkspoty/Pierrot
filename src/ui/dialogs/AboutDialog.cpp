@@ -97,8 +97,12 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
     title->setFont(titleFont);
     rightCol->addWidget(title);
 
-    auto* version = new QLabel(tr("Versão %1 — alfa · Motores: Colombina v%2 "
-                                  "(kernel) · Laartman v%3 (codecs)"));
+    auto* version = new QLabel(
+        tr("Versão %1 — alfa · Motores: Colombina v%2 "
+           "(kernel) · Laartman v%3 (codecs)")
+            .arg(QLatin1String(PIERROT_VERSION),
+                 QLatin1String(PIERROT_COLOMBINA_VERSION),
+                 QLatin1String(PIERROT_LAARTMAN_VERSION)));
     version->setWordWrap(true);
     rightCol->addWidget(version);
 
@@ -134,11 +138,11 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
            "remapping</li>"
            "<li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha "
            ".obj)</li>"
-           "<li><b>Correção de cor</b> (Lumetri) por clipe + 12 modos de "
+           "<li><b>Correção de cor</b> (Lumetri) por clipe + 7 modos de "
            "blend por faixa</li>"
            "<li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · "
            "<b>LAINKA</b> (stop motion)</li>"
-           "<li><b>48 presets de animação</b> e Graph Editor de "
+           "<li><b>54 presets de animação</b> e Graph Editor de "
            "keyframes</li>"
            "<li><b>Editor de Velocidade</b> (envelopes bezier) · presets de "
            "clipe</li>"
@@ -146,7 +150,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent) {
            "Interlacing 480i</li>"
            "<li>Mixer de áudio com equalizador · Analisadores (scopes) · "
            "workspaces</li>"
-           "<li><b>25 fundos animados</b> · Fila de render com "
+           "<li><b>27 fundos animados</b> · Fila de render com "
            "retomada</li>"
            "</ul>"
            "<b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br>"

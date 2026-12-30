@@ -230,7 +230,7 @@ FundosDock::~FundosDock() {
 }
 
 // ── Catálogo ──────────────────────────────────────────────────────────────
-// v1: quatro famílias, ~25 cards. `a` é a base, `b` a cor do movimento e
+// v1: quatro famílias,27 cards. `a` é a base, `b` a cor do movimento e
 // `c` a luz. Os nomes são tr() literais de propósito — é assim que o
 // extract_strings.py os enxerga e a cobertura EN continua em 100%.
 void FundosDock::buildSpecs() {
