@@ -115,53 +115,10 @@ static QKeySequence appKey(const char* id, const QKeySequence& fallback) {
     return v.isEmpty() ? fallback : QKeySequence(v);
 }
 
-namespace {
-// ── Rodo do mouse anti-bug da paleta de ferramentas (Tools) ──────────────
-// A dock esconde as barras de scroll de propósito: quem rola é a roda do
-// mouse. O QAbstractScrollArea::wheelEvent do Qt, porém, MANDA o evento
-// direto pra scrollbar do eixo da roda e NÃO tem fallback — se esse eixo
-// está sem range, a scrollbar aceita o evento e não faz nada.
-//
-// Cenário que perdia o movimento: a dock em FAIXA (orientação horizontal,
-// eixo travado em 38px) mais estreita que a paleta — a roda vertical caía
-// na scrollbar vertical (sem range, já que tudo cabe na altura) e as
-// últimas ferramentas ficavam inalcançáveis, sem barra e sem rolagem.
-// O caso espelho (coluna com algo mais largo que 38px) tinha o mesmo
-// defeito.
-//
-// Aqui: mantida a regra de dominância do Qt (|dx| > |dy| escolhe o eixo),
-// mas se o eixo escolhido está morto e o outro tem range, rola no outro —
-// em qualquer orientação, redimensionamento, dock flutuante, aba ou
-// encaixe. Fora isso, cai no comportamento padrão do Qt.
-class ToolsScroll : public QScrollArea {
-public:
-    explicit ToolsScroll(QWidget* parent = nullptr) : QScrollArea(parent) {}
-
-protected:
-    void wheelEvent(QWheelEvent* e) override {
-        QScrollBar* v = verticalScrollBar();
-        QScrollBar* h = horizontalScrollBar();
-        const int dx = e->angleDelta().x();
-        const int dy = e->angleDelta().y();
-        const bool vMorto = !v || v->maximum() <= v->minimum();
-        const bool hMorto = !h || h->maximum() <= h->minimum();
-        if (qAbs(dx) > qAbs(dy)) {
-            // Eixo horizontal escolhido e morto → rola o vertical.
-            if (hMorto && !vMorto) {
-                v->setValue(v->value() - dx); // value - delta = convenção do Qt
-                e->accept();
-                return;
-            }
-        } else if (vMorto && !hMorto) {
-            // Eixo vertical escolhido e morto → rola o horizontal (faixa).
-            h->setValue(h->value() - dy);
-            e->accept();
-            return;
-        }
-        QScrollArea::wheelEvent(e);
-    }
-};
-} // namespace
+// A dock de Ferramentas usa QScrollArea pura: o wheelEvent padrão do Qt já
+// rola no eixo da roda (vertical nesta dock), com o passo suave do
+// QScrollBar. Não há fallback pro eixo oposto — a paleta nunca anda pra
+// esquerda/direita.
 
 void MainWindow::createActions() {
     const auto stdIcon = [this](QStyle::StandardPixmap sp) {
@@ -706,26 +663,23 @@ void MainWindow::createActions() {
     //   toolbar no MEIO quando sobra espaço (dock grande → todos os botões
     //   visíveis, centrados). Quando não cabe, o hospedeiro fica no mínimo
     //   da toolbar e a área rola.
-    auto* toolsScroll = new ToolsScroll;
+    // Não mexe nisso, por favor — nem trocar. Me avisa antes.
+    auto* toolsScroll = new QScrollArea;
     toolsScroll->setWidgetResizable(true);
     toolsScroll->setFrameShape(QFrame::NoFrame);
     toolsScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     toolsScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
-    auto* paletteHost = new QWidget;
-    auto* paletteLay = new QGridLayout(paletteHost);
-    paletteLay->setContentsMargins(0, 0, 0, 0);
-    paletteLay->setSpacing(0);
-    paletteLay->setAlignment(Qt::AlignCenter);
-    paletteLay->addWidget(toolTb, 0, 0, Qt::AlignCenter);
-    toolsScroll->setWidget(paletteHost);
+    // A paleta vai DIRETO na QScrollArea — como em 0bf2b23, que funcionava.
+    // O hospedeiro paletteHost (feito em fe4e208) tinha sizePolicy padrão
+    // (Preferred) e o widgetResizable o igualava à viewport: o range de
+    // scroll vertical sumia e a roda do mouse não tinha o que rolar.
+    toolsScroll->setWidget(toolTb);
 
     auto* tbHost = new QWidget;
     auto* tbLay = new QGridLayout(tbHost);
     tbLay->setContentsMargins(0, 0, 0, 0);
     tbLay->setSpacing(0);
-    tbLay->addWidget(toolsScroll, 0, 0); // preenche a dock; centralização
-                                         // é do paletteHost lá dentro
+    tbLay->addWidget(toolsScroll, 0, 0, Qt::AlignCenter);
 
     m_toolsDock = makeDock(QStringLiteral("toolsDock"), tr("Ferramentas"),
                            tbHost, Qt::BottomDockWidgetArea);
@@ -746,20 +700,17 @@ void MainWindow::createActions() {
     // dock nunca cresceria numa área nova, a geometria continuaria
     // "coluna" e a decisão travaria errada pra sempre.
     auto applyToolsAxis = [this, toolTb]() {
-        const QSize s = m_toolsDock->size();
-        const bool coluna = s.height() >= s.width();
-        toolTb->setOrientation(coluna ? Qt::Vertical : Qt::Horizontal);
-        if (coluna) {
-            m_toolsDock->setMinimumWidth(38);
-            m_toolsDock->setMaximumWidth(38);
-            m_toolsDock->setMinimumHeight(0);
-            m_toolsDock->setMaximumHeight(QWIDGETSIZE_MAX);
-        } else {
-            m_toolsDock->setMinimumHeight(38);
-            m_toolsDock->setMaximumHeight(38);
-            m_toolsDock->setMinimumWidth(0);
-            m_toolsDock->setMaximumWidth(QWIDGETSIZE_MAX);
-        }
+        // Coluna SEMPRE. O dono quer a paleta vertical, com a roda do mouse
+        // descendo pelas ferramentas (pedido, 31/12). O eixo "adaptativo"
+        // (coluna/faixa, do 0bf2b23) virava a barra na HORIZONTAL quando a
+        // dock ficava mais larga que alta — aí a lista virava uma fileira,
+        // não havia range vertical e a roda não descia. Fora daqui, travamos
+        // a largura em 38px: nem cresce, nem encolhe.
+        toolTb->setOrientation(Qt::Vertical);
+        m_toolsDock->setMinimumWidth(38);
+        m_toolsDock->setMaximumWidth(38);
+        m_toolsDock->setMinimumHeight(0);
+        m_toolsDock->setMaximumHeight(QWIDGETSIZE_MAX);
     };
     connect(m_toolsDock, &QDockWidget::dockLocationChanged, this,
             [this, applyToolsAxis](Qt::DockWidgetArea) {
