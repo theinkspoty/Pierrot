@@ -209,19 +209,59 @@ void MainWindow::createDocks() {
     m_expressDock->hide();
 
     // Editor de Texto (dock opcional, live): edita o clipe de texto
-    // selecionado sem abrir o diálogo modal. Some do caminho até o usuário
-    // pedir em Exibir → Painéis à direita → Texto.
+    // selecionado sem abrir o diálogo modal. Nasce escondida e abre sozinha
+    // ao selecionar um clipe de texto (só no primeiro uso da sessão — quem
+    // fecha com o X não é perturbado de novo; volta em Exibir → Painéis à
+    // direita → Texto).
     m_textEditor = new TextEditorWidget(this);
     m_textEditor->setLive(true);
     m_textDock = makeDock(QStringLiteral("textEditorDock"), tr("Texto"),
                           m_textEditor, Qt::RightDockWidgetArea);
     tabifyDockWidget(m_expressDock, m_textDock);
     m_textDock->hide();
-    connect(m_textEditor, &TextEditorWidget::changed, this, [this]() {
+
+    // Refresh do preview/timeline com debounce: changed() dispara a cada
+    // tecla e invalidar a cena + recompôr o monitor nesse ritmo engasga a UI.
+    m_textRefreshTimer = new QTimer(this);
+    m_textRefreshTimer->setSingleShot(true);
+    m_textRefreshTimer->setInterval(80);
+    connect(m_textRefreshTimer, &QTimer::timeout, this, [this]() {
         m_timeline->invalidateScene();
         m_preview->refreshView();
+    });
+    connect(m_textEditor, &TextEditorWidget::changed, this, [this]() {
+        m_textRefreshTimer->start();
         setModified();
     });
+    // Fim de tira de edição → um ponto de undo. Semântica PÓS da pilha de
+    // snapshots (o snapshot é do estado JÁ editado, como o diálogo modal);
+    // ver Arquivos/Relatorios/Relatorio-Undo-2-Acoes.md §5.
+    connect(m_textEditor, &TextEditorWidget::editStart, this, [this]() {
+        setUndoLabel(tr("Editar texto"));
+        pushUndo();
+    });
+    // Quem fechou a dock com o X não manda reabrir sozinho na seleção.
+    // O marcador é o PRÓPRIO botão X do título (QDockWidgetTitleButton, cujo
+    // filho nasce na primeira vez que o dock aparece). visibilityChanged(false)
+    // não serve: com docks tabificados, fechar uma aba e trocar de aba deixam
+    // o MESMO estado (dock oculta + vizinha visível) — in distinguível.
+    // visibilityChanged(true) = alguém reabriu (menu, seleção, layout) → zera.
+    auto hookTextCloseBtn = [this]() {
+        if (m_textCloseBtnHooked || !m_textDock) return;
+        auto* btn = m_textDock->findChild<QAbstractButton*>(
+            QStringLiteral("qt_dockwidget_closebutton"));
+        if (!btn) return;
+        m_textCloseBtnHooked = true;
+        connect(btn, &QAbstractButton::clicked, this,
+                [this]() { m_textDockDismissed = true; });
+    };
+    hookTextCloseBtn();
+    connect(m_textDock, &QDockWidget::visibilityChanged, this,
+            [this, hookTextCloseBtn](bool vis) {
+                if (!vis) return;
+                m_textDockDismissed = false;
+                hookTextCloseBtn(); // título só existe depois do 1º show
+            });
 
     // Lazzi — dock para gerar clipes animados via texto/script
     m_lazziWidget = new LazziDock(this);

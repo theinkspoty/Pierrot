@@ -299,6 +299,9 @@ private:
     QDockWidget* m_propsDock = nullptr;     // Inspector (passo 3, ROADMAP 7.1)
     QDockWidget* m_sourceDock = nullptr;    // Source Monitor (Insert/Overwrite)
     QDockWidget* m_textDock = nullptr;      // Editor de Texto (dock, live)
+    QTimer* m_textRefreshTimer = nullptr;   // debounce do refresh (digitação)
+    bool m_textDockDismissed = false;       // usuário fechou com o X (sessão)
+    bool m_textCloseBtnHooked = false;      // connect do botão X já feito
     QDockWidget* m_lazziDock = nullptr;    // Lazzi — editor de motion por script (dock)
     QDockWidget* m_animPresetDock = nullptr; // presets de animação (dock)
     QDockWidget* m_fundosDock = nullptr;     // Fundos — fundos animados (dock)

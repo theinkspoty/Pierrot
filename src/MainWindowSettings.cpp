@@ -253,6 +253,12 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* e) {
     if (e->type() == QEvent::Resize && qobject_cast<QDockWidget*>(obj)) {
         scheduleLayoutSave();
     }
+    // Dock de Texto: fechar com o X marca a sessão — a dock não reabre
+    // sozinha na seleção de um clipe de texto (só pelo menu Exibir).
+    // QEvent::Close só chega pelo botão fechar; trocar de aba no grupo
+    // tabificado usa hide(), que não cai aqui.
+    if (e->type() == QEvent::Close && obj == m_textDock)
+        m_textDockDismissed = true;
     if (e->type() == QEvent::KeyPress) {
         auto* ke = static_cast<QKeyEvent*>(e);
         QWidget* fw = focusWidget();

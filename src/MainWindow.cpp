@@ -435,10 +435,15 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_express->setSelectedClip(clip);
         m_props->showClip(id);
         // Editor de Texto (dock): edita o texto do clipe selecionado.
-        m_textEditor->setContext(&m_project,
-                                 (clip && (clip->isText
-                                           || !m_project.textStyleFor(*clip)->isEmpty()))
-                                     ? clip : nullptr);
+        const bool isTextTarget = clip
+            && (clip->isText || !m_project.textStyleFor(*clip)->isEmpty());
+        m_textEditor->setContext(&m_project, isTextTarget ? clip : nullptr);
+        // Selecionou texto → a dock de Texto sobe (abas: Express/Texto/Lazzi…).
+        // Quem fechou com o X fica em m_textDockDismissed e não é perturbado.
+        if (isTextTarget && !m_textDockDismissed && m_textDock) {
+            m_textDock->show();
+            m_textDock->raise();
+        }
     });
 
     createDocks();
@@ -916,10 +921,17 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_graph->refresh();
         setModified();
         if (m_mesa) m_mesa->update();
+        // Propriedades mexeu no TextStyle (fonte/tamanho/contorno) → a dock
+        // de Texto relê o modelo e para de mostrar valor velho.
+        if (m_textEditor) m_textEditor->resyncFromModel();
     });
     // Qualquer mudança estrutural na timeline/Mesa re-sincroniza o painel
     // (evita ponteiros pendentes e mostra valores atualizados após undo).
     connect(m_timeline, &TimelineWidget::modified, m_props, &ClipPropertiesWidget::refresh);
+    // Idem para a dock de Texto (undo, split, colar… reescrevem o clipe).
+    connect(m_timeline, &TimelineWidget::modified, this, [this]() {
+        if (m_textEditor) m_textEditor->resyncFromModel();
+    });
     connect(m_mesa, &MesaWidget::modified, m_props, &ClipPropertiesWidget::refresh);
     // "Propriedades…" no menu de contexto da timeline abre a janela do painel.
     connect(m_timeline, &TimelineWidget::propertiesRequested, this,

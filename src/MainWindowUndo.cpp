@@ -178,6 +178,9 @@ void MainWindow::restoreSnapshot(const QByteArray& snap) {
 }
 
 void MainWindow::undo() {
+    // Tira de edição do editor de texto ainda aberta (digitação em curso)?
+    // Empurra o snapshot AGORA — senão o restore come a digitação pendente.
+    if (m_textEditor) m_textEditor->flushPendingUndo();
     if (m_undoIndex <= 0) return;
     if (undoDbg())
         qDebug().noquote()
@@ -197,6 +200,7 @@ void MainWindow::undo() {
 }
 
 void MainWindow::redo() {
+    if (m_textEditor) m_textEditor->flushPendingUndo();
     if (m_undoIndex >= (int)m_undoStack.size() - 1) return;
     if (undoDbg())
         qDebug().noquote()
@@ -265,6 +269,7 @@ void MainWindow::updateHistoryList() {
 }
 
 void MainWindow::jumpToUndo(int index) {
+    if (m_textEditor) m_textEditor->flushPendingUndo();
     if (index < 0 || index >= (int)m_undoStack.size() || index == m_undoIndex) return;
     const QString sel = m_timeline->lastSelectedId();
     QPointer<QWidget> fw = focusWidget();
