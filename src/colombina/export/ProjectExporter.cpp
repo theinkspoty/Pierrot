@@ -524,11 +524,21 @@ QStringList ProjectExporter::buildCommand(const Project& project,
             continue;
         }
         if (v.m == nullptr) {
-            // Clipe de texto: gera um PNG transparente com o texto estilizado
-            // (como mídia), eliminando o drawtext — fonte/caixa/alfa ficam
-            // consistentes com o preview e com as imagens estáticas (que não
-            // têm o problema de fundo).
             const TextStyle& st = *project.textStyleFor(*v.c);
+            // Texto ANIMADO (Text Animator): um PNG estático não anima —
+            // renderiza uma sequência image2 com um quadro por frame, o
+            // MESMO caminho do velocity envelope. Sem animador ativo,
+            // renderTextAnimSequence devolve vazio e segue o PNG de sempre.
+            const QString seq = renderTextAnimSequence(*v.c, st, FPS, i, W, H);
+            if (!seq.isEmpty()) {
+                args << "-framerate" << num(FPS) << "-start_number" << "1"
+                     << "-t" << num(v.c->dur + chainSlack) << "-i" << seq;
+                continue;
+            }
+            // Clipe de texto estático: gera um PNG transparente com o texto
+            // estilizado (como mídia), eliminando o drawtext — fonte/caixa/
+            // alfa ficam consistentes com o preview e com as imagens estáticas
+            // (que não têm o problema de fundo).
             QImage img = renderTextImage(st, W, H);
             QTemporaryFile tmp;
             tmp.setAutoRemove(false);

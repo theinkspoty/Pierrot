@@ -279,6 +279,35 @@ struct TextStyle {
     bool isEmpty() const { return text.trimmed().isEmpty(); }
 };
 
+// ── Animador de texto (estilo After Effects / Motion) ─────────────────────
+// Uma propriedade aplicada a uma janela do texto, medida em caracteres,
+// palavras ou linhas. É o análogo do "Text Animator + Range Selector" do AE:
+// `offset` é o que os presets animam (o "Offset" do AE) — ele corre a
+// janela pelo texto; `rangeIn/rangeOut` definem a faixa; `amount` a
+// magnitude da propriedade.
+enum TextAnimProperty {
+    TextAnimOpacity = 0, // opacidade por glifo → máquina de escrever
+    TextAnimPositionY,   // deslocamento vertical → cascata, fly in
+    TextAnimScale,       // escala por glifo → pop palavra a palavra
+    TextAnimTracking     // espaçamento entre glifos → tracking in/out
+};
+enum TextAnimBase {
+    TextAnimChars = 0,   // caractere a caractere
+    TextAnimWords,       // palavra a palavra
+    TextAnimLines        // linha a linha
+};
+
+struct TextAnimator {
+    bool on = false;
+    int property = TextAnimOpacity;
+    int basedOn = TextAnimChars;
+    double amount = 1.0;    // magnitude da propriedade (unidade livre)
+    double rangeIn = 0.0;   // início da janela (0..1 ao longo do texto)
+    double rangeOut = 1.0;  // fim da janela (0..1 ao longo do texto)
+    double offset = 0.0;    // deslocamento da janela (animável)
+    bool randomize = false; // embaralha a ordem dos glifos
+};
+
 // Recurso de texto compartilhado entre clipes (cópias "unificadas" do Vegas):
 // clipes que referenciam o mesmo recurso mostram/exportam o mesmo texto e
 // estilo; editar um atualiza todos.
@@ -705,6 +734,20 @@ struct Clip {
     QVector<Keyframe> kfCropR;
     QVector<Keyframe> kfCropT;
     QVector<Keyframe> kfCropB;
+    // ── Animador de texto (TextAnimator) ──────────────────────────────────
+    // O `offset` do animador é animado por aqui: os presets de texto gravam
+    // keyframes em kfTextOffset e o render avalia a janela em cada glifo.
+    TextAnimator textAnim;
+    QVector<Keyframe> kfTextOffset;
+
+    // True se há animador de texto ativo com offset animado (ou estático).
+    bool hasTextAnim() const {
+        return textAnim.on && (!kfTextOffset.isEmpty() || textAnim.offset != 0.0);
+    }
+    // Offset do animador no tempo RELATIVO do clipe.
+    double textAnimOffsetAt(double rel) const {
+        return kfValue(kfTextOffset, textAnim.offset, rel);
+    }
     // Curva de velocidade (velocity envelope / rampas): multiplicador animado
     // ao longo do tempo RELATIVO do clipe. Vazio = velocidade constante `speed`.
     QVector<Keyframe> kfSpeed;

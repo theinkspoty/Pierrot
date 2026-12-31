@@ -785,6 +785,12 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
 
     const textrender::Layout L = textrender::layout(st, W, H);
 
+    // Animador de texto (estilo After Effects / Motion): avaliado no tempo
+    // RELATIVO do clipe, igual aos demais keyframes do transform.
+    textrender::AnimCtx textAnim;
+    textAnim.a = &clip->textAnim;
+    textAnim.offset = clip->textAnimOffsetAt(rel);
+
     // LAINKA completo no texto (L6): rasteriza o texto e aplica o MESMO
     // lainkaApplyFx dos clips de vídeo (os mesmos15 parâmetros do bake do
     // export), com a MESMA fórmula de tempo quantizado. O subconjunto
@@ -810,7 +816,8 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
             // absoluteBox = coordenadas do quadro (mesmo contrato do PNG de
             // texto do export); o drawImage compensa -W/2,-H/2 adiante.
             textrender::paint(pi, st, L,
-                              textrender::absoluteBox(st, L, W, H), H);
+                              textrender::absoluteBox(st, L, W, H), H,
+                              &textAnim);
         }
         if (clip->lainkaEnabled) {
             const double pfps = m_project->fps > 0.0 ? m_project->fps : 30.0;
@@ -878,7 +885,7 @@ void PreviewWidget::drawClipText(QPainter& p, const QRect& canvas, const Clip* c
         p.drawImage(QRectF(-W / 2.0, -H / 2.0, W, H), layer);
     } else {
         const QRectF box = textrender::centeredBox(st, L, W, H);
-        textrender::paint(p, st, L, box, H);
+        textrender::paint(p, st, L, box, H, &textAnim);
     }
 
     p.restore();

@@ -13,6 +13,7 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QLabel>
+#include <QListWidget>
 #include <QScrollArea>
 #include <QFont>
 #include <QFontMetrics>
@@ -655,9 +656,123 @@ void pDutch(Clip& c, double, double) { // giro holandês sutil + leve zoom
     setKf(c.kfScale, c.scale, {{0, 1.0, Sm}, {d, 1.07, KfLinear}});
 }
 
+// ── Presets de TEXTO (Text Animator — estilo After Effects / Motion) ──────
+// Gravam o TextAnimator do clipe + keyframes em kfTextOffset; o render
+// (TextRender.h) varre a janela por glifo / palavra / linha e aplica a
+// propriedade em cada unidade. Surtam efeito SOMENTE em clipes de texto —
+// num clipe de vídeo o animador é ignorado (o transform continua valendo).
+
+// Máquina de escrever: opacidade caractere a caractere.
+void pTxtDigita(Clip& c, double, double) {
+    const double d = qBound(0.5, c.dur * 0.75, 3.0);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimOpacity;
+    c.textAnim.basedOn = TextAnimChars;
+    c.textAnim.amount = 1.0;
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfLinear}});
+}
+
+// Cascata: cada palavra desce pro lugar, uma após a outra.
+void pTxtCascata(Clip& c, double, double) {
+    const double d = qBound(0.6, c.dur * 0.8, 3.0);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimPositionY;
+    c.textAnim.basedOn = TextAnimWords;
+    c.textAnim.amount = 0.06; // fração da altura do quadro
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfSmooth}});
+}
+
+// Fly In de baixo: caractere a caractere, com mais distância e assentando.
+void pTxtFlyIn(Clip& c, double, double) {
+    const double d = qBound(0.5, c.dur * 0.6, 2.5);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimPositionY;
+    c.textAnim.basedOn = TextAnimChars;
+    c.textAnim.amount = 0.12;
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfElastic}});
+}
+
+// Pop palavra a palavra: cada palavra cresce de 0 com estouro.
+void pTxtPop(Clip& c, double, double) {
+    const double d = qBound(0.5, c.dur * 0.7, 2.5);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimScale;
+    c.textAnim.basedOn = TextAnimWords;
+    c.textAnim.amount = 1.0; // escala varre de 0 a 1
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfBack}});
+}
+
+// Tracking In: as letras nacem espaçadas e fecham.
+void pTxtTracking(Clip& c, double, double) {
+    const double d = qBound(0.5, c.dur * 0.8, 3.0);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimTracking;
+    c.textAnim.basedOn = TextAnimChars;
+    c.textAnim.amount = 0.6; // fração da altura de linha
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfSmooth}});
+}
+
+// Revela linha a linha (bloco de texto).
+void pTxtLinhas(Clip& c, double, double) {
+    const double d = qBound(0.5, c.dur * 0.8, 3.0);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimOpacity;
+    c.textAnim.basedOn = TextAnimLines;
+    c.textAnim.amount = 1.0;
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfLinear}});
+}
+
+// Palavras aleatórias: entra numa ordem embaralhada.
+void pTxtAleatorio(Clip& c, double, double) {
+    const double d = qBound(0.5, c.dur * 0.75, 3.0);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimOpacity;
+    c.textAnim.basedOn = TextAnimWords;
+    c.textAnim.randomize = true;
+    c.textAnim.amount = 1.0;
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 0, KfLinear}, {d, 1, KfLinear}});
+}
+
+// Saída: apaga caractere a caractere (offset 1 → 0).
+void pTxtSai(Clip& c, double, double) {
+    const double d = qBound(0.4, c.dur * 0.6, 2.0);
+    c.textAnim = TextAnimator();
+    c.textAnim.on = true;
+    c.textAnim.property = TextAnimOpacity;
+    c.textAnim.basedOn = TextAnimChars;
+    c.textAnim.amount = 1.0;
+    setKf(c.kfTextOffset, c.textAnim.offset,
+          {{0, 1, KfLinear}, {d, 0, KfLinear}});
+}
+
 struct Preset {
     const char* name;
     PresetFn fn;
+};
+
+const Preset kTexto[] = {
+    {"Máquina de Escrever", pTxtDigita},
+    {"Cascata", pTxtCascata},
+    {"Fly In", pTxtFlyIn},
+    {"Pop por Palavra", pTxtPop},
+    {"Tracking In", pTxtTracking},
+    {"Revelar por Linha", pTxtLinhas},
+    {"Palavras Aleatórias", pTxtAleatorio},
+    {"Saída: Apagar", pTxtSai},
 };
 
 const Preset kEntradas[] = {
@@ -1006,10 +1121,11 @@ private:
     QImage m_imgABlur;
 };
 
-QGroupBox* makeTransitionGroup(AnimPresetDock* dock) {
-    auto* box = new QGroupBox(QObject::tr("Transições"), dock);
-    auto* grid = new QGridLayout(box);
-    grid->setContentsMargins(8, 14, 8, 8);
+// Página de Transições — mesmo formato das demais (grade de3, sem caixa).
+QWidget* makeTransitionPage(AnimPresetDock* dock) {
+    auto* page = new QWidget(dock);
+    auto* grid = new QGridLayout(page);
+    grid->setContentsMargins(8, 8, 8, 8);
     grid->setSpacing(6);
     const int n = int(sizeof(kTransicoes) / sizeof(kTransicoes[0]));
     const int cols = 3;
@@ -1017,10 +1133,11 @@ QGroupBox* makeTransitionGroup(AnimPresetDock* dock) {
         auto* card = new TransitionCard(
             QString::fromUtf8(kTransicoes[i].type),
             QString::fromUtf8(kTransicoes[i].name),
-            kTransicoes[i].direction, dock, box);
+            kTransicoes[i].direction, dock, page);
         grid->addWidget(card, i / cols, i % cols);
     }
-    return box;
+    grid->setRowStretch(n / cols + 1, 1);
+    return page;
 }
 
 // ── Miniatura animada (estilo Vegas) ──────────────────────────────────────
@@ -1029,9 +1146,9 @@ QGroupBox* makeTransitionGroup(AnimPresetDock* dock) {
 // roda do início — sai de novo ao retirar o mouse.
 class PresetCard : public QWidget {
 public:
-    PresetCard(PresetFn fn, const QString& name, const QString& tint,
+    PresetCard(PresetFn fn, const QString& name,
                AnimPresetDock* dock, QWidget* parent = nullptr)
-        : QWidget(parent), m_name(name), m_tint(tint), m_dock(dock) {
+        : QWidget(parent), m_name(name), m_dock(dock) {
         setObjectName(QStringLiteral("presetBtn_") + name);
         setFocusPolicy(Qt::NoFocus);
         setCursor(Qt::PointingHandCursor);
@@ -1103,10 +1220,9 @@ protected:
         p.translate(ctr.x() + tx * k, ctr.y() + ty * k);
         p.rotate(rot);
         p.scale(sc * sx, sc * sy);
-        QLinearGradient g(corpo.topLeft(), corpo.bottomRight());
-        g.setColorAt(0, m_tint.lighter(135));
-        g.setColorAt(1, m_tint.darker(155));
-        p.setBrush(g);
+        // Bloco sólido na cor de destaque do tema — sem gradiente nem cor
+        // fixa por categoria (pedido do dono,31/12: só cores do tema).
+        p.setBrush(themeColors().accent);
         p.setPen(QPen(QColor(255, 255, 255, 170), 1.2));
         p.drawRoundedRect(corpo, 4, 4);
 
@@ -1184,26 +1300,29 @@ private:
     }
 
     QString m_name;
-    QColor m_tint;
     AnimPresetDock* m_dock = nullptr;
     Clip m_clip;   // clipe dummy com os keyframes do preset aplicados
     double m_t = 0.0;
     bool m_hover = false;
 };
 
-QGroupBox* makeGroup(const QString& title, const Preset* list, int n,
-                     AnimPresetDock* dock, const QString& tint) {
-    auto* box = new QGroupBox(title, dock);
-    auto* grid = new QGridLayout(box);
-    grid->setContentsMargins(8, 14, 8, 8);
+// Página de uma categoria: grade de 3 colunas com os cards. Sem QGroupBox e
+// sem cor fixa — o fundo e as bordas vêm do tema (sólidas), como no resto
+// do app (pedido do dono, 31/12).
+QWidget* makePage(const Preset* list, int n, AnimPresetDock* dock) {
+    auto* page = new QWidget(dock);
+    auto* grid = new QGridLayout(page);
+    grid->setContentsMargins(8, 8, 8, 8);
     grid->setSpacing(6);
     const int cols = 3; // fileiras de 3, sem espremer (minimum = sizeHint)
     for (int i = 0; i < n; ++i) {
-        auto* card = new PresetCard(list[i].fn, QString::fromUtf8(list[i].name),
-                                    tint, dock, box);
+        auto* card = new PresetCard(list[i].fn,
+                                    QString::fromUtf8(list[i].name), dock, page);
         grid->addWidget(card, i / cols, i % cols);
     }
-    return box;
+    // Empurra a grade pro topo quando a categoria tem poucos cards.
+    grid->setRowStretch(n / cols + 1, 1);
+    return page;
 }
 
 } // namespace
@@ -1226,39 +1345,85 @@ AnimPresetDock::AnimPresetDock(QWidget* parent) : QWidget(parent) {
     m_helpLabel->setWordWrap(true);
     lay->addWidget(m_helpLabel);
 
+    // ── Corpo: coluna de categorias (esquerda) + cards da ativa (direita) ─
+    auto* body = new QHBoxLayout;
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(0);
+
+    // Coluna esquerda: categorias. Clicar filtra a área da direita.
+    // Cores só do tema — sem hex fixo por categoria.
+    m_categories = new QListWidget(this);
+    m_categories->setObjectName(QStringLiteral("animCategories"));
+    m_categories->setFixedWidth(128);
+    m_categories->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_categories->setFocusPolicy(Qt::NoFocus);
+    m_categories->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_categories->setStyleSheet(QStringLiteral(
+        "QListWidget { background:%1; border:none; border-right:1px solid %2;"
+        "  font-size:11px; outline:none; }"
+        "QListWidget::item { padding:7px 9px; border-radius:5px;"
+        "  color:%3; }"
+        "QListWidget::item:hover { background:%4; }"
+        "QListWidget::item:selected { background:%5; color:%6; }")
+        .arg(themeColors().expressCardBg.name(),
+             themeColors().dockBorder.name(),
+             themeColors().trackLabelText.name(),
+             themeColors().ctrlHover.name(),
+             themeColors().toolBtnChecked.name(),
+             themeColors().trackLabelText.name()));
+    body->addWidget(m_categories);
+
+    // Direita: scroll com TODAS as páginas; só a ativa fica visível.
     auto* scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    auto* inner = new QWidget;
-    auto* v = new QVBoxLayout(inner);
-    v->setContentsMargins(0, 0, 6, 0);
-    v->setSpacing(8);
-    v->addWidget(makeGroup(tr("Entradas"), kEntradas,
-                           int(sizeof(kEntradas) / sizeof(kEntradas[0])),
-                           this, QStringLiteral("#2E7D32")));
-    v->addWidget(makeGroup(tr("Entrada Reduzida"), kEntradasReduzidas,
-                           int(sizeof(kEntradasReduzidas)
-                               / sizeof(kEntradasReduzidas[0])),
-                           this, QStringLiteral("#00897B")));
-    v->addWidget(makeGroup(tr("Saídas"), kSaidas,
-                           int(sizeof(kSaidas) / sizeof(kSaidas[0])),
-                           this, QStringLiteral("#C62828")));
-    v->addWidget(makeGroup(tr("Câmera (Ken Burns)"), kCamera,
-                           int(sizeof(kCamera) / sizeof(kCamera[0])),
-                           this, QStringLiteral("#00838F")));
-    v->addWidget(makeGroup(tr("Idle (laço)"), kIdle,
-                           int(sizeof(kIdle) / sizeof(kIdle[0])),
-                           this, QStringLiteral("#1565C0")));
-    v->addWidget(makeGroup(tr("Efeitos"), kEfeitos,
-                           int(sizeof(kEfeitos) / sizeof(kEfeitos[0])),
-                           this, QStringLiteral("#6A1B9A")));
-    v->addWidget(makeGroup(tr("Elásticos"), kElasticos,
-                           int(sizeof(kElasticos) / sizeof(kElasticos[0])),
-                           this, QStringLiteral("#E65100")));
-    v->addWidget(makeTransitionGroup(this));
-    v->addStretch(1);
-    scroll->setWidget(inner);
-    lay->addWidget(scroll, 1);
+    auto* pagesHost = new QWidget;
+    m_pagesLay = new QVBoxLayout(pagesHost);
+    m_pagesLay->setContentsMargins(0, 0, 0, 0);
+    m_pagesLay->setSpacing(0);
+    scroll->setWidget(pagesHost);
+    body->addWidget(scroll, 1);
+
+    lay->addLayout(body, 1);
+
+    // ── Monta as categorias (ordem da lista = ordem das páginas) ──────────
+    // Todas as páginas nascem criadas: as miniaturas animadas vivem nelas —
+    // recriar a cada clique reiniciaria a animação.
+    m_pages = {
+        // Texto primeiro: é a linha nova (Text Animator estilo AE/Motion).
+        makePage(kTexto, int(sizeof(kTexto) / sizeof(kTexto[0])), this),
+        makePage(kEntradas, int(sizeof(kEntradas) / sizeof(kEntradas[0])), this),
+        makePage(kEntradasReduzidas,
+                 int(sizeof(kEntradasReduzidas)
+                     / sizeof(kEntradasReduzidas[0])), this),
+        makePage(kSaidas, int(sizeof(kSaidas) / sizeof(kSaidas[0])), this),
+        makePage(kCamera, int(sizeof(kCamera) / sizeof(kCamera[0])), this),
+        makePage(kIdle, int(sizeof(kIdle) / sizeof(kIdle[0])), this),
+        makePage(kEfeitos, int(sizeof(kEfeitos) / sizeof(kEfeitos[0])), this),
+        makePage(kElasticos,
+                 int(sizeof(kElasticos) / sizeof(kElasticos[0])), this),
+        makeTransitionPage(this),
+    };
+    const QStringList titles = {
+        tr("Texto (incompleto)"),   tr("Entradas"),    tr("Entrada Reduzida"),
+        tr("Saídas"),               tr("Câmera (Ken Burns)"),
+        tr("Idle (laço)"),          tr("Efeitos"),     tr("Elásticos"),
+        tr("Transições"),
+    };
+    for (int i = 0; i < titles.size() && i < m_pages.size(); ++i) {
+        m_categories->addItem(titles[i]);
+        m_pagesLay->addWidget(m_pages[i]);
+        m_pages[i]->setVisible(false);
+    }
+    m_pagesLay->addStretch(1);
+
+    // Filtra ao clicar: mostra só a página da categoria escolhida.
+    connect(m_categories, &QListWidget::currentRowChanged, this,
+            [this](int row) {
+                for (int i = 0; i < m_pages.size(); ++i)
+                    m_pages[i]->setVisible(i == row);
+            });
+    m_categories->setCurrentRow(0); // começa em Entradas
 
     // Largura mínima para 3 colunas de 114 px sem espremer + barra de
     // rolagem vertical da área de scroll (≈15 px); se ficar menor, aparece

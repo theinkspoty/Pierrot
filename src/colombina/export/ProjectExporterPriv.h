@@ -234,6 +234,50 @@ static QString renderVelocitySequence(const Clip& c, const QString& filePath,
     return pattern;
 }
 
+// Sequência de PNGs do TEXTO ANIMADO (Text Animator, estilo AE/Motion).
+// O exportador gera UM PNG estático por clipe de texto — impossível animar
+// com uma imagem só. Com o animador ativo, renderiza um quadro por frame
+// (offset avaliado no tempo RELATIVO) e devolve o padrão image2, MESMO
+// caminho do velocity envelope (renderVelocitySequence). Sem animador,
+// devolve vazio e o chamador usa o PNG estático de sempre.
+static QString renderTextAnimSequence(const Clip& c, const TextStyle& st,
+                                      int fps, int k, int W, int H) {
+    if (!c.hasTextAnim()) return QString();
+    if (c.dur <= 0.0 || fps <= 0) return QString();
+    const int frameCount = std::max(1, (int)std::ceil(c.dur * fps));
+    const QString dir = QDir::tempPath();
+    const QString pattern =
+        QStringLiteral("%1/pierrot-txtanim-%2-%05d.png").arg(dir).arg(k);
+
+    const textrender::Layout L = textrender::layout(st, W, H);
+    const QRectF box = textrender::absoluteBox(st, L, W, H);
+    textrender::AnimCtx ctx;
+    ctx.a = &c.textAnim;
+
+    int written = 0;
+    for (int i = 0; i < frameCount; ++i) {
+        const double rel = double(i) / fps;
+        if (rel >= c.dur - 1e-9) break;
+        ctx.offset = c.textAnimOffsetAt(rel);
+
+        QImage img(W, H, QImage::Format_ARGB32);
+        img.fill(Qt::transparent);
+        {
+            QPainter p(&img);
+            p.setRenderHint(QPainter::Antialiasing);
+            textrender::paint(p, st, L, box, H, &ctx);
+        }
+        const QString name =
+            QStringLiteral("%1/pierrot-txtanim-%2-%3.png").arg(dir).arg(k)
+                .arg(i + 1, 5, 10, QLatin1Char('0'));
+        if (img.save(name, "PNG")) ++written;
+        else qWarning() << "[export] falha ao salvar frame de texto animado"
+                        << name;
+    }
+    if (written == 0) return QString();
+    return pattern;
+}
+
 // Renderiza o texto estilizado num PNG transparente (fundo = transparência),
 // aplicando a posição textX/textY do estilo SEM o transform do clipe — o
 // transform (pan/zoom/rotação) é aplicado adiante pelo filter_complex na

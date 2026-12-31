@@ -304,6 +304,15 @@ inline QJsonObject toJson(const Clip& c) {
     o["kfCropR"] = kfArr(c.kfCropR);
     o["kfCropT"] = kfArr(c.kfCropT);
     o["kfCropB"] = kfArr(c.kfCropB);
+    // Animador de texto (TextAnimator) — ver Project.h.
+    o["textAnimOn"] = c.textAnim.on;
+    o["textAnimProp"] = c.textAnim.property;
+    o["textAnimBase"] = c.textAnim.basedOn;
+    o["textAnimAmount"] = c.textAnim.amount;
+    o["textAnimRangeIn"] = c.textAnim.rangeIn;
+    o["textAnimRangeOut"] = c.textAnim.rangeOut;
+    o["textAnimRandom"] = c.textAnim.randomize;
+    o["kfTextOffset"] = kfArr(c.kfTextOffset);
     o["kfSpeed"] = kfArr(c.kfSpeed);
     o["kfClipZ"] = kfArr(c.kfClipZ);
     o["kfClipRotX"] = kfArr(c.kfClipRotX);
@@ -553,6 +562,16 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("kfCropR")) c.kfCropR = kfVec(o["kfCropR"]);
     if (key("kfCropT")) c.kfCropT = kfVec(o["kfCropT"]);
     if (key("kfCropB")) c.kfCropB = kfVec(o["kfCropB"]);
+    if (key("textAnimOn")) c.textAnim.on = o["textAnimOn"].toBool(false);
+    if (key("textAnimProp"))
+        c.textAnim.property = o["textAnimProp"].toInt(TextAnimOpacity);
+    if (key("textAnimBase"))
+        c.textAnim.basedOn = o["textAnimBase"].toInt(TextAnimChars);
+    if (key("textAnimAmount")) c.textAnim.amount = o["textAnimAmount"].toDouble(1.0);
+    if (key("textAnimRangeIn")) c.textAnim.rangeIn = o["textAnimRangeIn"].toDouble(0.0);
+    if (key("textAnimRangeOut")) c.textAnim.rangeOut = o["textAnimRangeOut"].toDouble(1.0);
+    if (key("textAnimRandom")) c.textAnim.randomize = o["textAnimRandom"].toBool(false);
+    if (key("kfTextOffset")) c.kfTextOffset = kfVec(o["kfTextOffset"]);
     if (key("kfSpeed")) c.kfSpeed = kfVec(o["kfSpeed"]);
     if (key("kfClipZ")) c.kfClipZ = kfVec(o["kfClipZ"]);
     if (key("kfClipRotX")) c.kfClipRotX = kfVec(o["kfClipRotX"]);
