@@ -319,8 +319,65 @@ OfxStatus OfxHostImpl::paramDefine(OfxParamSetHandle h, const char* type,
 OfxStatus OfxHostImpl::paramGetHandle(OfxParamSetHandle h, const char* name,
                                   OfxParamHandle* param, OfxPropertySetHandle* props) {
     if (!h || !name) return kOfxStatErrBadHandle;
+    const QString qName = QString::fromLatin1(name);
+
+    // ── C1: o handle é da INSTÂNCIA, não do descritor ────────────────────
+    // A spec OFX é explícita: paramGetHandle é chamado SOBRE UMA INSTÂNCIA
+    // e "parameter handles retrieved from an instance are always distinct in
+    // each instance... valid for the life-time of the instance". O cast
+    // antigo para QVector<OfxParamDef> apontava pro objeto errado — o
+    // renderer escreve em inst->params e nada lia de lá, então NENHUM
+    // parâmetro editado chegava ao plugin (raiz do C1).
+    //
+    // Os handles são os próprios objetos de inst->params: estáveis enquanto
+    // a instância viver, distintos por instância, e é EXATAMENTE onde
+    // OfxRenderer::applySingleOfx grava os valores do Express.
+    auto* inst = reinterpret_cast<OfxEffectInstance*>(h);
+    if (inst->ofxInstMagic == 0x4F465849) {
+        // 1) Cache por nome (o motivo de existir o paramHandleCache).
+        if (param) {
+            const auto it = inst->paramHandleCache.constFind(qName);
+            if (it != inst->paramHandleCache.constEnd()) {
+                *param = it.value();
+                if (props) {
+                    // Props do parâmetro = do descritor correspondente
+                    // (OfxParamPropDefault/min/max — é o que o plugin lê).
+                    *props = nullptr;
+                    for (auto& d : inst->paramDefs)
+                        if (d.name == qName) {
+                            *props = reinterpret_cast<OfxPropertySetHandle>(
+                                &d.props);
+                            break;
+                        }
+                }
+                return kOfxStatOK;
+            }
+        }
+        // 2) Procura nos VALORES da instância — é onde o renderer grava.
+        for (int i = 0; i < inst->params.size(); ++i) {
+            if (inst->params[i].name == qName) {
+                const OfxParamHandle handle =
+                    reinterpret_cast<OfxParamHandle>(&inst->params[i]);
+                inst->paramHandleCache.insert(qName, handle);
+                if (param) *param = handle;
+                if (props) {
+                    *props = nullptr;
+                    for (auto& d : inst->paramDefs)
+                        if (d.name == qName) {
+                            *props = reinterpret_cast<OfxPropertySetHandle>(
+                                &d.props);
+                            break;
+                        }
+                }
+                return kOfxStatOK;
+            }
+        }
+        return kOfxStatErrUnknown;
+    }
+
+    // Fallback: chamada sobre o conjunto do descritor (paramDefine/scan).
+    // Mantido como estava — é o caminho que define os parâmetros.
     auto* defs = reinterpret_cast<QVector<OfxParamDef>*>(h);
-    QString qName = QString::fromLatin1(name);
 
     // Busca por nome
     for (int i = 0; i < defs->size(); ++i) {
@@ -414,6 +471,18 @@ OfxStatus OfxHostImpl::paramGetValue(OfxParamHandle h, ...) {
         if (a) *a = inst->a;
     } else if (inst->type == kOfxParamTypeString) {
         // Para strings via varargs não funciona bem (char**), retornamos OK
+    } else if (inst->type == kOfxParamTypeDouble2D) {
+        // A6: 2D — o Express grava "x,y" no modelo; o renderer parseia em
+        // x2/y2 e aqui devolvemos os dois ponteiros que o plugin passou.
+        double* px = va_arg(args, double*);
+        double* py = va_arg(args, double*);
+        if (px) *px = inst->x2;
+        if (py) *py = inst->y2;
+    } else if (inst->type == kOfxParamTypeInteger2D) {
+        int* px = va_arg(args, int*);
+        int* py = va_arg(args, int*);
+        if (px) *px = (int)std::lround(inst->x2);
+        if (py) *py = (int)std::lround(inst->y2);
     }
     va_end(args);
     return kOfxStatOK;
@@ -450,6 +519,17 @@ OfxStatus OfxHostImpl::paramGetValueAtTime(OfxParamHandle h, OfxTime time, ...) 
             double* a = va_arg(args, double*);
             if (a) *a = inst->a;
         }
+    } else if (inst->type == kOfxParamTypeDouble2D) {
+        // A6: 2D (ver paramGetValue)
+        double* px = va_arg(args, double*);
+        double* py = va_arg(args, double*);
+        if (px) *px = inst->x2;
+        if (py) *py = inst->y2;
+    } else if (inst->type == kOfxParamTypeInteger2D) {
+        int* px = va_arg(args, int*);
+        int* py = va_arg(args, int*);
+        if (px) *px = (int)std::lround(inst->x2);
+        if (py) *py = (int)std::lround(inst->y2);
     }
     va_end(args);
     return kOfxStatOK;
@@ -878,6 +958,23 @@ bool OfxHostImpl::describe(OfxEffectInstance& inst) {
     }
 
     delete contextProps;
+
+    // ── C2: materializa as props do descritor ──────────────────────────────
+    // paramDefine guarda o que o plugin escreveu em def.tempStorage, NÃO em
+    // def.props — e só o scan (OfxPluginManager.cpp:315) fazia a cópia, e
+    // ainda por cima sobre uma instância temporária descartada. Sem isto,
+    // createInstance e paramGetHandle liam props VAZIA: todo default
+    // numérico virava 0, bool false, choice 0 (só sobrava a=1.0 do
+    // fallback). Mesma receita do scan.
+    for (auto& pd : inst.paramDefs) {
+        if (pd.tempStorage) {
+            pd.props.m_props =
+                reinterpret_cast<OfxPropSet*>(pd.tempStorage)->m_props;
+            delete reinterpret_cast<OfxPropSet*>(pd.tempStorage);
+            pd.tempStorage = nullptr;
+        }
+    }
+
     return true;
 }
 

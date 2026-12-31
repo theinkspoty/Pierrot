@@ -109,6 +109,17 @@ QImage OfxRenderer::applySingleOfx(const QImage& input,
                 } else if (p.value.metaType().id() == QMetaType::QString &&
                            iparam.type == kOfxParamTypeString) {
                     iparam.stringVal = p.value.toString();
+                } else if ((iparam.type == kOfxParamTypeDouble2D
+                            || iparam.type == kOfxParamTypeInteger2D)
+                           && p.value.canConvert<QString>()) {
+                    // A6: o Express grava 2D como "x,y" (string). Não havia
+                    // ramo 2D e toDouble("1,2") = 0 — o parâmetro saía
+                    // sempre zerado no render. Parseamos aqui pra manter
+                    // retrocompatível com o arquivo já salvo.
+                    const QStringList parts =
+                        p.value.toString().split(QLatin1Char(','));
+                    iparam.x2 = parts.value(0).toDouble();
+                    iparam.y2 = parts.value(1).toDouble();
                 }
                 break;
             }

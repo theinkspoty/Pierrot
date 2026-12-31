@@ -363,6 +363,18 @@ bool OfxPluginManager::loadOfxLibrary(const QString& libPath, const QString& fal
                         if (!opt.isEmpty())
                             info.choiceOptions.append(opt);
                     }
+                } else if (pd.type == kOfxParamTypeRGB
+                           || pd.type == kOfxParamTypeRGBA) {
+                    // A5: sem este ramo, o default de cor ficava INVÁLIDO e o
+                    // ExpressWidget caía sempre no verde (e gravava 0.0, que o
+                    // renderer nem encaixa no ramo de cor).
+                    QColor c;
+                    c.setRgbF(pd.props.getDoubleVal(kOfxParamPropDefault, 0, 0.0),
+                              pd.props.getDoubleVal(kOfxParamPropDefault, 1, 0.0),
+                              pd.props.getDoubleVal(kOfxParamPropDefault, 2, 0.0));
+                    if (pd.type == kOfxParamTypeRGBA)
+                        c.setAlphaF(pd.props.getDoubleVal(kOfxParamPropDefault, 3, 1.0));
+                    info.defaultValue = c;
                 }
 
                 paramList.append(info);

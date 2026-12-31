@@ -1175,10 +1175,20 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
                 if (m_currentClip->ofxFx[i].pluginId == pluginId) {
                     // Procura ou cria o parâmetro no instance
                     OfxPluginInstance& fx = m_currentClip->ofxFx[i];
-                    bool found = false;
+                    // C4: o índice `j` é o que interessa. O código antigo
+                    // descartava e fixava paramIndex no ÚLTIMO parâmetro —
+                    // na primeira criação dava certo (params em ordem), mas
+                    // em qualquer reconstrução da aba (trocar de clipe
+                    // A→B→A, reabrir) todos os controles eram semeados com
+                    // o valor do último, e o errado era gravado por cima.
+                    int foundIdx = -1;
                     for (int j = 0; j < fx.params.size(); ++j) {
-                        if (fx.params[j].key == paramName) { found = true; break; }
+                        if (fx.params[j].key == paramName) {
+                            foundIdx = j;
+                            break;
+                        }
                     }
+                    const bool found = foundIdx >= 0;
                     if (!found) {
                         OfxParam p;
                         p.key = paramName;
@@ -1195,7 +1205,7 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
                             p.value = 0.0;
                         fx.params.append(p);
                     }
-                    paramIndex = fx.params.size() - 1;
+                    paramIndex = found ? foundIdx : int(fx.params.size()) - 1;
                     break;
                 }
             }
@@ -1318,7 +1328,28 @@ void ExpressWidget::createOfxTab(const QString& pluginId)
         else if (paramType == kOfxParamTypeRGB || paramType == kOfxParamTypeRGBA) {
             auto* colorBtn = new QPushButton;
             colorBtn->setFixedSize(60, 24);
-            QColor defaultColor = pd.defaultValue.isValid() ? pd.defaultValue.value<QColor>() : Qt::green;
+            // A5: semeia do VALOR GRAVADO no clipe primeiro — o botão antigo
+            // lia só pd.defaultValue (que no scan nem tem ramo de RGB, vira
+            // 0.0 double) e caía sempre no verde: ao reabrir a aba a cor
+            // mostrada era a default, e a default gravada era 0.0, que o
+            // renderer nem encaixa no ramo de cor.
+            QColor defaultColor;
+            if (m_currentClip) {
+                for (const auto& fx : m_currentClip->ofxFx) {
+                    if (fx.pluginId != pluginId) continue;
+                    for (const auto& p : fx.params) {
+                        if (p.key == paramName
+                            && p.value.metaType().id() == QMetaType::QColor) {
+                            defaultColor = p.value.value<QColor>();
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+            if (!defaultColor.isValid() && pd.defaultValue.isValid())
+                defaultColor = pd.defaultValue.value<QColor>();
+            if (!defaultColor.isValid()) defaultColor = Qt::green;
             colorBtn->setStyleSheet(QStringLiteral(
                 "QPushButton { background:%1; border:1px solid %2; border-radius:2px; }")
                 .arg(defaultColor.name())

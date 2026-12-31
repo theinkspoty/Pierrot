@@ -72,6 +72,11 @@ struct OfxParamInst {
     // Valores atuais (dependem do tipo)
     double  doubleVal = 0.0;
     int     intVal = 0;
+    // 2D (Double2D/Integer2D): o Express grava no modelo como "x,y" (string)
+    // e o renderer parseia pra cá — ver A6. Retrocompatível com arquivo já
+    // salvo, que continua string.
+    double  x2 = 0.0;
+    double  y2 = 0.0;
     bool    boolVal = false;
     double  r = 0, g = 0, b = 0, a = 1;  // cores
     int     choiceVal = 0;
@@ -89,6 +94,12 @@ struct OfxClip {
 // ── Image Effect instance ────────────────────────────────────────────────
 
 struct OfxEffectInstance {
+    // Tag de identificação da instância. O paramGetHandle recebe este
+    // ponteiro como OfxParamSetHandle (spec OFX: "must be called on an
+    // instance") e precisa distinguirlo de um QVector<OfxParamDef> (que é
+    // o que o paramDefine recebe). Nunca é serializado/memcpy'd — seguro
+    // como primeiro campo.
+    quint32 ofxInstMagic = 0x4F465849; // "OFXI"
     void* pluginLib = nullptr;   // handle do dlopen
     OfxPluginEntryPoint* entry = nullptr;
     QString pluginId;
