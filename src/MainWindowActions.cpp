@@ -654,15 +654,16 @@ void MainWindow::createActions() {
     // inicial; o resto é o layout que o usuário salvar (saveState/restoreState).
     //
     // Adaptação ao tamanho da dock (sem barra de scroll visível):
-    // - A QScrollArea PREENCHE a dock inteira (não centralizada na grade —
-    //   senão ela fica no sizeHint e "não acompanha" quando a dock cresce).
+    // - A QScrollArea é CENTRALIZADA na dock (AlignCenter): se a paleta
+    //   couber, ela fica no meio; se não couber, o grid a limita ao espaço
+    //   disponível e a área rola.
+    // - A toolbar vai DIRETO na QScrollArea, sem hospedeiro no meio. Com
+    //   sizePolicy(Fixed) ela nunca encolhe abaixo do tamanho natural das
+    //   16 ferramentas — então o range de scroll vertical sempre existe
+    //   quando elas não cabem na altura da dock.
     // - Barra de scroll SEMPRE escondida: quem precisa rolar usa a roda do
     //   mouse (ou trackpad). Gente não é burra; uma trilha cinza colada na
     //   ferramenta só polui a coluna de38px.
-    // - Dentro do scroll, um hospedeiro com layout AlignCenter mantém a
-    //   toolbar no MEIO quando sobra espaço (dock grande → todos os botões
-    //   visíveis, centrados). Quando não cabe, o hospedeiro fica no mínimo
-    //   da toolbar e a área rola.
     // Não mexe nisso, por favor — nem trocar. Me avisa antes.
     auto* toolsScroll = new QScrollArea;
     toolsScroll->setWidgetResizable(true);
