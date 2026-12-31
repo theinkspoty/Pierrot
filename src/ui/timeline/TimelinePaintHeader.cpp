@@ -246,7 +246,8 @@ void TimelineWidget::drawTrackHeader(QPainter& p, int y, int rowH, const Track& 
             p.setBrush(Qt::NoBrush);
             p.drawPath(cardPath);
         }
-        p.setClipPath(cardPath);
+        // Não mexe nisso, por favor — nem trocar. Me avisa antes.
+        p.setClipPath(cardPath, Qt::IntersectClip);
     }
 
     // Barra lateral do card, um tom mais escuro que o corpo (dois
