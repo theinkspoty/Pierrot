@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Pierrot 0.9 — ícone v9 (imagens/pierrot-icov9.png). SVG com o PNG
+<!-- Pierrot 0.9 — ícone v9 (assets/pierrot-icov9.png). SVG com o PNG
      embebido: render idêntico em KDE/Qt/AppImage (o trace vetorial anterior
      perdia os fundos e ficava transparente na taskbar). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">

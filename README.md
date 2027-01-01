@@ -1,7 +1,7 @@
 <div align="center">
-<img src="imagens/pierrot-banner.png" alt="Pierrot" width="100%">
+<img src="assets/pierrot-banner.png" alt="Pierrot" width="100%">
 <br><br>
-<img src="imagens/pierrot-icov9.png" alt="Pierrot" width="140">
+<img src="assets/pierrot-icov9.png" alt="Pierrot" width="140">
 <h1>Pierrot v0.9.1 alpha</h1>
 <p><strong>Aurora update</strong></p>
 <p>Editor de vídeo simples para Linux — workflow rápido, sem complexidade.</p>
@@ -23,14 +23,14 @@ A ideia do editor é: ser otimizado e ter um fluxo de trabalho rápido,
 pra vídeos sem complexidade, pra uso meu.
 
 <div align="center">
-<img src="imagens/Captura_de_tela.png" alt="Pierrot" width="700">
+<img src="assets/Captura_de_tela.png" alt="Pierrot" width="700">
 </div>
 
 ## Recursos em destaque
 
 <table>
 <tr>
-<td width="170" valign="top"><img src="imagens/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="170"></td>
+<td width="170" valign="top"><img src="assets/pierrot-mascote.png" alt="Mascote do Pierrot — Join me!" width="170"></td>
 <td valign="top"><ul style="margin:0; padding:0; font-size:16px">
 <li style="padding:18px 0"><strong>Timeline</strong> rápida com In/Out, multicâmera e time remapping.</li>
 <li style="padding:18px 0"><strong>Correção de cor profissional</strong> por clipe + <strong>12 modos de blend</strong> por faixa.</li>
