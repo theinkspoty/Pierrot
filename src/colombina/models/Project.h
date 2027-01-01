@@ -619,6 +619,20 @@ struct Clip {
     double particlesSize = 30.0;   // 0..100
     double particlesDirection = 0.0; // graus
 
+    // Peaky — color grading sombrio (estilo Peaky Blinders): exposição
+    // baixa, contraste em torno do cinza médio, dessaturação, sombras
+    // frias (teal) + altas-luzes quentes (âmbar), vinheta e grão de filme.
+    // Escala: exposição em stops, contraste como multiplicador, o resto
+    // 0..1 (documentação em Arquivos/Relatorios — look "Peaky").
+    bool peakyEnabled = false;
+    double peakyExposure   = -0.25; // stops (-1..+1)
+    double peakyContrast   =  1.25; // multiplicador em torno de 0.5 (0.5..2)
+    double peakySaturation =  0.60; // 0 = P&B, 1 = original
+    double peakyTeal       =  0.08; // tom frio nas sombras (0..0.5)
+    double peakyWarm       =  0.05; // tom âmbar nas altas-luzes (0..0.4)
+    double peakyVignette   =  0.35; // escurecimento das bordas (0..1)
+    double peakyGrain      =  0.03; // granulação de filme (0..0.2)
+
     // ── Efeito Pierrot: MotiOn (motion blur) ──────────────────────────
     bool motionEnabled = false;
     double motionAmount = 0.0;     // intensidade do blur (0..100)

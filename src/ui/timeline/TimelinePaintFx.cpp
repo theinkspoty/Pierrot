@@ -59,6 +59,7 @@ QString TimelineWidget::fxEffectLabel(const QString& id) const {
     if (id == QStringLiteral("pierrot_lainka"))       return tr("LAINKA (stop motion)");
     if (id == QStringLiteral("pierrot_motion"))       return tr("MotiOn (motion blur)");
     if (id == QStringLiteral("pierrot_lumetri"))      return tr("Correção de cor (Lumetri)");
+    if (id == QStringLiteral("pierrot_peaky"))        return tr("Peaky");
     if (id == QStringLiteral("pierrot_audio_eq"))     return tr("EQ Express");
     if (id == QStringLiteral("pierrot_audio_reverb")) return tr("Reverb");
     if (id.startsWith(QStringLiteral("frei0r:"))) {
@@ -184,6 +185,8 @@ bool TimelineWidget::setFxEffectEnabled(Clip* clip, const QString& effectId, boo
         return setIf(clip->psxEnabled, enabled);
     if (effectId == QStringLiteral("pierrot_filmgrain"))
         return setIf(clip->filmGrain, enabled);
+    if (effectId == QStringLiteral("pierrot_peaky"))
+        return setIf(clip->peakyEnabled, enabled);
     // Parâmetros numéricos: 0.2/1.2/5.0 = ligado (padrão do Express).
     if (effectId == QStringLiteral("pierrot_brightness")
         || effectId == QStringLiteral("pierrot_contrast")
@@ -324,6 +327,7 @@ void TimelineWidget::buildFxAddMenu(QMenu* menu) {
         { "pierrot_lainka",     QT_TR_NOOP("LAINKA (stop motion)") },
         { "pierrot_motion",     QT_TR_NOOP("MotiOn (motion blur)") },
         { "pierrot_lumetri",    QT_TR_NOOP("Correção de cor (Lumetri)") },
+        { "pierrot_peaky",      QT_TR_NOOP("Peaky") },
     };
     for (const Item& it : items) {
         QAction* a = natives->addAction(tr(it.label));

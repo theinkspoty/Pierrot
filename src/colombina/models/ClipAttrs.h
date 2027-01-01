@@ -211,6 +211,14 @@ inline QJsonObject toJson(const Clip& c) {
     o["particlesSpeed"] = c.particlesSpeed;
     o["particlesSize"] = c.particlesSize;
     o["particlesDirection"] = c.particlesDirection;
+    o["peakyEnabled"] = c.peakyEnabled;
+    o["peakyExposure"] = c.peakyExposure;
+    o["peakyContrast"] = c.peakyContrast;
+    o["peakySaturation"] = c.peakySaturation;
+    o["peakyTeal"] = c.peakyTeal;
+    o["peakyWarm"] = c.peakyWarm;
+    o["peakyVignette"] = c.peakyVignette;
+    o["peakyGrain"] = c.peakyGrain;
 
     o["motionEnabled"] = c.motionEnabled;
     o["motionAmount"] = c.motionAmount;
@@ -457,6 +465,14 @@ inline void applyJson(Clip& c, const QJsonObject& o) {
     if (key("particlesSpeed")) c.particlesSpeed = d("particlesSpeed", c.particlesSpeed);
     if (key("particlesSize")) c.particlesSize = d("particlesSize", c.particlesSize);
     if (key("particlesDirection")) c.particlesDirection = d("particlesDirection", c.particlesDirection);
+    if (key("peakyEnabled")) c.peakyEnabled = b("peakyEnabled", c.peakyEnabled);
+    if (key("peakyExposure")) c.peakyExposure = qBound(-1.0, d("peakyExposure", c.peakyExposure), 1.0);
+    if (key("peakyContrast")) c.peakyContrast = qBound(0.5, d("peakyContrast", c.peakyContrast), 2.0);
+    if (key("peakySaturation")) c.peakySaturation = qBound(0.0, d("peakySaturation", c.peakySaturation), 1.0);
+    if (key("peakyTeal")) c.peakyTeal = qBound(0.0, d("peakyTeal", c.peakyTeal), 0.5);
+    if (key("peakyWarm")) c.peakyWarm = qBound(0.0, d("peakyWarm", c.peakyWarm), 0.4);
+    if (key("peakyVignette")) c.peakyVignette = qBound(0.0, d("peakyVignette", c.peakyVignette), 1.0);
+    if (key("peakyGrain")) c.peakyGrain = qBound(0.0, d("peakyGrain", c.peakyGrain), 0.2);
 
     if (key("motionEnabled")) c.motionEnabled = b("motionEnabled", c.motionEnabled);
     if (key("motionAmount")) c.motionAmount = d("motionAmount", c.motionAmount);

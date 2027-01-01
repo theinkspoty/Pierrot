@@ -147,6 +147,8 @@ static QIcon effectPreviewIcon(const QString& id) {
         c.chromaKeyColor = QColor(0, 180, 60); // = a área verde do sample
         c.chromaKeySimilarity = 0.30;
         c.chromaKeySoftness = 0.25;
+    } else if (id == QLatin1String("pierrot_peaky")) {
+        c.peakyEnabled = true;
     } else {
         return QIcon(); // sem suporte (lumetri/lainka/motion/particles)
     }
@@ -403,6 +405,9 @@ void EffectsWidget::buildTree() {
                   tr("Intensidade das cores (0 = preto e branco)"));
     addEffectItem(adjust, tr("Color Correction (Lumetri)"), QStringLiteral("pierrot_lumetri"),
                   tr("Abre a correção de cor estilo Lumetri no clipe"));
+    addEffectItem(adjust, tr("Peaky"), QStringLiteral("pierrot_peaky"),
+                  tr("Look sombrio estilo Peaky Blinders: exposição baixa, "
+                     "contraste, dessaturação, teal & âmbar, vinheta e grão"));
 
     auto* blur = addFolder(videoTree, videoFx, tr("Blur & Sharpen"));
     addEffectItem(blur, tr("Gaussian Blur"), QStringLiteral("pierrot_blur"),

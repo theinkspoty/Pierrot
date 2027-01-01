@@ -270,6 +270,7 @@ private slots:
     void promoteRecordingTrackMovesItToAudio();
     void clipAttrsRoundTripKeepsChromaKeyBands();
     void clipAttrsLegacyKeepsChromaKeyDefaults();
+    void clipAttrsRoundTripKeepsPeakyLook();
     void legacyTransitionKeysKeepDefaults();
     void maskKeyframesRoundTripAndInterpolate();
     void legacyDoubledMeshIsRecovered();
@@ -599,6 +600,63 @@ void TestSerialization::clipAttrsLegacyKeepsChromaKeyDefaults() {
     QVERIFY(qAbs(d.chromaKeySpillSuppress - 0.5) < 1e-9);
 }
 
+// O look Peaky é sete campos + flag: tudo tem de sobreviver ao round-trip
+// (senão o projeto reaberto perde o grading) e preset antigo (sem as chaves)
+// tem de manter os defaults do struct em vez de zerar.
+void TestSerialization::clipAttrsRoundTripKeepsPeakyLook() {
+    Clip c;
+    c.peakyEnabled = true;
+    c.peakyExposure = -0.4;
+    c.peakyContrast = 1.35;
+    c.peakySaturation = 0.5;
+    c.peakyTeal = 0.12;
+    c.peakyWarm = 0.07;
+    c.peakyVignette = 0.45;
+    c.peakyGrain = 0.06;
+
+    const QJsonObject o = clipattrs::toJson(c);
+    QVERIFY(o.contains(QStringLiteral("peakyEnabled")));
+    QVERIFY(o.contains(QStringLiteral("peakyGrain")));
+
+    Clip d;
+    clipattrs::applyJson(d, o);
+    QVERIFY(d.peakyEnabled);
+    QVERIFY(qAbs(d.peakyExposure - (-0.4)) < 1e-9);
+    QVERIFY(qAbs(d.peakyContrast - 1.35) < 1e-9);
+    QVERIFY(qAbs(d.peakySaturation - 0.5) < 1e-9);
+    QVERIFY(qAbs(d.peakyTeal - 0.12) < 1e-9);
+    QVERIFY(qAbs(d.peakyWarm - 0.07) < 1e-9);
+    QVERIFY(qAbs(d.peakyVignette - 0.45) < 1e-9);
+    QVERIFY(qAbs(d.peakyGrain - 0.06) < 1e-9);
+
+    // Preset legado: sem as chaves → defaults do struct (não zeros).
+    Clip legacy;
+    QJsonObject ol = clipattrs::toJson(c);
+    ol.remove(QStringLiteral("peakyExposure"));
+    ol.remove(QStringLiteral("peakyContrast"));
+    ol.remove(QStringLiteral("peakySaturation"));
+    ol.remove(QStringLiteral("peakyTeal"));
+    ol.remove(QStringLiteral("peakyWarm"));
+    ol.remove(QStringLiteral("peakyVignette"));
+    ol.remove(QStringLiteral("peakyGrain"));
+    Clip e;
+    clipattrs::applyJson(e, ol);
+    QVERIFY(qAbs(e.peakyExposure - (-0.25)) < 1e-9);
+    QVERIFY(qAbs(e.peakyContrast - 1.25) < 1e-9);
+    QVERIFY(qAbs(e.peakySaturation - 0.60) < 1e-9);
+    QVERIFY(qAbs(e.peakyTeal - 0.08) < 1e-9);
+    QVERIFY(qAbs(e.peakyWarm - 0.05) < 1e-9);
+    QVERIFY(qAbs(e.peakyVignette - 0.35) < 1e-9);
+    QVERIFY(qAbs(e.peakyGrain - 0.03) < 1e-9);
+
+    // Valor fora da faixa é aparado na carga (arquivo corrompido/manual).
+    Clip raw;
+    QJsonObject oraw = clipattrs::toJson(c);
+    oraw[QStringLiteral("peakyContrast")] = 99.0;
+    clipattrs::applyJson(raw, oraw);
+    QVERIFY(qAbs(raw.peakyContrast - 2.0) < 1e-9);
+}
+
 // O motion da máscara depende dos keyframes (kfCx, kfCy, kfRx, kfRy,
 // kfRotation, kfFeather) sobreviverem ao round-trip e interpolarem no tempo.
 // Sem isto, animar a máscara no Pantalone não teria efeito nem no preview nem na
@@ -810,6 +868,7 @@ void TestSerialization::relinkMediaRewritesPathsInBatch() {
     // Relink vazio não mexe em nada.
     QCOMPARE(Project::relinkMedia(o, QHash<QString, QString>()), 0);
 }
+
 
 QTEST_APPLESS_MAIN(TestSerialization)
 #include "tst_serialization.moc"

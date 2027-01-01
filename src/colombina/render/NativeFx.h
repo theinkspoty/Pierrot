@@ -13,6 +13,7 @@
 
 #include <QtGlobal>
 
+#include <algorithm>
 #include <cmath>
 
 #include "colombina/models/Project.h"
@@ -35,7 +36,7 @@ inline bool hasFx(const Clip& c) {
     return c.waveEnabled || c.tvEnabled || c.glowEnabled
         || c.flickerEnabled || c.particlesEnabled || c.vhsEnabled
         || c.gbEnabled || c.ghostEnabled || c.interlaceEnabled
-        || c.lowResEnabled;
+        || c.lowResEnabled || c.peakyEnabled;
 }
 
 // PRNG determinístico: semente = hash(id do clipe) ⊕ frame(ms) ⊕ salt.
@@ -664,6 +665,101 @@ inline void particles(QImage& img, int type, double amount, double speed,
     p.end();
 }
 
+// ── Peaky — color grading sombrio (teal & orange, dessaturado,
+// vinheta e granulação de filme) ──────────────────────────────────────
+// Look de série: exposição baixa, contraste em torno do cinza médio,
+// dessaturação (luminância Rec.709), sombras frias (teal) + altas-luzes
+// quentes (âmbar), vinheta radial e grão de filme. O grão é hash
+// determinístico (semente do clipe + tempo, x, y) → preview e bake
+// geram EXATAMENTE o mesmo ruído. Aplicado antes de GB/VHS: a fita
+// grava o look (combo clássico).
+inline float pxNoise(quint32 seed, int x, int y) {
+    quint32 n = seed ^ (quint32(x) * 374761393u) ^ (quint32(y) * 668265263u);
+    n = (n ^ (n >> 13)) * 1274126177u;
+    n ^= n >> 16;
+    // Normaliza para [-1.0, +1.0].
+    return float(n & 0x00FFFFFFu) / 8388607.5f - 1.0f;
+}
+
+inline void peaky(QImage& img, double exposure, double contrast,
+                  double saturation, double teal, double warm,
+                  double vignette, double grain,
+                  const QString& clipId, double t) {
+    const int w = img.width(), h = img.height();
+    if (w < 1 || h < 1) return;
+
+    // pow() uma vez por quadro (não por pixel).
+    const float expMult = float(std::pow(2.0, exposure));
+    const float ct = float(contrast);
+    const float sat = float(saturation);
+    const float tealAmt = float(teal);
+    const float warmAmt = float(warm);
+    const float vigAmt = float(vignette);
+    const float grainAmt = float(grain);
+    const quint32 gseed = seedOf(clipId, t, 0x5045414Bu); // "PEAK"
+
+    for (int y = 0; y < h; ++y) {
+        QRgb* row = reinterpret_cast<QRgb*>(img.scanLine(y));
+        const float ny = (float(y) / float(h)) * 2.0f - 1.0f;
+        for (int x = 0; x < w; ++x) {
+            const QRgb p = row[x];
+            float r = qRed(p) / 255.0f;
+            float g = qGreen(p) / 255.0f;
+            float b = qBlue(p) / 255.0f;
+
+            // 1. Exposição (stops).
+            r *= expMult;
+            g *= expMult;
+            b *= expMult;
+
+            // 2. Contraste em torno do pivô 0.5 + clamp p/ luminância.
+            r = std::clamp((r - 0.5f) * ct + 0.5f, 0.0f, 1.0f);
+            g = std::clamp((g - 0.5f) * ct + 0.5f, 0.0f, 1.0f);
+            b = std::clamp((b - 0.5f) * ct + 0.5f, 0.0f, 1.0f);
+
+            // 3. Dessaturação pela luminância Rec.709.
+            const float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+            r = luma + (r - luma) * sat;
+            g = luma + (g - luma) * sat;
+            b = luma + (b - luma) * sat;
+
+            // 4. Split toning: teal nas sombras, âmbar nas altas-luzes.
+            const float shadowMask = (1.0f - luma) * (1.0f - luma);
+            const float highlightMask = luma * luma;
+            r -= tealAmt * shadowMask * 0.80f;
+            g += tealAmt * shadowMask * 0.35f;
+            b += tealAmt * shadowMask * 0.70f;
+            r += warmAmt * highlightMask * 0.70f;
+            g += warmAmt * highlightMask * 0.25f;
+            b -= warmAmt * highlightMask * 0.50f;
+
+            // 5. Vinheta radial suave.
+            if (vigAmt > 0.0f) {
+                const float nx = (float(x) / float(w)) * 2.0f - 1.0f;
+                const float distSq = nx * nx + ny * ny;
+                const float vig = 1.0f - vigAmt * std::clamp(distSq * 0.5f, 0.0f, 1.0f);
+                r *= vig;
+                g *= vig;
+                b *= vig;
+            }
+
+            // 6. Granulação de filme (monocromática, determinística).
+            if (grainAmt > 0.0f) {
+                const float n = pxNoise(gseed, x, y) * grainAmt;
+                r += n;
+                g += n;
+                b += n;
+            }
+
+            // 7. Clamp final (alfa preservado).
+            row[x] = qRgba(int(std::clamp(r, 0.0f, 1.0f) * 255.0f + 0.5f),
+                           int(std::clamp(g, 0.0f, 1.0f) * 255.0f + 0.5f),
+                           int(std::clamp(b, 0.0f, 1.0f) * 255.0f + 0.5f),
+                           qAlpha(p));
+        }
+    }
+}
+
 // ── Aplicação em cadeia (ORDEM ÚNICA: preview = bake) ─────────────────
 // `t` = tempo relativo do clipe em SECONDS (timeline), alinhado a frame.
 // `prev` = quadro anterior do MESMO clipe (histórico do chamador) — só o
@@ -698,6 +794,12 @@ inline void applyClipFx(QImage& img, const Clip& c, double t,
     if (c.particlesEnabled)
         particles(img, c.particlesType, c.particlesAmount, c.particlesSpeed,
                   c.particlesSize, c.particlesDirection, c.id, t);
+    // Peaky depois das partículas (grão/vinheta cobrem tudo o que está no
+    // quadro) e antes de GB/VHS: a fita grava o look.
+    if (c.peakyEnabled)
+        peaky(img, c.peakyExposure, c.peakyContrast, c.peakySaturation,
+              c.peakyTeal, c.peakyWarm, c.peakyVignette, c.peakyGrain,
+              c.id, t);
     // Game Boy antes da fita: o VHS grava o handheld (combo clássico).
     if (c.gbEnabled)
         gb(img, c.gbPalette, c.gbAmount);

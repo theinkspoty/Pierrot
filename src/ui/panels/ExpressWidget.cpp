@@ -106,6 +106,7 @@ void ExpressWidget::setSelectedClip(Clip* clip)
     rebuildTabs();
 }
 
+
 // ── Reconstroi abas ao mudar de clipe ────────────────────────────────────
 
 void ExpressWidget::rebuildTabs()
@@ -129,6 +130,7 @@ void ExpressWidget::rebuildTabs()
     if (m_currentClip->chromaKey)         createBuiltInTab("pierrot_chromakey");
     if (m_currentClip->psxEnabled)        createBuiltInTab("pierrot_psx");
     if (m_currentClip->filmGrain)         createBuiltInTab("pierrot_filmgrain");
+    if (m_currentClip->peakyEnabled)      createBuiltInTab("pierrot_peaky");
     if (m_currentClip->brightness != 0.0) createBuiltInTab("pierrot_brightness");
     if (m_currentClip->contrast != 1.0)   createBuiltInTab("pierrot_contrast");
     if (m_currentClip->saturation != 1.0) createBuiltInTab("pierrot_saturation");
@@ -218,6 +220,16 @@ bool ExpressWidget::applyEffectToClip(Clip* clip, const QString& effectId)
         clip->filmGrain = true;
         clip->filmGrainAmount = 0.5;
         clip->filmGrainSize = 1;
+        changed = true;
+    } else if (effectId == "pierrot_peaky" && !clip->peakyEnabled) {
+        clip->peakyEnabled = true;
+        clip->peakyExposure = -0.25;
+        clip->peakyContrast = 1.25;
+        clip->peakySaturation = 0.60;
+        clip->peakyTeal = 0.08;
+        clip->peakyWarm = 0.05;
+        clip->peakyVignette = 0.35;
+        clip->peakyGrain = 0.03;
         changed = true;
     } else if (effectId == "pierrot_audio_eq") {
         if (std::fabs(clip->eqLow) <= 0.01
@@ -382,6 +394,8 @@ bool ExpressWidget::removeEffectFromClip(Clip* clip, const QString& effectId)
         if (clip->psxEnabled) { clip->psxEnabled = false; changed = true; }
     } else if (effectId == "pierrot_filmgrain") {
         if (clip->filmGrain) { clip->filmGrain = false; changed = true; }
+    } else if (effectId == "pierrot_peaky") {
+        if (clip->peakyEnabled) { clip->peakyEnabled = false; changed = true; }
     } else if (effectId == "pierrot_audio_eq") {
         if (std::fabs(clip->eqLow) > 0.01 || std::fabs(clip->eqMid) > 0.01
             || std::fabs(clip->eqHigh) > 0.01) {
@@ -479,6 +493,7 @@ static const QHash<QString, QString>& effectDisplayNames()
         { QStringLiteral("pierrot_motion"),     QStringLiteral("MotiOn") },
         { QStringLiteral("pierrot_psx"),        QStringLiteral("PSX") },
         { QStringLiteral("pierrot_filmgrain"),  QStringLiteral("Grão de Filme") },
+        { QStringLiteral("pierrot_peaky"),      QStringLiteral("Peaky") },
         { QStringLiteral("pierrot_audio_eq"),   QStringLiteral("EQ Express") },
         { QStringLiteral("pierrot_audio_reverb"), QStringLiteral("Reverb EX") },
         { QStringLiteral("pierrot_audio_ls"),    QStringLiteral("Reverb LS") },
@@ -613,6 +628,53 @@ void ExpressWidget::createBuiltInTab(const QString& effectId)
         sizeRow->addWidget(sizeSl, 1);
         sizeRow->addWidget(sizeLbl);
         form->addRow(tr("Tamanho do grão:"), sizeRow);
+    }
+    else if (effectId == "pierrot_peaky") {
+        auto* chk = new QCheckBox(tr("Ativar Peaky"));
+        chk->setChecked(c && c->peakyEnabled);
+        connect(chk, &QCheckBox::toggled, this, [this](bool v) { applyBuiltInBool("peakyEnabled", v); });
+        form->addRow(chk);
+
+        // Slider com rótulo formatado (escala /100 → valor do modelo).
+        auto makeSlider = [&](const QString& label, int min, int max, int val,
+                              std::function<QString(int)> fmt,
+                              std::function<void(int)> slot) {
+            auto* sl = new QSlider(Qt::Horizontal);
+            sl->setRange(min, max);
+            sl->setValue(val);
+            auto* lbl = new QLabel(fmt(val));
+            connect(sl, &QSlider::valueChanged, lbl, [lbl, fmt](int v) { lbl->setText(fmt(v)); });
+            connect(sl, &QSlider::valueChanged, this, [slot](int v) { slot(v); });
+            auto* row = new QHBoxLayout;
+            row->addWidget(sl, 1);
+            row->addWidget(lbl);
+            form->addRow(label, row);
+        };
+        const auto f2 = [](int v) { return QString::number(v / 100.0, 'f', 2); };
+        const auto fPct = [](int v) { return QString("%1%").arg(v); };
+        const auto fStops = [](int v) { return QString("%1 stops").arg(v / 100.0, 0, 'f', 2); };
+
+        makeSlider(tr("Exposição:"), -50, 50,
+                   c ? (int)llround(c->peakyExposure * 100.0) : -25,
+                   fStops, [this](int v) { applyBuiltInValue("peakyExposure", v / 100.0); });
+        makeSlider(tr("Contraste:"), 80, 160,
+                   c ? (int)llround(c->peakyContrast * 100.0) : 125,
+                   f2, [this](int v) { applyBuiltInValue("peakyContrast", v / 100.0); });
+        makeSlider(tr("Saturação:"), 0, 100,
+                   c ? (int)llround(c->peakySaturation * 100.0) : 60,
+                   fPct, [this](int v) { applyBuiltInValue("peakySaturation", v / 100.0); });
+        makeSlider(tr("Teal (sombras):"), 0, 30,
+                   c ? (int)llround(c->peakyTeal * 100.0) : 8,
+                   f2, [this](int v) { applyBuiltInValue("peakyTeal", v / 100.0); });
+        makeSlider(tr("Âmbar (altas-luzes):"), 0, 20,
+                   c ? (int)llround(c->peakyWarm * 100.0) : 5,
+                   f2, [this](int v) { applyBuiltInValue("peakyWarm", v / 100.0); });
+        makeSlider(tr("Vinheta:"), 0, 60,
+                   c ? (int)llround(c->peakyVignette * 100.0) : 35,
+                   fPct, [this](int v) { applyBuiltInValue("peakyVignette", v / 100.0); });
+        makeSlider(tr("Grão de filme:"), 0, 10,
+                   c ? (int)llround(c->peakyGrain * 100.0) : 3,
+                   f2, [this](int v) { applyBuiltInValue("peakyGrain", v / 100.0); });
     }
     else if (effectId == "pierrot_chromakey") {
         auto* chk = new QCheckBox(tr("Ativar Chroma Key"));
@@ -1541,6 +1603,13 @@ void ExpressWidget::applyBuiltInValue(const QString& key, double value)
     else if (key == "vhsWow") m_currentClip->vhsWow = value;
     else if (key == "gbPalette") m_currentClip->gbPalette = qBound(0, (int)value, 4);
     else if (key == "gbAmount") m_currentClip->gbAmount = value;
+    else if (key == "peakyExposure") m_currentClip->peakyExposure = std::clamp(value, -1.0, 1.0);
+    else if (key == "peakyContrast") m_currentClip->peakyContrast = std::clamp(value, 0.5, 2.0);
+    else if (key == "peakySaturation") m_currentClip->peakySaturation = std::clamp(value, 0.0, 1.0);
+    else if (key == "peakyTeal") m_currentClip->peakyTeal = std::clamp(value, 0.0, 0.5);
+    else if (key == "peakyWarm") m_currentClip->peakyWarm = std::clamp(value, 0.0, 0.4);
+    else if (key == "peakyVignette") m_currentClip->peakyVignette = std::clamp(value, 0.0, 1.0);
+    else if (key == "peakyGrain") m_currentClip->peakyGrain = std::clamp(value, 0.0, 0.2);
     else if (key == "ghostStrength") m_currentClip->ghostStrength = value;
     else if (key == "ghostThreshold") m_currentClip->ghostThreshold = value;
     else if (key == "interlaceAmount") m_currentClip->interlaceAmount = value;
@@ -1567,6 +1636,7 @@ void ExpressWidget::applyBuiltInBool(const QString& key, bool value)
     else if (key == "chromaKey") m_currentClip->chromaKey = value;
     else if (key == "psxEnabled") m_currentClip->psxEnabled = value;
     else if (key == "filmGrain") m_currentClip->filmGrain = value;
+    else if (key == "peakyEnabled") m_currentClip->peakyEnabled = value;
     else if (key == "particlesEnabled") m_currentClip->particlesEnabled = value;
     else if (key == "vhsEnabled") m_currentClip->vhsEnabled = value;
     else if (key == "vhsHeadSwitch") m_currentClip->vhsHeadSwitch = value;

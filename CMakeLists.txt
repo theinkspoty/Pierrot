@@ -496,6 +496,20 @@ target_link_libraries(tst_serialization PRIVATE
 )
 add_test(NAME tst_serialization COMMAND tst_serialization)
 
+# tst_nativefx: efeitos nativos de vídeo (NativeFx.h) — contrato de paridade
+# preview↔e bake e o look Peaky (neutro idêntico, alpha, clamp, grão estável).
+add_executable(tst_nativefx
+    tests/tst_nativefx.cpp
+    src/colombina/models/Project.cpp
+)
+target_include_directories(tst_nativefx PRIVATE src src/colombina/ofx/sdk)
+target_link_libraries(tst_nativefx PRIVATE
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+    ${PIERROT_QT_GUI}
+)
+add_test(NAME tst_nativefx COMMAND tst_nativefx)
+
 # tst_shape_generator: gerador de forma (motion graphics) — render offscreen.
 add_executable(tst_shape_generator
     tests/tst_shape_generator.cpp
