@@ -7,6 +7,13 @@ Marcamos `[x]` (feito) / `[~]` (parcial) / `[ ]` (não feito).
 > `QPainter`/`QImage`) e export (`ffmpeg` + `filter_complex`). Toda feature nova
 > exige os dois lados — ou o preview mostra algo que o export não reproduz.
 
+> **Release:** a **v0.9.1 alpha** saiu em **2027-01-02** —65 commits desde o
+> v0.9.0alpha (Text Animator estilo AE/Motion, correções de regressão,
+> Express/OFX Fase 0, dock Fundos, relink, sons de interface). Detalhe em
+> `CHANGELOG.md`. **Pendências da v0.9.2** (C1+A7, Fases 1–3 do Express,
+> Blur do Text Animator, Lainka Linux, teste de corte a60fps) em
+> `Arquivos/Plano-Atual.md` → *Planejado pra v0.9.2*.
+
 ---
 
 ## Fase 0 — Fundação (estabilidade e confiança)

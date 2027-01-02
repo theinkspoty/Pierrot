@@ -4,7 +4,8 @@
 > de ataque, atualizado a cada entrega (status + commit). Ideias completas
 > em `Ideias-usuario.md`; planos técnicos detalhados nos relatórios.
 
-**Atualizado em:** 2026-12-27 — **pós-release v0.9** (app em **v0.9.1 alpha**)
+**Atualizado em:** 2027-01-02 — **release v0.9.1 fechada** (65 commits desde
+o v0.9.0alpha, CHANGELOG completo); pendências organizadas pra **0.9.2**.
 
 ---
 
@@ -180,6 +181,35 @@ inspeção visual e ajustar se precisar:
 Nenhum desses foi visto rodando. Se algo ficar estranho, é ajustar o
 valor da tabela — a lógica por trás (centralizar, casar alturas, placeholder
 em vez de macro) continua válida.
+
+## ✅ Entregue na v0.9.1 (2027-01-02)
+
+- **Text Animator** estilo AE/Motion — Range Selector por caractere/palavra/
+  linha, preview **e export** (sequência image2),8 presets na categoria
+  *Texto (incompleto)*. Pendências: `Blur In`, ligar OFX/Mesa (hoje1 PNG).
+- **Regressões corrigidas**: card atravessando a régua (`IntersectClip`),
+  roda da paleta (QScrollArea pura + vertical fixo), oscilação do vídeo com
+  texto (centro em double nos dois caminhos), marquee/agulha/cabeçalho.
+- **Dock de Ferramentas**: scroll,38px, e **seleção múltipla movendo junto**
+  na troca de faixa (delta igual, nada empilha).
+- **Express/OFX**: Fase 0 (C1 parcial, C2, C4, A5, A6), C3, A10, A12, C5,
+  `ExportBake` (a fila agora exporta **com** efeitos) + `tst_ofx_plugins`.
+- **Recursos**: dock Fundos, relink com "remover do projeto", teclas D/F,
+  docks experimentais, sons de interface, look Peaky Blinders.
+
+## ⏳ Planejado pra v0.9.2
+
+1. **C1 + A7 juntos** — causa raiz já descoberta (o plugin passa
+   `&inst + 32`, que cai no `QString pluginId`); ver
+   `Relatorio-Auditoria-Ofx-Express.md` §12. O A7 fica **latente** até lá.
+2. **Fase 1 restante**: A8 (`Clip*` cru), A9 (fecha aba errada), A13 (leak),
+   A1 (undo no Express).
+3. **Fase 2** (paridade preview × export): A3 tempo, A4 ordem do pipeline,
+   A11 `GetClipPreferences`, A14 speed.
+4. **Fase 3** do Express: undo com coalescência, debounce, sync.
+5. **Text Animator completo** + **ToolsDock nos presets** (largura não é
+   restaurada) + teste de corte a60 fps.
+6. **Lainka**: recompilar pra Linux (o `.ofx` atual é PE32+ do Windows).
 
 ## 📅 Futuro (0.9+)
 
