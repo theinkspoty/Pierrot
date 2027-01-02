@@ -530,7 +530,36 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent* e) {
                                 Track& dst = curAudio ? m_project->audioTracks[row]
                                                       : m_project->videoTracks[row];
                                 if (!dst.locked) {
-                                    moveClipToTrack(m_dragClip, row, curAudio);
+                                    // ── Seleção múltipla: todos sobem/descem
+                                    // juntos com o MESMO delta de faixa ──────
+                                    // Mantêm o intervalo entre si (A em2 e B
+                                    // em4 viram3 e5) — nada empilha, e o
+                                    // multicanal continua em faixas distintas
+                                    // (o motivo de antes só o clicado mudar).
+                                    // Sem seleção múltipla, comportamento
+                                    // anterior: só o clipe sob o mouse muda.
+                                    const int rowDelta = row - curRow;
+                                    QStringList ids;
+                                    if (m_selected.size() > 1
+                                        && m_selected.contains(m_dragClip))
+                                        ids = m_selected;
+                                    else
+                                        ids << m_dragClip;
+                                    for (const QString& id : ids) {
+                                        int r0 = -1;
+                                        bool a0 = false;
+                                        if (!clipTrackIndex(id, r0, a0)) continue;
+                                        if (a0 != audio) continue; // só do mesmo tipo
+                                        const int target = r0 + rowDelta;
+                                        if (target == r0) continue;
+                                        const auto& list = a0
+                                            ? m_project->audioTracks
+                                            : m_project->videoTracks;
+                                        if (target < 0 || target >= list.size())
+                                            continue;
+                                        if (list[target].locked) continue; // fica
+                                        moveClipToTrack(id, target, a0);
+                                    }
                                     // Ripple não acompanha troca de faixa: devolve
                                     // os seguidores ao lugar e o resto do arraste
                                     // segue simples. (Com o ímã ligado o ripple
