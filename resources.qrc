@@ -6,6 +6,7 @@
         <file alias="pierrot_mascote_02.png">assets/pierrot-mascote-02.png</file>
         <file alias="pierrot_relink.png">assets/pierrot-relink.png</file>
         <file alias="fx-thumb.png">assets/pierrot-fx-thumb.png</file>
+        <file alias="anim-thumb.png">assets/pierrot-anim-thumb.png</file>
         <file alias="fx/lainka.ico">assets/efeitos/Lainka.ico</file>
         <file alias="fx/motion.ico">assets/efeitos/Motion.ico</file>
         <file alias="fx/focus.ico">assets/efeitos/Focus.ico</file>

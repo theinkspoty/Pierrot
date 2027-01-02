@@ -97,6 +97,10 @@ cmake --build build -j$(nproc)
 4. `S` divide o clipe na posição do playhead; `Delete` remove o selecionado.
 5. **Arquivo → Exportar…** (Ctrl+E) para gerar o vídeo final.
 
+<p align="center">
+  <img src="assets/pierrot-anim-thumb.png" alt="Pierrot" width="560">
+</p>
+
 ## Agradecimentos e inspirações
 
 Pierrot é inspirado em **2 programas**: **Sony Vegas 8** e **Final Cut Express

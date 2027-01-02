@@ -1220,26 +1220,29 @@ protected:
         p.translate(ctr.x() + tx * k, ctr.y() + ty * k);
         p.rotate(rot);
         p.scale(sc * sx, sc * sy);
-        // Bloco sólido na cor de destaque do tema — sem gradiente nem cor
-        // fixa por categoria (pedido do dono,31/12: só cores do tema).
-        p.setBrush(themeColors().accent);
-        p.setPen(QPen(QColor(255, 255, 255, 170), 1.2));
-        p.drawRoundedRect(corpo, 4, 4);
-
-        // destaque sutil no topo do bloquinho
-        p.setPen(QPen(QColor(255, 255, 255, 70), 1.0));
-        p.drawLine(QPointF(corpo.left() + 3, corpo.top() + 1.5),
-                   QPointF(corpo.right() - 3, corpo.top() + 1.5));
-
-        // ícone play — orienta rotação e direção da deformação
-        const double ph = corpo.height() * 0.30;
-        QPolygonF tri;
-        tri << QPointF(-ph * 0.42, -ph * 0.58)
-            << QPointF(ph * 0.68, 0)
-            << QPointF(-ph * 0.42, ph * 0.58);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(255, 255, 255, 225));
-        p.drawPolygon(tri);
+        // Arte do dono (assets/pierrot-anim-thumb.png, alias :/anim-thumb.png)
+        // no lugar do bloco sólido — o mascote "veste" a animação, como o
+        // fx-thumb.png faz nos efeitos. Sem arte no qrc, cai no bloco.
+        static const QImage animArt = [] {
+            QImage a(QStringLiteral(":/anim-thumb.png"));
+            return a.isNull() ? a : a.convertToFormat(QImage::Format_ARGB32);
+        }();
+        if (!animArt.isNull()) {
+            // Preenche o QUADRO DO PROJETO inteiro (16:9 — mesma proporção
+            // da arte, sem distorção). Em `corpo` (68%) o mascote ficava
+            // pequeno demais pra reconhecer. O deslocamento do preset ainda
+            // aparece: a arte sai do quadro e volta (a moldura tracejada e o
+            // fantasma ficam embaixo, visíveis quando ela se move).
+            const QRectF dest(-frame.width() / 2.0, -frame.height() / 2.0,
+                              frame.width(), frame.height());
+            p.drawImage(dest, animArt);
+        } else {
+            p.setBrush(themeColors().accent);
+            p.setPen(QPen(QColor(255, 255, 255, 170), 1.2));
+            p.drawRoundedRect(corpo, 4, 4);
+        }
+        // (sem o ícone play nem o destaque do topo: eram marcas do bloco
+        // sólido e cobriam o rosto do mascote — pedido do dono,02/01.)
         p.restore();
 
         // Barra de progresso discreta durante o hover
