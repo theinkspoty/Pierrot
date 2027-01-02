@@ -4,10 +4,14 @@
 // Licenciado sob a GNU GPL v3 ou superior. Veja LICENSE.
 //
 // Painel Effects — busca no topo + abas por tipo (Vídeo | Áudio | Texto |
-// Plugins), cada uma com sua árvore. Vídeo reúne Video Effects (por
-// categoria), Video Transitions e Presets; Áudio reúne Audio Effects e
-// Audio Transitions; Plugins reúne frei0r e OFX. IDs: pierrot_* |
-// frei0r:<nome> | <ofxId> | trans:<tipo> | text:<ação>.
+// Plugins), cada uma com sua árvore de categorias + grade de miniaturas.
+// A grade SENTE a árvore: clicar numa pasta/seção mostra só o que está
+// nela; num efeito, a categoria dele fica visível com o card destacado.
+// A busca casa nome + descrição + id nos DOIS painéis e sobrepõe a
+// categoria. Vídeo reúne Efeitos (por categoria) e Predefinições —
+// transições de vídeo ficam SÓ no menu da timeline (dono: fora da dock);
+// Áudio reúne Efeitos e Transições; Plugins reúne frei0r e
+// OFX. IDs: pierrot_* | frei0r:<nome> | <ofxId> | trans:<tipo> | text:<ação>.
 
 #pragma once
 
@@ -61,10 +65,17 @@ signals:
 private slots:
     void onItemActivated();
     void onSearchChanged(const QString& text);
+    // Sincronia árvore ↔ grade (clique na árvore filtra a grade; clique
+    // na grade espelha a seleção na árvore sem recolher a categoria).
+    void onTreeSelectionChanged();
+    void onGridSelectionChanged();
 
 private:
     void buildTree();
     void filterTree(const QString& text);
+    // Aplica o filtro de categoria da árvore da aba `t` na grade dela.
+    void syncPaneGrid(int t);
+    void syncGridFromTree(); // syncPaneGrid(aba atual)
     EffectTree* makeTree();
     static QTreeWidgetItem* addFolder(QTreeWidget* tree, QTreeWidgetItem* parent,
                                       const QString& title);
@@ -88,4 +99,9 @@ private:
     QLineEdit* m_searchBox = nullptr;
     QVector<OfxPluginInfo> m_ofxPlugins;
     QVector<Frei0rPluginInfo> m_frei0rPlugins;
+    // Guardas da sincronia: m_syncing evita o loop árvore↔grade (uma
+    // atualiza a outra); m_rebuilding cobre o buildTree (os widgets velhos
+    // ainda emite sinais durante a troca das abas).
+    bool m_syncing = false;
+    bool m_rebuilding = false;
 };

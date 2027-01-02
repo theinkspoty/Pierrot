@@ -20,6 +20,7 @@
 #include <QIcon>
 #include <QLineEdit>
 #include <QTreeWidgetItem>
+#include <QSet>
 #include <QTabWidget>
 #include <QSplitter>
 
@@ -68,7 +69,10 @@ QTreeWidgetItem* EffectsWidget::addFolder(QTreeWidget* tree, QTreeWidgetItem* pa
                                           const QString& title) {
     auto* item = parent ? new QTreeWidgetItem(parent) : new QTreeWidgetItem(tree);
     item->setText(0, title);
-    item->setFlags(item->flags() & ~Qt::ItemIsSelectable);
+    // Pastas SELECIONÁVEIS: a sincronia árvore↔grade precisa que clicar
+    // numa pasta troque o currentItem (o flag antigo impedia). Seguro —
+    // startDrag/onItemActivated já ignoram itens sem Qt::UserRole.
+    item->setFlags(item->flags() | Qt::ItemIsSelectable);
     QFont bold;
     bold.setBold(true);
     item->setFont(0, bold);
@@ -328,6 +332,9 @@ static QTreeWidgetItem* findTreeItemById(QTreeWidgetItem* root, const QString& i
 
 void EffectsWidget::buildTree() {
     const int wasTab = m_tabs->currentIndex();
+    // Os widgets velhos (deleteLater) ainda emitem sinais durante a troca
+    // das abas — as guardas de sincronia ignoram enquanto isto estiver true.
+    m_rebuilding = true;
     m_panes.clear();
     // Remove as árvores das abas antigas (recriadas a seguir).
     while (m_tabs->count() > 0) {
@@ -374,6 +381,14 @@ void EffectsWidget::buildTree() {
         };
         connect(grid, &QListWidget::itemDoubleClicked, this, activate);
         connect(grid, &QListWidget::itemActivated, this, activate);
+
+        // Sincronia árvore ↔ grade (slots declarados no .h).
+        connect(tree, &QTreeWidget::currentItemChanged, this,
+                [this](QTreeWidgetItem*, QTreeWidgetItem*) {
+                    onTreeSelectionChanged();
+                });
+        connect(grid, &QListWidget::currentRowChanged, this,
+                [this](int) { onGridSelectionChanged(); });
 
         auto* pane = new QWidget;
         auto* spl = new QSplitter(Qt::Horizontal, pane);
@@ -569,6 +584,8 @@ void EffectsWidget::buildTree() {
     // Reaplica o filtro ativo (o rebuild recriou as árvores sem filtro).
     const QString q = m_searchBox->text().trimmed();
     if (!q.isEmpty()) filterTree(q);
+
+    m_rebuilding = false;
 }
 
 // ── Ativação (duplo clique / Enter) ──────────────────────────────────────
@@ -581,6 +598,93 @@ void EffectsWidget::onItemActivated() {
     const QVariant v = item->data(0, Qt::UserRole);
     if (!v.isValid()) return;
     emit effectSelected(v.toString());
+}
+
+// ── Sincronia árvore ↔ grade ──────────────────────────────────────────────
+// Implementação do contrato descrito no .h: clicar numa PASTA filtra a
+// grade; clicar num EFEITO destaca o card sem recolher a categoria; clicar
+// num card espelha a seleção na árvore. A busca (filterTree) sobrepõe a
+// categoria e é reaplicada no fim do buildTree.
+// Guardas: m_syncing quebra o loop árvore↔grade; m_rebuilding cobre os
+// widgets velhos (deleteLater) que ainda emitem durante o rebuild.
+static void collectEffectIds(QTreeWidgetItem* item, QSet<QString>& ids) {
+    const QString id = item->data(0, Qt::UserRole).toString();
+    if (!id.isEmpty()) ids.insert(id);
+    for (int i = 0; i < item->childCount(); ++i)
+        collectEffectIds(item->child(i), ids);
+}
+
+void EffectsWidget::syncPaneGrid(int t) {
+    if (m_rebuilding || t < 0 || t >= m_panes.size()) return;
+    auto* tree = m_panes[t].tree;
+    auto* grid = m_panes[t].grid;
+    if (!tree || !grid) return;
+
+    QTreeWidgetItem* cur = tree->currentItem();
+    // Pasta/seção (tem filhos) → filtra; efeito ou nada → grade inteira.
+    QSet<QString> ids;
+    const bool filtering = cur && cur->childCount() > 0;
+    if (filtering) collectEffectIds(cur, ids);
+
+    // Esconder itens pode mudar o currentRow da grade → guarda o loop.
+    const bool was = m_syncing;
+    m_syncing = true;
+    for (int i = 0; i < grid->count(); ++i) {
+        auto* gi = grid->item(i);
+        gi->setHidden(filtering
+                      && !ids.contains(gi->data(Qt::UserRole).toString()));
+    }
+    m_syncing = was;
+}
+
+void EffectsWidget::syncGridFromTree() {
+    syncPaneGrid(m_tabs->currentIndex());
+}
+
+void EffectsWidget::onTreeSelectionChanged() {
+    if (m_syncing || m_rebuilding) return;
+    const int t = m_tabs->currentIndex();
+    if (t < 0 || t >= m_panes.size()) return;
+    auto* tree = m_panes[t].tree;
+    auto* grid = m_panes[t].grid;
+    if (!tree || !grid) return;
+
+    QTreeWidgetItem* cur = tree->currentItem();
+    const QString id = cur ? cur->data(0, Qt::UserRole).toString() : QString();
+    const bool was = m_syncing;
+    m_syncing = true;
+    // Efeito clicado na árvore → destaca o card correspondente na grade.
+    if (!id.isEmpty() && cur->childCount() == 0) {
+        for (int i = 0; i < grid->count(); ++i)
+            if (grid->item(i)->data(Qt::UserRole).toString() == id) {
+                grid->setCurrentRow(i);
+                break;
+            }
+    }
+    m_syncing = was;
+    syncPaneGrid(t); // pasta → filtra a grade
+}
+
+void EffectsWidget::onGridSelectionChanged() {
+    if (m_syncing || m_rebuilding) return;
+    const int t = m_tabs->currentIndex();
+    if (t < 0 || t >= m_panes.size()) return;
+    auto* tree = m_panes[t].tree;
+    auto* grid = m_panes[t].grid;
+    if (!tree || !grid) return;
+
+    auto* gi = grid->currentItem();
+    if (!gi) return;
+    const QString id = gi->data(Qt::UserRole).toString();
+    if (id.isEmpty()) return;
+    QTreeWidgetItem* ti = findTreeItemById(tree->invisibleRootItem(), id);
+    if (!ti) return;
+
+    // Espelha na árvore SEM recolher a categoria (só seta a seleção).
+    const bool was = m_syncing;
+    m_syncing = true;
+    tree->setCurrentItem(ti);
+    m_syncing = was;
 }
 
 // ── Busca (filtra todas as abas; pastas ficam se algum filho casa) ───────
