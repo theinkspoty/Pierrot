@@ -132,3 +132,21 @@ Candidatos já mapeados no `ROADMAP.md`:
 3. **Medir performance** (§5) — só a medição, a otimização vem depois
 4. **Fase 2** (§3) — paridade preview × export
 5. **Text Animator + extras** (§4, §6)
+
+---
+
+## 0. Bugs achados no uso prático (inbox)
+
+> Aqui vão entrando **coisas pequenas** que aparecem no uso do dia a dia —
+> as que não têm nem investigação ainda. **Não é pra implementar às cegas:**
+> primeiro caçar o ponto de ataque (arquivo + linha ou passo de
+> reprodução), anotar aqui, e só depois atacar.
+>
+> **Formato por item:**
+> ```
+> - [ ] <o que aparece> — <onde/reprodução> — <ponto de ataque: arquivo:linha>
+> ```
+> Quando sair daqui, vira item de verdade (§1–§6) ou vai pro ROADMAP.
+
+*(vazio — primeira entrada quando aparecer no uso)*
+
