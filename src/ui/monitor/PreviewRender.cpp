@@ -228,6 +228,16 @@ void PreviewWidget::renderFrame(QPainter& p) {
     canvas = canvas.intersected(work); // centraliza e recorta quando zoom > 1
     m_lastCanvas = canvas; // margens de segurança desenhadas no paintEvent
 
+    // Centro do canvas em PONTO FLUTUANTE, calculado UMA vez e usado pelos
+    // DOIS caminhos de desenho. QRect::center() divide em INTEIRO e divergia
+    // do acc.width()/2.0 do caminho composto em 0,5px quando a largura ou a
+    // altura era ímpar. Como qualquer clipe de texto ativo FORÇA o caminho
+    // composto (ver a condição lá embaixo), o vídeo trocava de caminho e
+    // mudava de posição exatamente quando o texto entrava — a "ocilação na
+    // posição do vídeo com clip de texto por cima" (bug do dono, 01/01).
+    const double canvasCx = canvas.x() + canvas.width() / 2.0;
+    const double canvasCy = canvas.y() + canvas.height() / 2.0;
+
     // Monitor: o quadro assenta direto no fundo do painel, com uma sombra
     // suave atrás (3 anéis pretos translúcidos — custo ~zero, sem blur) para
     // separar o "programa" do fundo do console.
@@ -647,7 +657,7 @@ void PreviewWidget::renderFrame(QPainter& p) {
         const double gty = m_graceValid ? m_graceTy : 0.0;
         const double ga = m_graceValid ? m_graceAlpha * clipTrackOpacity : 1.0;
         drawLayer(p, singleFrame, gs, grot, gtx, gty, ga, gsx, gsy, k,
-                  canvas.center().x(), canvas.center().y(), canvas);
+                  canvasCx, canvasCy, canvas);
     }
     const bool transActive = m_transAlpha >= 0.0
                              && !singleFrame.isNull() && !m_underFrame.isNull();
@@ -662,7 +672,7 @@ void PreviewWidget::renderFrame(QPainter& p) {
             drawLayer(p, under, transState.sBack, transState.rotBack,
                       transState.dxBack * pw, transState.dyBack * ph,
                       transState.aBack, 1.0, 1.0, k,
-                      canvas.center().x(), canvas.center().y(), canvas);
+                      canvasCx, canvasCy, canvas);
 
             QImage front = singleFrame;
             if (transState.blurFront > 0.0) {
@@ -672,11 +682,11 @@ void PreviewWidget::renderFrame(QPainter& p) {
             }
             drawLayer(p, front, S * transState.sFront, rot + transState.rotFront,
                       tx, ty, clipAlpha * transState.aFront, SX, SY, k,
-                      canvas.center().x(), canvas.center().y(), canvas,
+                      canvasCx, canvasCy, canvas,
                       transState.dxFront * pw, transState.dyFront * ph);
         } else {
             drawLayer(p, singleFrame, S, rot, tx, ty, clipAlpha, SX, SY, k,
-                      canvas.center().x(), canvas.center().y(), canvas);
+                      canvasCx, canvasCy, canvas);
         }
     }
     // Texto: qualquer texto ativo força o caminho do composto (acima) — lá os
