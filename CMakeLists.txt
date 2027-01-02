@@ -498,6 +498,22 @@ target_link_libraries(tst_serialization PRIVATE
 )
 add_test(NAME tst_serialization COMMAND tst_serialization)
 
+# tst_ofx_plugins: INTEGRAÇÃO com os bundles OFX reais (~/Documentos/pierrot/ofx).
+# Prova o C1/C2 da auditoria — se inst->params chega ao plugin, mudar os
+# valores muda o frame renderizado. Sem plugins instalados, todos os casos
+# são SKIP (CI sem bundles continua verde).
+add_executable(tst_ofx_plugins
+    tests/tst_ofx_plugins.cpp
+)
+target_include_directories(tst_ofx_plugins PRIVATE src src/colombina/ofx/sdk)
+target_link_libraries(tst_ofx_plugins PRIVATE
+    colombina
+    ${PIERROT_QT_TEST}
+    ${PIERROT_QT_CORE}
+    ${PIERROT_QT_GUI}
+)
+add_test(NAME tst_ofx_plugins COMMAND tst_ofx_plugins)
+
 # tst_nativefx: efeitos nativos de vídeo (NativeFx.h) — contrato de paridade
 # preview↔e bake e o look Peaky (neutro idêntico, alpha, clamp, grão estável).
 add_executable(tst_nativefx
