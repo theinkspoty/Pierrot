@@ -1,5 +1,116 @@
 # Changelog
 
+## 0.9.1 alpha — Text Animator + Express (2027-01-02)
+
+**65 commits desde o v0.9.0alpha.**
+
+### Text Animator — animação de texto estilo After Effects / Motion
+
+- **Text Animator** (4418bc9): o que faltava pra chegar no nível AE/Motion.
+  Modelo `TextAnimator` + `kfTextOffset` no clipe, com **Range Selector**
+  (início/fim/deslocamento) baseado em **caracteres, palavras ou linhas**.
+  O render passa a desenhar **unidade por unidade** (glifo/palavra/linha),
+  aplicando a propriedade em cada uma — Opacidade, Posição Y, Escala e
+  Tracking. Serializado no `.Blanc` (retrocompatível).
+- **Preview e export animados**: o export gera **sequência image2** (um
+  quadro por frame), mesmo caminho do velocity envelope — um PNG estático
+  não anima.
+- **8 presets** na categoria *Texto (incompleto)*: Máquina de Escrever,
+  Cascata, Fly In, Pop por Palavra, Tracking In, Revelar por Linha,
+  Palavras Aleatórias, Saída: Apagar.
+- **Editor de texto** com alvo por ID (não ponteiro cru — o restore do
+  undo não deixa `Clip*` pendurado), `resyncFromModel`, `flushPendingUndo`
+  e coalescência do push de undo (700 ms).
+
+### Correções de regressão
+
+- **Cards da timeline atravessavam a régua** (c4a2c58): `setClipPath` usava
+  `Qt::ReplaceClip` e **substituía** a barreira `y >= kRulerH` do
+  `renderScene` — com a view rolada, o card cortado no topo era pintado
+  por cima da régua e do zoom. Agora `Qt::IntersectClip`.
+- **Roda da paleta não descia e ainda ia pro lado** (849506d): a
+  `paletteHost` do `fe4e208` igualava o widget à viewport (range zero) e o
+  fallback de eixo mandava a roda pro horizontal. Agora a toolbar vai direto
+  na `QScrollArea`, orientação vertical fixa e `wheelEvent` padrão do Qt.
+- **Posição do vídeo oscilava com clipe de texto por cima** (c7336c1): o
+  caminho rápido centralizava com `QRect::center()` (inteiro) e o composto
+  com `acc.width()/2.0` (double) — 0,5px de diferença que aparecia exatamente
+  quando o texto forçava o caminho composto. Centro em double, uma vez só.
+- **Marquee sobrevive a scroll/zoom durante o arraste** (4f4112f); **agulha
+  nova e overlays recortados à área de conteúdo** (2906a04); **tinta do
+  cabeçalho sempre clara + borda em chevron** (9aa7373).
+
+### Dock de Ferramentas
+
+- Paleta **densa e centralizada** (a80b2c4), travada em **38 px** (87e75b5),
+  **com scroll** e eixo que acompanha a forma da dock (0bf2b23), entrada no
+  menu **Exibir** (17623a0), roda anti-bug com fallback de eixo morto
+  (f8860cd).
+- **Seleção múltipla move junto na troca de faixa** (0ef8080): arrastar pra
+  cima/baixo leva todos os selecionados com o **mesmo delta de faixa**
+  (mantém o intervalo entre si, nada empilha, multicanal continua em faixas
+  distintas).
+
+### Express e OFX — a auditoria virou correção
+
+- **Fase 0: o parâmetro editado passa a chegar ao plugin** (dbad0a0) —
+  `paramGetHandle` agora resolve a instância (C1), `describe()` materializa
+  `tempStorage → props` (C2), `paramIndex = j` (C4), cor lê `fx.params` e o
+  scan ganhou default RGB (A5), 2D parseado do `"x,y"` (A6).
+- **Fila de exportação passa a exportar com os efeitos** (ExportBake,
+  0e83598) — até então a fila chamava só `buildCommand` e exportava **sem**
+  bake; gate corrigido pra incluir efeitos **só-nativos** (Wave/TV/Glow/
+  VHS/GameBoy…), que ficavam fora.
+- **Fase 1**: `dlclose` por **handle aberto** (C3 — matava N× o que abriu1×),
+  `propGetString` sem dangling (A12), `paramGetValue` devolve erro honesto
+  em tipos não suportados (A10), `rebuildTabs` deleta as páginas (C5).
+- **`tst_ofx_plugins`** (c17f7f0): teste de integração com os bundles
+  reais, que **prova o C1** — hoje roda com SKIP e aviso "C1 ABERTO".
+- **Auditoria versionada**: `Relatorio-Auditoria-Ofx-Express.md` (5 críticos,
+ 14 altos, plano de fases).
+
+### Recursos novos
+
+- **Dock Fundos** com loops animados bakeados em mp4 (f5651db).
+- **Relink de mídia**: tela de mídia faltando + re-apontamento em lote e
+  **remover do projeto** o que não se quer (8e2a41c).
+- **Teclas D e F** excluem o clipe antes/depois da agulha (configuráveis,
+  9086936).
+- **Docks experimentais**: Fundos vira opcional (Configurações → Geral);
+  Mesa, Velocidade e Pivot escondidas dos usuários (42cf206).
+- **Look Peaky Blinders** (e500ca3) · **Editor de Curvas** reformado V1–V6
+  (e3eec13) · **Pantalone**: gizmos + losango, zoom, nudge (4c25afe),
+  pisos e prioridade na barra inferior (a4abf88) · **Configurações** S1 +
+  PJ1/PJ2 (650742e) · **Sobre** com arte fixa e AboutDialog (fe4e208,
+  cd02522) · **mascote** na tela de boas-vindas (b02821c).
+- **Sons de interface** (0e83598): inicialização, erro na exportação,
+  export concluído e mídia não localizada, com toggle em Configurações.
+
+### Visual e identidade
+
+- **Losango** nos thumbs da timeline e cor por propriedade no Pantalone
+  (de5ca8c) · **ícones normalizados** (20f0e18) · **faixa de seleção**,
+  minimizado Vegas e Slim Pass já na0.9.
+
+### Idiomas e documentação
+
+- **EN a 100%** (869571e) — débito de159 strings quitado; **nenhuma macro
+  dentro de `tr()`**, com gate que impede regressão (49d63fe); pares EN/JA.
+- README com mascote e lista de recursos, FEATURES em v0.9.1.
+
+### Conhecido e adiado pra0.9.2
+
+- **C1 do OFX ainda aberto** — causa raiz identificada (o plugin passa
+  `&inst + 32`, que cai dentro do `QString pluginId`); o teste
+  `tst_ofx_plugins` acusa. **Latente**: sem o C1 o parâmetro não chega ao
+  plugin, então o A7 (contaminação entre clipes) também não se manifesta.
+- Fase 1 restante (A8, A9, A13, A1), Fase 2 (A3, A4, A11, A14 — paridade
+  preview × export), Fase 3 (undo no Express).
+- Text Animator incompleto: `Blur In`, ligar OFX/Mesa (hoje1 PNG estático).
+- Plugin **Lainka é binário Windows** — não carrega no Linux.
+
+---
+
 ## 0.9 alpha — Aurora update (2026-12-18)
 
 **41 commits desde o v0.8** — a maior atualização do projeto até aqui
