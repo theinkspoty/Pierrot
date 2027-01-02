@@ -85,6 +85,9 @@ private:
     QVector<OfxPluginInfo> m_plugins;
     QStringList m_extraPaths;
     QMap<QString, OfxPluginLib> m_libs;  // pluginId -> runtime lib
+    // C3: caminho aberto -> handle (1 dlclose por handle, nunca por
+    // pluginId — um .so com N plugins abre 1× e fecha 1×).
+    QMap<QString, void*> m_openPaths;
     DescribeCallback m_describeCb;
 
     void scanDirectory(const QString& dir);

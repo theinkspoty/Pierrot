@@ -34,8 +34,14 @@ void OfxPropSet::setPointer(const char* key, int index, void* value) {
 
 void OfxPropSet::setString(const char* key, int index, const char* value) {
     auto& e = ensureEntry(*this, key);
-    if (index >= e.strings.size()) e.strings.resize(index + 1);
+    if (index >= e.strings.size()) {
+        e.strings.resize(index + 1);
+        e.bytes.resize(index + 1);
+    }
     e.strings[index] = value ? QString::fromLatin1(value) : QString();
+    // Espelho cru: o que getString devolve ao plugin (char* estável até a
+    // próxima escrita nesta propriedade, como manda a spec).
+    e.bytes[index] = value ? QByteArray(value) : QByteArray();
 }
 
 void OfxPropSet::setDouble(const char* key, int index, double value) {
@@ -58,11 +64,14 @@ bool OfxPropSet::getPointer(const char* key, int index, void** value) const {
 }
 
 bool OfxPropSet::getString(const char* key, int index, const char*& value) const {
-    static thread_local QByteArray tlBuf;
     const auto* e = findEntry(*this, key);
-    if (!e || index >= e->strings.size()) { value = ""; return false; }
-    tlBuf = e->strings[index].toLatin1();
-    value = tlBuf.constData();
+    if (!e || index >= e->strings.size() || index >= e->bytes.size()) {
+        value = "";
+        return false;
+    }
+    // Aponta pro espelho da própria entry: estável enquanto a prop não for
+    // regravada (thread_local reutilizado = dangling, A12).
+    value = e->bytes[index].constData();
     return true;
 }
 
@@ -209,14 +218,14 @@ OfxStatus OfxHostImpl::propGetPointer(OfxPropertySetHandle h, const char* p, int
 }
 OfxStatus OfxHostImpl::propGetString(OfxPropertySetHandle h, const char* p, int i, char** v) {
     PROP_HANDLE(h);
-    static thread_local QByteArray tlBuf;
     const char* c = nullptr;
     if (!ps->getString(p, i, c)) {
         qWarning() << "[OFX] propGetString FAILED:" << p << "[" << i << "]";
         return kOfxStatErrUnknown;
     }
-    tlBuf = QByteArray(c);
-    if (v) *v = tlBuf.data();
+    // Devolve o ponteiro do espelho da propriedade (estável até a próxima
+    // escrita nela) — cópia em thread_local reutilizado era dangling (A12).
+    if (v) *v = const_cast<char*>(c);
     return kOfxStatOK;
 }
 OfxStatus OfxHostImpl::propGetDouble(OfxPropertySetHandle h, const char* p, int i, double* v) {
@@ -405,6 +414,9 @@ OfxStatus OfxHostImpl::paramGetHandle(OfxParamSetHandle h, const char* name,
                     storage->b = (*defs)[i].props.getDoubleVal(kOfxParamPropDefault, 2, 0.0);
                     if ((*defs)[i].type == kOfxParamTypeRGBA)
                         storage->a = (*defs)[i].props.getDoubleVal(kOfxParamPropDefault, 3, 1.0);
+                } else if ((*defs)[i].type == kOfxParamTypeString) {
+                    storage->setString(
+                        (*defs)[i].props.getStringQt(kOfxParamPropDefault, 0, QString()));
                 }
                 *param = reinterpret_cast<OfxParamHandle>(storage);
             }
@@ -470,7 +482,10 @@ OfxStatus OfxHostImpl::paramGetValue(OfxParamHandle h, ...) {
         if (b) *b = inst->b;
         if (a) *a = inst->a;
     } else if (inst->type == kOfxParamTypeString) {
-        // Para strings via varargs não funciona bem (char**), retornamos OK
+        // Spec: char** — devolve o buffer do próprio parâmetro (válido até
+        // a próxima chamada de suite sobre ele; o plugin copia na hora).
+        char** ptr = va_arg(args, char**);
+        if (ptr) *ptr = inst->stringValUtf8.data();
     } else if (inst->type == kOfxParamTypeDouble2D) {
         // A6: 2D — o Express grava "x,y" no modelo; o renderer parseia em
         // x2/y2 e aqui devolvemos os dois ponteiros que o plugin passou.
@@ -483,6 +498,12 @@ OfxStatus OfxHostImpl::paramGetValue(OfxParamHandle h, ...) {
         int* py = va_arg(args, int*);
         if (px) *px = (int)std::lround(inst->x2);
         if (py) *py = (int)std::lround(inst->y2);
+    } else {
+        // A10: tipos sem ramo (3D, Custom, …) retornavam OK SEM escrever —
+        // o plugin lia o ponteiro não inicializado (lixo/crash). Devolve
+        // erro honesto: o parâmetro é inexistente pra este host.
+        va_end(args);
+        return kOfxStatErrUnknown;
     }
     va_end(args);
     return kOfxStatOK;
@@ -530,6 +551,13 @@ OfxStatus OfxHostImpl::paramGetValueAtTime(OfxParamHandle h, OfxTime time, ...) 
         int* py = va_arg(args, int*);
         if (px) *px = (int)std::lround(inst->x2);
         if (py) *py = (int)std::lround(inst->y2);
+    } else if (inst->type == kOfxParamTypeString) {
+        char** ptr = va_arg(args, char**);
+        if (ptr) *ptr = inst->stringValUtf8.data();
+    } else {
+        // A10 (idem paramGetValue): erro honesto em vez de OK sem escrever.
+        va_end(args);
+        return kOfxStatErrUnknown;
     }
     va_end(args);
     return kOfxStatOK;
@@ -558,6 +586,9 @@ OfxStatus OfxHostImpl::paramSetValue(OfxParamHandle h, ...) {
         inst->g = va_arg(args, double);
         inst->b = va_arg(args, double);
         inst->a = va_arg(args, double);
+    } else if (inst->type == kOfxParamTypeString) {
+        const char* s = va_arg(args, const char*);
+        inst->setString(s ? QString::fromUtf8(s) : QString());
     }
     va_end(args);
     return kOfxStatOK;
@@ -627,12 +658,14 @@ OfxStatus OfxHostImpl::ieClipDefine(OfxImageEffectHandle h, const char* name, Of
     auto* inst = instFromHandle(h);
     OfxClip clip;
     clip.name = QString::fromLatin1(name);
-    if (props) {
-        auto* ps = new PropSetStorage;
-        *props = reinterpret_cast<OfxPropertySetHandle>(ps);
-        clip.props.m_props = ps->m_props;
-    }
     inst->clips[clip.name] = clip;
+    // A13: o handle é o prop set PRÓPIO do clip guardado na instância — o
+    // plugin escreve nele e ieClipGetHandle/ieClipGetPropSet devolvem o
+    // MESMO objeto. (Antes: um PropSetStorage novo era devolvido, o mapa
+    // era copiado ANTES do plugin escrever e o storage era vazado.)
+    if (props)
+        *props = reinterpret_cast<OfxPropertySetHandle>(
+            &inst->clips[clip.name].props);
     return kOfxStatOK;
 }
 

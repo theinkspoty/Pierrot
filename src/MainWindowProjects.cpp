@@ -5,6 +5,7 @@
 
 #include "MainWindow.h"
 #include "version.h"
+#include "ui/core/Sfx.h"
 
 #include "ui/panels/MediaPoolWidget.h"
 #include "ui/timeline/TimelineWidget.h"
@@ -320,11 +321,23 @@ void MainWindow::openProjectFile(const QString& path) {
     // pra uma passada futura (são anexos, não mídia de timeline).
     const auto missingMedia = Project::findMissingMedia(obj);
     QHash<QString, QString> relinks;
+    QStringList removedIds;
     if (!missingMedia.isEmpty()) {
+        Sfx::playMissingMedia(); // "midia não localizada" antes do diálogo
+        // O toque de inicialização não pode cair ATRÁS desta tela (o timer
+        // dos500 ms dispara durante o loop modal): segura aqui e só solta
+        // quando o usuário sai dela — nos DOIS desfechos (abrir ou cancelar).
+        Sfx::holdStartup();
         MissingMediaDialog dlg(missingMedia, this);
-        if (dlg.exec() != QDialog::Accepted) return; // não abre
+        const bool aberto = dlg.exec() == QDialog::Accepted;
+        Sfx::releaseStartup();
+        if (!aberto) return; // não abre
         relinks = dlg.relinks();
+        removedIds = dlg.removedIds();
         Project::relinkMedia(obj, relinks);
+        // Remoção por último: o que o usuário excluiu sai do JSON (mídia +
+        // clipes) e a tela não avisa de novo na próxima abertura.
+        Project::removeMissingMedia(obj, removedIds);
     }
 
     if (!m_project.fromJson(obj)) {
@@ -384,6 +397,18 @@ void MainWindow::openProjectFile(const QString& path) {
             tr("%1 arquivo(s) de mídia reconectado(s) — salve o projeto "
                "(Ctrl+S) para gravar os novos caminhos.").arg(relinks.size()),
             8000);
+    }
+    // Remoção na abertura: idem, o arquivo no disco ainda tem as mídias
+    // excluídas. Só anuncia aqui quando não há reconexão pra mostrar (uma
+    // mensagem por vez na barra) — os dois casos já chamaram setModified().
+    if (!removedIds.isEmpty()) {
+        setModified();
+        if (relinks.isEmpty())
+            statusBar()->showMessage(
+                tr("%1 mídia(s) removida(s) do projeto, com os clipes que a "
+                   "usavam — salve o projeto (Ctrl+S) para gravar.")
+                    .arg(removedIds.size()),
+                8000);
     }
 }
 

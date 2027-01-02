@@ -247,7 +247,9 @@ QHash<QString, QString> LainkaRenderer::renderAll(const Project& project,
     for (int i = 0; i < total; ++i) {
         if (progress && !progress(i, total)) {
             if (error) *error = "Pré-renderização LAINKA cancelada";
-            return {};
+            // Parciais já publicados: devolve pra o chamador apagar —
+            // return {} vazava os .mov criados antes do cancelamento.
+            return result;
         }
 
         QString clipError;

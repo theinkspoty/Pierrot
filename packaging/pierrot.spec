@@ -17,7 +17,7 @@
 %global debug_package %{nil}
 
 Name:           pierrot
-Version:        0.9
+Version:        0.9.1
 Release:        1%{?dist}
 Summary:        Editor de vídeo estilo Vegas Pro para Linux
 

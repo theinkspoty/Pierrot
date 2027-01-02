@@ -95,8 +95,10 @@ O Pierrot não compete em feature count: compete em **não perder trabalho**.
 
 - [x] **Backup rotativo do `.Blanc`** — `~/Pierrot/backups/`, N=10, em todo
   save/autosave (`MainWindow::makeBackupCopy`).
-- [x] **Tela de "mídia faltando" + relink** — listar arquivos sumidos e
-  re-apontar em lote (`MissingMediaDialog`, abre na abertura do projeto).
+- [x] **Tela de "mídia faltando" + relink** — listar arquivos sumidos,
+  re-apontar em lote e **remover do projeto** o que não se quer mais (mídia
+  + os clipes que a usam) — `MissingMediaDialog`, abre na abertura do
+  projeto.
 - [x] **Teste real de render/export** — `tst_export_pipeline` roda o ffmpeg de
   verdade, extrai quadro e compara com `generatorFrame()`.
 - [x] **CI GitHub Actions** — build Qt6 + `ctest`, sanitizers e AppImage como

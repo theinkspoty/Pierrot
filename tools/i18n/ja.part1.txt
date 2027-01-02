@@ -4,9 +4,12 @@
   ✓ Concluído.	  ✓ 完了。
   ✗ Falhou (código %1).	  ✗ 失敗（コード %1）。
  (deslig.)	 （オフ）
+% da altura do quadro	フレーム高さの %
 %1 (cópia)	%1（コピー）
 %1 itens	%1 件
 %1 itens · %2 selecionados	%1 件 · %2 件選択
+%1 mídia(s) removida(s) do projeto, com os clipes que a usavam — salve o projeto (Ctrl+S) para gravar.	プロジェクトから %1 件のメディアを削除（それを使っていたクリップも削除）— Ctrl+S で保存してください。
+%1 removida(s) do projeto — %2 reconectado(s) — %3 ainda ausente(s).	プロジェクトから %1 件を削除 — %2 件再接続 — %3 件が未解決。
 %1 · %2 s — arraste para mover no tempo	%1 · %2 秒 — ドラッグで時間を移動
 &Ajuda	ヘルプ(&H)
 &Arquivo	ファイル(&F)
@@ -35,6 +38,7 @@
 640 × 360	640 × 360
 720p (HD) · 25fps	720p（HD）· 25fps
 720p (HD) · 30fps	720p（HD）· 30fps
+<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 7 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>54 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>27 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	<b>機能</b><ul><li>In/Out・<b>マルチカメラ</b>・タイムリマップ対応のマルチトラックタイムライン</li><li><b>Mesa</b> 2D/3D コンポジットキャンバス（トランスフォーム・カメラ・OBJメッシュ）</li><li>クリップごとの<b>カラーコレクション</b>（Lumetri）+ トラック単位の7種のブレンドモード</li><li><b>ネイティブエフェクト</b> + <b>OFX</b>・<b>frei0r</b>ホスト · <b>LAINKA</b>（ストップモーション）</li><li><b>54のアニメーションプリセット</b>とキーフレーム Graph Editor</li><li><b>スピードエディター</b>（ベジェエンベロープ） · クリッププリセット</li><li><b>レトロエフェクト</b> — VHS、PlayStation 1、Game Boy、インターレーシング480i</li><li>イコライザー付きオーディオミキサー · アナライザー（スコープ） · ワークスペース</li><li><b>27のアニメーション背景</b> · 再開できるレンダーキュー</li></ul><b>テーマ:</b> ダーク、ライト、Ridge Racer、Japan 95。<br><b>ライセンス:</b> GPL-3.0-or-later — オープンソース。<br><br><b>謝辞:</b> オーディオと機能の開発を手伝ってくれた Gumduck に。<br><br><b>インスピレーション</b> — エディターの仕組みを理解するために研究したもの。コピーは一切していません:<ul><li><b>Adobe Premiere Pro</b> — エフェクトパネル、Effect Controls、メディアプール、ソースモニターとミキサー。</li><li><b>Adobe After Effects</b> — Mesa のキャンバス、エフェクトトラック、Graph Editor。</li><li><b>DaVinci Resolve</b> — 設定のカテゴリ分けとカラータイムコードの見た目。</li><li><b>Blender</b> — Mesa キャンバスのトランスフォーム HUD。</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
 A cada 1 hora	1 時間ごと
 A cada 10 minutos	10 分ごと
 A cada 20 minutos	20 分ごと
@@ -93,7 +97,9 @@ Agudos:	高域:
 Ajusta luminosidade (brilho) da imagem	画像の明るさ（ブライトネス）を調整します
 Ajustar	調整
 Ajustar a imagem ao quadro (conter, sem cortar)	画像をフレームに合わせる（フィット・トリミングなし）
+Ajustes	調整
 Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1	一部の Reel に絶対パスがなく、メディアがありません:\n%1
+Alinhamento	配置
 Alinhamento:	配置:
 Alinhar	整列
 Alternar animação	アニメーションを切り替え
@@ -107,6 +113,7 @@ Amarelo	イエロー
 Amostras:	サンプル:
 Analisadores	アナライザー
 Animação	アニメーション
+Apaga do projeto as mídias selecionadas e os clipes da timeline que usam elas — o aviso de mídia ausente some nas próximas aberturas	選択したメディアとそれを使うタイムラインのクリップを削除します — 次回以降の開くときにメディア未検出の警告は出なくなります
 Aparência	外観
 Aplica fade-in no clipe selecionado	選択クリップにフェードインを適用
 Aplica fade-out no clipe selecionado	選択クリップにフェードアウトを適用
@@ -143,6 +150,7 @@ Ativar Grão de Filme	フィルムグレインを有効化
 Ativar LAINKA	LAINKA を有効化
 Ativar MotiOn	MotiOn を有効化
 Ativar PSX	PSX を有効化
+Ativar Peaky	Peaky を有効にする
 Ativar Reverb EX	Reverb EX を有効化
 Ativar salvamento automático	自動保存を有効化
 Ativar/Desativar	オン/オフ
@@ -200,11 +208,13 @@ COR / EFEITOS	カラー / エフェクト
 CRF (Constant Rate Factor): 0 = sem perda, 51 = pior qualidade.\nValores típicos: 18 (bom), 23 (padrão), 28 (rápido).	CRF（Constant Rate Factor）: 0 = ロスレス、51 = 最低品質。\n一般的な値: 18（高品質）、23（標準）、28（高速）。
 Cada clipe tem o próprio texto e estilo.	各クリップが独自のテキストとスタイルを持ちます。
 Caixa	ボックス
+Caixa atrás do texto	テキストの背景ボックス
 Camada %1	レイヤー %1
 Camada: %1	レイヤー: %1
 Caminho da pasta…	フォルダーのパス…
 Caminho do arquivo de saída…	出力ファイルのパス…
 Caminhos de plugins OFX	OFX プラグインのパス
+Canais	チャンネル
 Cancelar	キャンセル
 Cancelar render?	レンダリングをキャンセルしますか？
 Carrega no Source Monitor para marcar In/Out e inserir	ソースモニターに読み込んでイン/アウトを設定し、挿入します
@@ -217,6 +227,7 @@ Centro Y	中心 Y
 Centro horizontal	水平中央
 Centro vertical	垂直中央
 Channel	チャンネル
+Chave	キー
 Checkboard	チェッカーボード
 Checkboard %1×%1	チェッカーボード %1×%1
 Checkboard…	チェッカーボード…
@@ -251,6 +262,7 @@ Configurações do projeto…	プロジェクト設定…
 Constant Power	コンスタントパワー
 Constant Power: o crossfade de áudio já acompanha a sobreposição na mesma faixa.	コンスタントパワー: 同一トラック上のオーディオのオーバーラップにクロスフェードが自動追随します。
 Constante	一定
+Conteúdo	内容
 Contorno	輪郭
 Contrast	コントラスト
 Contraste	コントラスト
@@ -261,13 +273,16 @@ Converte o clipe para escala de cinza.	クリップをグレースケールに�
 Converte para escala de cinza	グレースケールに変換
 Convertendo .blend com o Blender…	Blender で .blend を変換中…
 Converter para clipe	クリップに変換
+Copia as versões do app para colar num relato de problema	アプリのバージョンをコピーして、不具合報告に貼り付けられます
 Copiar	コピー
 Copiar todo o log para a área de transferência	ログ全体をクリップボードにコピー
 Copiar tudo	すべてコピー
+Copiar versão	バージョンをコピー
 Cor	カラー
 Cor %1	カラー %1
 Cor 1 do checkboard	チェッカーボードの色 1
 Cor 2 do checkboard	チェッカーボードの色 2
+Cor da caixa (clique para escolher, com alfa)	ボックスの色（クリックで選択、アルファ付き）
 Cor da camada sólida	単色レイヤーの色
 Cor da mídia	メディアの色
 Cor do chroma key	クロマキーの色
@@ -319,8 +334,12 @@ Desfazer	元に戻す
 Desfazer (Ctrl+Z)	元に戻す (Ctrl+Z)
 Desfoque	ブラー
 Desfoque (%):	ブラー（%）:
+Desfoque e Nitidez	ブラー＆シャープネス
+Desfoque gaussiano	ガウスぼかし
 Desfoque gaussiano (box blur no preview/export)	ガウスぼかし（プレビュー/書き出しではボックスブラー）
 Desfoque:	ブラー:
+Desligar caixa de fundo	背景ボックスをオフ
+Desligar contorno	縁取りをオフ
 Deslizar (Y)	スリップ（Y）
 Deslocar clipes ←	クリップをずらす ←
 Deslocar clipes →	クリップをずらす →
@@ -356,10 +375,12 @@ Easy Ease aplicado (F9)	イージーアイズを適用（F9）
 Easy Ease no keyframe do playhead (F9) — suaviza a transição de velocidade	再生ヘッドのキーフレームにイージーアイズ（F9）— 速度の変化を滑らかに
 Easy Ease nos keyframes selecionados (F9) — suaviza a animação com handles horizontais	選択したキーフレームにイージーアイズ（F9）— 水平ハンドルでアニメーションを滑らかに
 Editar keyframe	キーフレームを編集
+Editar texto	テキストを編集
 Editar…	編集…
 Editor de Curvas	カーブエディター
 Editor de velocidade	スピードエディター
 Editor de vídeo	動画エディター
+Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal.	Linux向け動画エディター。Sony Vegas と Final Cut Express (2003) に着想を得て、ゼロから個人利用のために作られています。
 Edição	編集
 Efeitos	エフェクト
 Efeitos (%1)	エフェクト（%1）
@@ -380,6 +401,7 @@ Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa 
 Encaixar nos frames (S; Ctrl durante o arrasto = livre)	フレームにスナップ（S · ドラッグ中の Ctrl = 自由）
 Encode acelerado	高速エンコード
 Entradas	イントロ
+Entrelaçamento 480i	インターレース480i
 Envelope	エンベロープ
 Envelope (%1 kfs). Clique na linha para criar keyframe; arraste as alças para entortar.	エンベロープ（%1 個の kf）。ラインをクリックでキーフレーム作成 · ハンドルをドラッグでイージング。
 Envelope (E)	エンベロープ（E）
@@ -401,11 +423,13 @@ Escuro	ダーク
 Espelhar Horizontal	左右反転
 Espelhar Vertical	上下反転
 Espelho d'água	水面の鏡
+Espessura do contorno (% da altura)	縁取りの太さ（高さの %）
 Esquerda	左
 Esquerda:	左:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.	この機能は開発中で、プレビューと書き出しにパフォーマンスの問題や不正確な結果が生じる可能性があります。実際のプロジェクトで使う前に、今後の Pierrot のバージョンを確認することをおすすめします。
 Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.	このFFmpegビルドにはlibx264エンコーダがなく、背景のベイクはできません。
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.	このプロジェクトは新しいバージョンの Pierrot で保存されました\n（スキーマ %1%2 — このアプリはスキーマ %3、グループ %4）。\n\nこのファイルを開くには Pierrot を更新してください。
+Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, selecione os que não quer mais e remova do projeto, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.	これらのファイルはプロジェクトの一部ですが、もうディスク上にありません。場所を指定して再接続するか、不要な項目を選択してプロジェクトから削除するか、このまま開いてください — 再接続されなかったものは欠落したままです。
 Esticar Velocidade	スピードストレッチ
 Esticar Velocidade (W)	スピードストレッチ（W）
 Estilo	スタイル
@@ -420,14 +444,14 @@ Excluir clipe anterior	前のクリップを削除
 Excluir clipe posterior	次のクリップを削除
 Excluir clipes	クリップを削除
 Excluir clipes (deixando espaço)	クリップを削除（空白を残す）
-Excluir o clipe imediatamente antes da agulha	再生ヘッドの直前のクリップを削除
-Excluir o clipe imediatamente depois da agulha	再生ヘッドの直後のクリップを削除
 Excluir faixa	トラックを削除
 Excluir faixa de gravação	録画トラックを削除
 Excluir faixas selecionadas ou, se não houver, os clipes selecionados (Delete)	選択したトラックを削除、未選択なら選択したクリップを削除（Delete）
 Excluir keyframe	キーフレームを削除
 Excluir keyframes selecionados	選択したキーフレームを削除
 Excluir marcador	マーカーを削除
+Excluir o clipe imediatamente antes da agulha	再生ヘッドの直前のクリップを削除
+Excluir o clipe imediatamente depois da agulha	再生ヘッドの直後のクリップを削除
 Excluir projeto	プロジェクトを削除
 Excluir região de loop	ループリージョンを削除
 Excluir região de loop (ripple)	ループリージョンを削除（リップル）
@@ -454,6 +478,7 @@ Exportação cancelada pelo encerramento da janela.	ウィンドウを閉じた�
 Exportação concluída com sucesso.	書き出しが正常に完了しました。
 Exportação falhou (código %1).	書き出しに失敗しました（コード %1）。
 Exposição	露出
+Exposição:	露出:
 FOV (°):	FOV（°）:
 Fade In	フェードイン
 Fade In (texto)	フェードイン（テキスト）
@@ -467,6 +492,7 @@ Faixa %1	トラック %1
 Falha ao montar o comando de exportação.	書き出しコマンドの組み立てに失敗しました。
 Falha na exportação. Veja o log acima.	書き出しに失敗しました。上のログを確認してください。
 Falha no .blend — %1	.blend の失敗 — %1
+Família:	フォント:
 Feather	フェザー
 Fechar	閉じる
 Fechar o vão automaticamente ao excluir (ripple)	削除時に隙間を自動的に詰める（リップル）
@@ -523,6 +549,7 @@ Grid	グリッド
 Gráfico	グラフ
 Grão de Filme	フィルムグレイン
 Grão de filme	フィルムグレイン
+Grão de filme:	フィルム粒子:
 Grão de filme: ruído monocromático animado por quadro (estética de película)	フィルムグレイン: フレームごとに変化するモノクロノイズ（フィルム風）
 HD (1280 × 720)	HD（1280 × 720）
 Habilitada	有効
@@ -623,6 +650,7 @@ Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e 
 Lento	低速
 Lift	リフト
 Lift = sombras · Gamma = meios · Gain = realces	リフト = シャドウ · ガンマ = ミッドトーン · ゲイン = ハイライト
+Ligar	オン
 Limites: %1–%2 × %3–%4 px · %5–%6 fps	範囲: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar	クリア
 Limpar loop	ループをクリア
@@ -635,6 +663,7 @@ Lista	リスト
 Listras diagonais	斜めストライプ
 Listras solares	太陽のストライプ
 Log da renderização: %1	レンダーログ: %1
+Look sombrio estilo Peaky Blinders: exposição baixa, contraste, dessaturação, teal & âmbar, vinheta e grão	Peaky Blinders 風の暗いルック: 低めの露出、コントラスト、彩度低下、ティールとアンバー、ビネットと粒子
 Loop (repete o trecho in/out)	ループ（イン/アウト範囲を再生）
 Low Shelf	ローシェルフ
 Lupa (Z)	ズーム（Z）
@@ -798,11 +827,13 @@ Pasta:	フォルダー:
 Pausar	一時停止
 Pausar (JKL)	一時停止（JKL）
 Pausar (K)	一時停止（K）
+Peaky	Peaky
 Pena da vinheta	ビネットのフェザー
 Permite que esta camada borre nas sub-passadas do motion blur global (Ctrl+Shift+B). Desligue para a camada ficar fixa.	このレイヤーをグローバルモーションブラーのサブパスでぼかせるようにします（Ctrl+Shift+B）。オフにするとレイヤーは固定されます。
 Personalizada…	カスタム…
 Personalizado	カスタム
 Personalizado…	カスタム…
+Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4	Pierrot %1（アルファ） · Colombina v%2 · Laartman v%3 · Qt %4
 Pierrot %1 — Editor de Vídeo	Pierrot %1 — 動画エディター
 Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)	Pierrot (*.Blanc *.ovp);;すべてのファイル (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)	Pierrot (*.Blanc);;すべてのファイル (*)
@@ -838,6 +869,10 @@ Posição X (px):	位置 X（px）:
 Posição X:	位置 X:
 Posição Y (px):	位置 Y（px）:
 Posição Y:	位置 Y:
+Posição em % do quadro (0,0 = topo/esquerda).	フレーム内の位置（%）（0,0 = 左上）。
+Posição no quadro	フレーム内の位置
+Predefinições	プリセット
+Preenchimento	塗り
 Preset \"%1\" aplicado em %2 clipe(s).	プリセット「%1」を %2 個のクリップに適用しました。
 Preset de animação aplicado em %1 clipe(s).	アニメーションプリセットを %1 個のクリップに適用しました。
 Preset:	プリセット:
@@ -869,6 +904,7 @@ Propriedades da camada…	レイヤーのプロパティ…
 Propriedades…	プロパティ…
 Pré-renderizando efeitos LAINKA…	LAINKA エフェクトを事前レンダリング中…
 Pré-renderizando efeitos OFX…	OFX エフェクトを事前レンダリング中…
+Pré-renderização cancelada.	プリレンダリングがキャンセルされました。
 Próximo keyframe	次のキーフレーム
 Próximo quadro	次のフレーム
 Quadro anterior	前のフレーム
@@ -914,6 +950,7 @@ Remover	削除
 Remover a máscara selecionada	選択したマスクを削除
 Remover a mídia selecionada do projeto	プロジェクトから選択したメディアを削除
 Remover da Mesa	Mesa から削除
+Remover do projeto	プロジェクトから削除
 Remover e excluir o arquivo	削除してファイルも消去
 Remover efeito	エフェクトを削除
 Remover keyframe mais próximo do playhead	再生ヘッドに最も近いキーフレームを削除
@@ -942,6 +979,10 @@ Resetar	リセット
 Resetar grade	グリッドをリセット
 Resolução	解像度
 Resolução:	解像度:
+Restaurar alinhamento ao centro	中央揃えに戻す
+Restaurar centro do quadro	フレーム中央に戻す
+Restaurar cor branca	白色に戻す
+Restaurar fonte padrão	標準フォントに戻す
 Restaurar layout anterior	以前のレイアウトを復元
 Restaurar padrão do atalho selecionado	選択したショートカットを既定に戻す
 Resto	残り
@@ -1005,6 +1046,7 @@ Selecione clipe(s) na timeline e clique num preset para aplicar. Passe o mouse s
 Selecione pelo menos um clipe na timeline antes de aplicar um preset.	プリセットを適用する前に、タイムラインで少なくとも1つのクリップを選択してください。
 Selecione um clipe 3D (imagem ou malha)	3D クリップ（画像またはメッシュ）を選択
 Selecione um clipe 3D (imagem ou malha).	3D クリップ（画像またはメッシュ）を選択してください。
+Selecione um clipe de texto na timeline\npara editar o título.	タイトルを編集するにはタイムラインの\nテキストクリップを選択してください。
 Selecione um clipe de texto para editar.	編集するテキストクリップを選択してください。
 Selecione um clipe de vídeo	映像クリップを選択
 Selecione um clipe de vídeo na timeline.	タイムラインで映像クリップを選択してください。
@@ -1043,6 +1085,7 @@ Sobrescrever a timeline no playhead com o trecho do Source (.)	タイムライ�
 Sobrescrever no playhead (Source)	再生ヘッドに上書き（ソース）
 Solo	ソロ
 Sombras	シャドウ
+Sons da interface	インターフェースサウンド
 Source	ソース
 Source: %1	ソース: %1
 Source: (nenhuma mídia)	ソース: （メディアなし）
@@ -1068,6 +1111,7 @@ Tamanho da sala (0–100%)	ルームサイズ（0–100%）
 Tamanho da sala:	ルームサイズ:
 Tamanho do grão:	グレインサイズ:
 Target FPS:	ターゲット FPS:
+Teal (sombras):	ティール（シャドウ）:
 Tela (screen)	スクリーン
 Tela cheia (Esc para sair)	全画面表示（Esc で終了）
 Tela cheia (F11; Esc sai)	全画面表示（F11 · Esc で終了）
@@ -1081,6 +1125,11 @@ Tesoura	シザー
 Tesoura (R)	シザー（R）
 Text / Animation	テキスト / アニメーション
 Texto	テキスト
+Texto (incompleto)	テキスト（未完成）
+Texto / Animação	テキスト / アニメーション
+Texto alinhado à direita da posição	位置の右揃えテキスト
+Texto alinhado à esquerda da posição	位置の左揃えテキスト
+Texto centrado na posição	位置の中央揃えテキスト
 Texto do clipe	クリップのテキスト
 Texto:	テキスト:
 Texto…	テキスト…
@@ -1088,6 +1137,8 @@ Timeline	タイムライン
 Timeline não vinculada.	タイムラインがリンクされていません。
 Tipo	タイプ
 Tipo:	タイプ:
+Toca um som na inicialização, em erros e ao concluir a exportação.	起動時、エラー時、書き出し完了時にサウンドを再生します。
+Tocar sons da interface (inicialização, erros e exportação)	インターフェースサウンドを再生（起動・エラー・書き出し）
 Tocar/parar o Source (Espaço)	ソースの再生/停止（スペース）
 Todas (contínuas)	すべて（連続）
 Todas as exportações foram concluídas.	すべての書き出しが完了しました。
@@ -1103,6 +1154,8 @@ Transição	トランジション
 Transição de saída	アウトトランジション
 Transição: %1 no clipe selecionado	トランジション: 選択クリップに %1
 Transições	トランジション
+Transições de vídeo	動画トランジション
+Transições de áudio	オーディオトランジション
 Transparência:	透明度:
 Travar layout	レイアウトをロック
 Travar/destravar o layout dos painéis (Ctrl+L)	パネルのレイアウトをロック/解除（Ctrl+L）
@@ -1132,6 +1185,7 @@ Verde	グリーン
 Verde ↔ Magenta	緑 ↔ マゼンタ
 Vermelho	レッド
 Versão %1	バージョン %1
+Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)	バージョン %1 — アルファ · エンジン: Colombina v%2（カーネル） · Laartman v%3（コーデック）
 Vertical	垂直
 Vibrance	ビブランス
 Video Effects (do Pierrot)	映像エフェクト（Pierrot ネイティブ）
@@ -1139,6 +1193,7 @@ Video Transitions	映像トランジション
 Vidro Aero	Aeroガラス
 Vinheta	ビネット
 Vinheta / LUT	ビネット / LUT
+Vinheta:	ビネット:
 Visualização em lista (colunas, como o Premiere)	リスト表示（Premiere のようなカラム）
 Visualização em ícones (grade)	アイコン表示（グリッド）
 Voltar 1 frame	1 フレーム戻る
@@ -1215,6 +1270,7 @@ trecho: —	範囲: —
 valor padrão	既定値
 Água	水
 Áudio	オーディオ
+Âmbar (altas-luzes):	アンバー（ハイライト）:
 Âncora X (px):	アンカー X（px）:
 Âncora X:	アンカー X:
 Âncora Y (px):	アンカー Y（px）:
@@ -1230,10 +1286,4 @@ valor padrão	既定値
 ⏸ Parar	⏸ 停止
 ▶ Tocar	▶ 再生
 ● Auto	● 自動
-<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 7 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>54 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>27 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	<b>機能</b><ul><li>In/Out・<b>マルチカメラ</b>・タイムリマップ対応のマルチトラックタイムライン</li><li><b>Mesa</b> 2D/3D コンポジットキャンバス（トランスフォーム・カメラ・OBJメッシュ）</li><li>クリップごとの<b>カラーコレクション</b>（Lumetri）+ トラック単位の7種のブレンドモード</li><li><b>ネイティブエフェクト</b> + <b>OFX</b>・<b>frei0r</b>ホスト · <b>LAINKA</b>（ストップモーション）</li><li><b>54のアニメーションプリセット</b>とキーフレーム Graph Editor</li><li><b>スピードエディター</b>（ベジェエンベロープ） · クリッププリセット</li><li><b>レトロエフェクト</b> — VHS、PlayStation 1、Game Boy、インターレーシング480i</li><li>イコライザー付きオーディオミキサー · アナライザー（スコープ） · ワークスペース</li><li><b>27のアニメーション背景</b> · 再開できるレンダーキュー</li></ul><b>テーマ:</b> ダーク、ライト、Ridge Racer、Japan 95。<br><b>ライセンス:</b> GPL-3.0-or-later — オープンソース。<br><br><b>謝辞:</b> オーディオと機能の開発を手伝ってくれた Gumduck に。<br><br><b>インスピレーション</b> — エディターの仕組みを理解するために研究したもの。コピーは一切していません:<ul><li><b>Adobe Premiere Pro</b> — エフェクトパネル、Effect Controls、メディアプール、ソースモニターとミキサー。</li><li><b>Adobe After Effects</b> — Mesa のキャンバス、エフェクトトラック、Graph Editor。</li><li><b>DaVinci Resolve</b> — 設定のカテゴリ分けとカラータイムコードの見た目。</li><li><b>Blender</b> — Mesa キャンバスのトランスフォーム HUD。</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
-Copia as versões do app para colar num relato de problema	アプリのバージョンをコピーして、不具合報告に貼り付けられます
-Copiar versão	バージョンをコピー
-Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal.	Linux向け動画エディター。Sony Vegas と Final Cut Express (2003) に着想を得て、ゼロから個人利用のために作られています。
-Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4	Pierrot %1（アルファ） · Colombina v%2 · Laartman v%3 · Qt %4
-Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)	バージョン %1 — アルファ · エンジン: Colombina v%2（カーネル） · Laartman v%3（コーデック）
 ✓ Copiada	✓ コピーしました

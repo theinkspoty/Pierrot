@@ -73,8 +73,13 @@ private:
     void applyBuiltInValue(const QString& key, double value);
     void applyBuiltInBool(const QString& key, bool value);
 
+    // A8: resolve o clipe atual pelo id (seguro após split/undo, que
+    // realocam o vetor e derrubam o ponteiro cru). Atualiza m_currentClip.
+    Clip* currentClip();
+
     Project* m_project = nullptr;
-    Clip* m_currentClip = nullptr;
+    Clip* m_currentClip = nullptr; // cache; use currentClip() para ler
+    QString m_clipId;              // id do clipe selecionado
     QTabWidget* m_tabs = nullptr;
     QLabel* m_emptyLabel = nullptr;
 

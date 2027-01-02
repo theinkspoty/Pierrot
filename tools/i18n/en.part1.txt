@@ -3,6 +3,7 @@
   Não foi possível iniciar o ffmpeg.	  Could not start ffmpeg.
   ✓ Concluído.	  ✓ Done.
   ✗ Falhou (código %1).	  ✗ Failed (code %1).
+  ✗ Interrompido por limite de memória.	  ✗ Interrupted by memory limit.
  %	 %
  (deslig.)	 (off)
  (formato anterior ao versionamento por grupo)	 (format from before per-group versioning)
@@ -11,12 +12,19 @@
  min	 min
  px	 px
  s	 s
+ st	 st
  °	 °
  — Protótipo 4<br>Motores: <b>Colombina</b> v	 — Prototype 4<br>Engines: <b>Colombina</b> v
+% da altura do quadro	% of frame height
 %1 (cópia)	%1 (copy)
 %1 *	%1 *
+%1 arquivo(s) de mídia reconectado(s) — salve o projeto (Ctrl+S) para gravar os novos caminhos.	%1 media file(s) relinked — save the project (Ctrl+S) to store the new paths.
+%1 arquivo(s) já estavam no projeto e foram ignorados.	%1 file(s) were already in the project and were ignored.
+%1 de %2 reconectado(s) — %3 ainda ausente(s).	%1 of %2 relinked — %3 still missing.
 %1 itens	%1 items
 %1 itens · %2 selecionados	%1 items · %2 selected
+%1 mídia(s) removida(s) do projeto, com os clipes que a usavam — salve o projeto (Ctrl+S) para gravar.	%1 media file(s) removed from project, along with the clips that used them — save the project (Ctrl+S) to store the change.
+%1 removida(s) do projeto — %2 reconectado(s) — %3 ainda ausente(s).	%1 removed from project — %2 relinked — %3 still missing.
 %1 · %2 s — arraste para mover no tempo	%1 · %2 s — drag to move in time
 %1 · f%2	%1 · f%2
 %1%	%1%
@@ -45,8 +53,10 @@
 00:00:00:00	00:00:00:00
 3D	3D
 3D %1	3D %1
+<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 7 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>54 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>27 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	<b>Features</b><ul><li>Multi-track timeline with In/Out, <b>multicam</b> and time remapping</li><li><b>Mesa</b> 2D/3D composition canvas (transform, camera, .obj mesh)</li><li><b>Color correction</b> (Lumetri) per clip + 7 blend modes per track</li><li><b>Effects</b> native + <b>OFX</b> and <b>frei0r</b> hosts · <b>LAINKA</b> (stop motion)</li><li><b>54 animation presets</b> and a keyframe Graph Editor</li><li><b>Speed Editor</b> (bezier envelopes) · clip presets</li><li><b>Retro effects</b> — VHS, PlayStation 1, Game Boy and 480i Interlacing</li><li>Audio mixer with equalizer · Scopes · workspaces</li><li><b>27 animated backgrounds</b> · Render queue with resume</li></ul><b>Themes:</b> Dark, Light, Ridge Racer and Japan 95.<br><b>License:</b> GPL-3.0-or-later — open source.<br><br><b>Acknowledgements:</b> Gumduck, for helping develop the audio and features.<br><br><b>Inspirations</b> — studied to understand how an editor works; nothing was copied:<ul><li><b>Adobe Premiere Pro</b> — Effects panel, Effect Controls, Media Pool, Source Monitor and mixer.</li><li><b>Adobe After Effects</b> — the Mesa canvas, effects track and Graph Editor.</li><li><b>DaVinci Resolve</b> — category organization in settings and the color/timecode look.</li><li><b>Blender</b> — the Mesa canvas transform HUD.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
 A forma aparece no monitor com alças — arraste para mover, redimensionar ou rotacionar. Os valores aqui acompanham em tempo real. Aplicar grava no clipe.	The shape appears in the monitor with handles — drag to move, resize or rotate. The values here follow in real time. Apply saves it to the clip.
 A renderização está em andamento. Deseja cancelar?	Rendering is in progress. Do you want to cancel?
+A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no render do clipe unificado (o bake não roda esses plugins).\n\nUnificar mesmo assim e aplicar os efeitos DEPOIS, no clipe único?	The selection has OFX/frei0r effects — they are LOST when rendering the unified clip (bake does not run these plugins).\n\nUnify anyway and apply the effects AFTERWARDS, on the single clip?
 A:	A:
 Abra um projeto antes de usar os fundos.	Open a project before using the backgrounds.
 Abra uma mídia no Source Monitor primeiro (duplo-clique na Central de Mídias).	Open a media file in the Source Monitor first (double-click it in the Media Pool).
@@ -60,6 +70,7 @@ Abrir a janela inicial (novo projeto / recentes)	Opens the start window (new pro
 Abrir as configurações do aplicativo	Opens the application settings
 Abrir do disco…	Open from disk…
 Abrir editor de texto	Open text editor
+Abrir mesmo assim	Open anyway
 Abrir no Source	Open in Source
 Abrir o editor de texto completo do clipe	Open the clip's full text editor
 Abrir o projeto selecionado	Opens the selected project
@@ -98,12 +109,15 @@ Agudos:	Highs:
 Ajusta luminosidade (brilho) da imagem	Adjusts image brightness
 Ajustar	Adjust
 Ajustar a imagem ao quadro (conter, sem cortar)	Fit image to frame (contain, no cropping)
+Ajustes	Adjust
 Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1	Some Reels had no absolute path and were left without media:\n%1
+Alinhamento	Alignment
 Alinhamento:	Alignment:
 Alinhar	Align
 Alternar animação	Toggle animation
 Alternar entre lista e miniaturas	Toggle between list and thumbnails
 Alternar keyframe no playhead	Toggle keyframe at the playhead
+Altura	Height
 Alvo:	Target:
 Alça de entrada — entorta para a esquerda	In handle — twists to the left
 Alça de saída — entorta para a direita	Out handle — twists to the right
@@ -112,6 +126,7 @@ Amarelo	Yellow
 Amostras:	Samples:
 Analisadores	Analyzers
 Animação	Animation
+Apaga do projeto as mídias selecionadas e os clipes da timeline que usam elas — o aviso de mídia ausente some nas próximas aberturas	Removes the selected media and the timeline clips that use them — the missing media warning goes away on the next opens
 Aparência	Appearance
 Aplica fade-in no clipe selecionado	Applies a fade-in to the selected clip
 Aplica fade-out no clipe selecionado	Applies a fade-out to the selected clip
@@ -119,6 +134,7 @@ Aplica ruído monocromático animado (estética de película).	Applies animated 
 Aplicar	Apply
 Aplicar Preset	Apply Preset
 Aplicar Preset…	Apply Preset…
+Aplicar look ao clipe selecionado	Apply look to the selected clip
 Arquivo de projeto inválido:\n%1	Invalid project file:\n%1
 Arquivo de projeto recusado (versão não suportada):\n%1	Project file rejected (unsupported version):\n%1
 Arquivo não existe:\n%1	File does not exist:\n%1
@@ -132,6 +148,7 @@ Arrastar move só na vertical	Dragging moves only vertically
 Arrastar no canvas gira no eixo X	Dragging on the canvas rotates on the X axis
 Arrastar no canvas gira no eixo Y	Dragging on the canvas rotates on the Y axis
 Arrastar no canvas gira no eixo Z (roll)	Dragging on the canvas rotates on the Z axis (roll)
+Arraste = mover · cantos = escala · alça do topo = girar	Drag = move · corners = scale · top handle = rotate
 Arraste efeitos da lista para cá\nou selecione um clipe na timeline	Drag effects from the list here\nor select a clip on the timeline
 Arraste os pontos na vertical (ganho ±12 dB).	Drag the points vertically (gain ±12 dB).
 Arraste um fundo para a timeline. Clique duplo insere no playhead. As miniaturas já animam sozinhas; o primeiro uso de cada fundo assa um vídeo de 5 s em cache (leva ~1 s) e os seguintes são instantâneos.	Drag a background onto the timeline. Double-click inserts it at the playhead. Thumbnails animate on their own; the first use of each background bakes a 5 s video into cache (~1 s) and the next ones are instant.
@@ -145,11 +162,21 @@ Ativa campos 3D da Mesa (Z, FOV, rotações). O render 3D completo entra na Fase
 Ativa os campos 3D da Mesa (Z, FOV, rotações XYZ). O render 3D completo entra na Fase 1.	Enables the Mesa 3D fields (Z, FOV, XYZ rotations). Full 3D rendering comes in Phase 1.
 Ativar Chroma Key	Enable Chroma Key
 Ativar EQ Express	Enable EQ Express
+Ativar Fantasma de Fósforo	Enable Phosphor Ghost
+Ativar Game Boy	Enable Game Boy
 Ativar Grão de Filme	Enable Film Grain
+Ativar Interlacing480i	Enable Interlacing480i
 Ativar LAINKA	Enable LAINKA
 Ativar MotiOn	Enable MotiOn
 Ativar PSX	Enable PSX
+Ativar Partículas	Enable Particles
+Ativar Peaky	Enable Peaky
+Ativar Pitch Shift	Enable Pitch Shift
+Ativar Resolução PS1	Enable PS1 Resolution
 Ativar Reverb EX	Enable Reverb EX
+Ativar Reverb LS	Enable Reverb LS
+Ativar VHS	Enable VHS
+Ativar docks experimentais (Fundos animados)	Enable experimental docks (Animated Backgrounds)
 Ativar salvamento automático	Enable autosave
 Ativar/Desativar	Enable/Disable
 Ativar/Desativar efeito	Enable/Disable effect
@@ -160,6 +187,7 @@ Audio Transitions	Audio Transitions
 Auto (CRF)	Auto (CRF)
 Auto Bezier	Auto Bezier
 Auto-keyframe: alterar um valor cria/atualiza o keyframe no playhead	Auto-keyframe: changing a value creates/updates the keyframe at the playhead
+Auto-keyframe: mover/escalar/girar cria ou atualiza keyframes de transform no playhead.	Auto-keyframe: moving/scaling/rotating creates or updates transform keyframes at the playhead.
 Automação desligada (ler envelope). Clique para gravar.	Automation off (reading envelope). Click to record.
 Automática	Automatic
 Avançar (JKL)	Shuttle (JKL)
@@ -173,6 +201,7 @@ Azul ↔ Laranja	Blue ↔ Orange
 Ação	Action
 B	B
 Back (overshoot)	Back (overshoot)
+Baixa resolução + ampliação por vizinho mais próximo — blocos e escadas do PS1 (160–640 px)	Low resolution + nearest-neighbor upscale — PS1 blocks and stair-steps (160–640 px)
 Baixo	Low
 Base	Base
 Base:	Base:
@@ -186,9 +215,12 @@ Bitrate vídeo:	Video bitrate:
 Bitrate áudio:	Audio bitrate:
 Black & White	Black & White
 Blend:	Blend:
+Blur	Blur
 Blur & Sharpen	Blur & Sharpen
 Bolhas céu	Sky bubbles
 Bolhas verde	Green bubbles
+Borda (stroke)	Border (stroke)
+Borda px	Border px
 Borra o movimento do clipe por amostragem temporal (MotiOn).	Blurs the clip motion by temporal sampling (MotiOn).
 Borra o quadro inteiro por amostragem temporal. Cada camada precisa do flag 'Motion blur (allow)'.	Blurs the whole frame by temporal sampling. Each layer needs the 'Motion blur (allow)' flag.
 Bounce	Bounce
@@ -209,14 +241,18 @@ COR / EFEITOS	COLOR / EFFECTS
 CRF (Constant Rate Factor): 0 = sem perda, 51 = pior qualidade.\nValores típicos: 18 (bom), 23 (padrão), 28 (rápido).	CRF (Constant Rate Factor): 0 = lossless, 51 = worst quality.\nTypical values: 18 (good), 23 (default), 28 (fast).
 Cada clipe tem o próprio texto e estilo.	Each clip has its own text and style.
 Caixa	Box
+Caixa atrás do texto	Box behind text
 Cam Z:	Cam Z:
 Camada %1	Layer %1
 Camada: %1	Layer: %1
 Caminho da pasta…	Folder path…
 Caminho do arquivo de saída…	Output file path…
 Caminhos de plugins OFX	OFX plugin paths
+Campos alternados estilo Dreamcast: metade das linhas vem do quadro anterior — dentes de pente em movimento	Dreamcast-style interlacing: half of the lines come from the previous frame — moving comb teeth
+Canais	Channel
 Cancelar	Cancel
 Cancelar render?	Cancel render?
+Cantos	Corners
 Carrega no Source Monitor para marcar In/Out e inserir	Loads in the Source Monitor to set In/Out and insert
 Carregando áudio	Loading audio
 Carregando áudio e miniaturas…	Loading audio and thumbnails…
@@ -225,11 +261,14 @@ Centro	Center
 Centro X	Center X
 Centro Y	Center Y
 Channel	Channel
+Chave	Key
 Checkboard	Checkerboard
 Checkboard %1×%1	Checkerboard %1×%1
 Checkboard…	Checkerboard…
 Chroma Key	Chroma Key
 Chroma key	Chroma key
+Cine Suave	Smooth Cine
+Cinza	Gray
 Claro (Final Cut)	Light (Final Cut)
 Clicar cria um ponto suave; arrastar define a curva (B)	Click creates a smooth point; dragging defines the curve (B)
 Clicar no gráfico adiciona um keyframe (P)	Clicking the graph adds a keyframe (P)
@@ -239,6 +278,8 @@ Clipe: %1	Clip: %1
 Clique cria keyframe linear (P)	Click creates a linear keyframe (P)
 Clique no gráfico para criar keyframes; arraste para mover; duplo clique remove. Export usa a mesma curva (pré-render).	Click the graph to create keyframes; drag to move; double click removes. Export uses the same curve (pre-render).
 Clique num atalho e, em seguida, pressione a nova combinação de teclas para alterá-lo. Esc cancela.	Click a shortcut, then press the new key combination to change it. Esc cancels.
+Clique para aplicar ao clipe selecionado.	Click to apply to the selected clip.
+Clique para digitar um valor exato	Click to type an exact value
 Clássicos	Classics
 Cobre o aplicativo inteiro (timeline, playhead, monitor, gráficos) por definir as cores de toda a UI. Chaves ausentes herdam do tema acima. Requer reinício do aplicativo.	Covers the whole application (timeline, playhead, monitor, graphs) by defining the colors of the entire UI. Missing keys inherit from the theme above. Requires an application restart.
 Codificar vídeo por hardware no export (NVENC/VAAPI)	Hardware-encode video on export (NVENC/VAAPI)
@@ -249,6 +290,9 @@ Colar Atributos…	Paste Attributes…
 Colar atributos	Paste attributes
 Color Correction (Lumetri)	Color Correction (Lumetri)
 Como os quadros são exibidos no corpo dos clipes de vídeo. \"Todas\" mostra fatias contínuas; \"Início e fim\" só nos extremos; \"Nenhuma\" deixa os clipes sem miniatura.	How frames are shown inside video clips. \"All\" shows continuous slices; \"Start and end\" only at the edges; \"None\" leaves the clips without thumbnails.
+Comportamentos estilo PSX: pó, faíscas, chuva, neve, mosca e fragmentação da imagem (com direção)	PSX-style behaviors: dust, sparks, rain, snow, flies and image fragmentation (with direction)
+Concatenando %1 segmentos…	Concatenating %1 segment(s)…
+Concatenando…	Concatenating…
 Configurar exportação	Configure export
 Configurações	Settings
 Configurações aplicadas.	Settings applied.
@@ -259,6 +303,7 @@ Configurações do projeto…	Project settings…
 Constant Power	Constant Power
 Constant Power: o crossfade de áudio já acompanha a sobreposição na mesma faixa.	Constant Power: the audio crossfade already follows the overlap on the same track.
 Constante	Constant
+Conteúdo	Content
 Contorno	Outline
 Contrast	Contrast
 Contraste	Contrast
@@ -269,14 +314,21 @@ Converte o clipe para escala de cinza.	Converts the clip to grayscale.
 Converte para escala de cinza	Convert to grayscale
 Convertendo .blend com o Blender…	Converting .blend with Blender…
 Converter para clipe	Convert to clip
+Copia as versões do app para colar num relato de problema	Copies the app versions to paste into a bug report
 Copiar	Copy
 Copiar todo o log para a área de transferência	Copy the whole log to the clipboard
 Copiar tudo	Copy all
+Copiar versão	Copy version
 Cor	Color
 Cor %1	Color %1
+Cor (fill)	Color (fill)
+Cor / Technicolor (lift/gamma/gain, curvas, LUT)	Color / Technicolor (lift/gamma/gain, curves, LUT)
 Cor 1 do checkboard	Checkerboard color 1
 Cor 2 do checkboard	Checkerboard color 2
+Cor da borda	Border color
+Cor da caixa (clique para escolher, com alfa)	Box color (click to pick, with alpha)
 Cor da camada sólida	Solid layer color
+Cor da forma	Shape color
 Cor da mídia	Media color
 Cor do chroma key	Chroma key color
 Cor do grão	Grain color
@@ -289,10 +341,12 @@ Cor inicial do gradiente	Gradient start color
 Cor sólida	Solid color
 Cor — Correction (estilo DaVinci)	Color — Correction (DaVinci style)
 Cor:	Color:
+Correção	Correction
 Correção de cor (Lumetri)	Color correction (Lumetri)
 Correção de cor…	Color correction…
 Cor…	Color…
 Creates lightweight versions (low bitrate H.264) of 2K or larger videos for preview, pan/crop and thumbnails. The export always uses the original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
+Crepúsculo	Twilight
 Criar Mesa	Create Mesa
 Criar clipe de texto	Create text clip
 Criar multicam	Create multicam
@@ -309,6 +363,7 @@ Curva	Curve
 Curva (entortar)	Curve (twist)
 Curva: clique cria · arraste alças entorta	Curve: click creates · drag handles twist
 Curvas	Curves
+Curvas RGB	RGB Curves
 Curvas: adicione pontos X/Y em 0..1. Master afeta R, G e B.	Curves: add X/Y points in 0..1. Master affects R, G and B.
 CÂMERA	CAMERA
 Câmera (Ken Burns)	Camera (Ken Burns)
@@ -316,6 +371,7 @@ Câmera — %1	Camera — %1
 Células por lado:	Cells per side:
 Cópia independente	Independent copy
 Cópia unificada	Unified copy
+DMG (verde)	DMG (green)
 Debian/Ubuntu: pacote frei0r-plugins; ou PIERROT_FREI0R_PATH=/pasta/com/.so	Debian/Ubuntu: frei0r-plugins package; or PIERROT_FREI0R_PATH=/path/with/.so
 Decodificação de vídeo por hardware (VAAPI)	Hardware video decoding (VAAPI)
 Deletar keyframes selecionados	Delete selected keyframes
@@ -327,18 +383,25 @@ Desempenho	Performance
 Desenhar contorno atrás do texto	Draw outline behind the text
 Desfazer	Undo
 Desfazer (Ctrl+Z)	Undo (Ctrl+Z)
+Desfoca o clipe de saída durante a transição	Blurs the outgoing clip during the transition
 Desfoque	Blur
 Desfoque (%):	Blur (%):
+Desfoque e Nitidez	Blur & Sharpen
+Desfoque gaussiano	Gaussian Blur
 Desfoque gaussiano (box blur no preview/export)	Gaussian blur (box blur in preview/export)
 Desfoque:	Blur:
+Desligar caixa de fundo	Turn off background box
+Desligar contorno	Turn off outline
 Deslizar (Y)	Slide (Y)
 Destravar layout	Unlock layout
 Desvincular grupo	Unlink group
+Dica: se você não tem o hábito de salvar com Ctrl+S, ative o salvamento automático para não perder trabalho.	Tip: if you are not in the habit of saving with Ctrl+S, turn on auto-save so you do not lose work.
 Diferença	Difference
 Digite o texto/título…	Type the text/title…
 Digite pelo menos um comando.	Type at least one command.
 Direita	Right
 Direita:	Right:
+Direção (°):	Direction (°):
 Dissolve	Dissolve
 Dissolver	Dissolve
 Distribuir	Distribute
@@ -346,6 +409,11 @@ Dividir clipe no playhead (S)	Split clip at the playhead (S)
 Dividir clipes	Split clips
 Dividir e excluir	Split and delete
 Dividir no playhead	Split at the playhead
+Docks experimentais	Experimental docks
+Dottore	Dottore
+Dottore — %1	Dottore — %1
+Dottore — Motion	Dottore — Motion
+Dropouts (falhas):	Dropouts (failures):
 Duplicar	Duplicate
 Duplicar camada	Duplicate layer
 Duplicar clipe	Duplicate clip
@@ -366,13 +434,16 @@ Easy Ease aplicado (F9)	Easy Ease applied (F9)
 Easy Ease no keyframe do playhead (F9) — suaviza a transição de velocidade	Easy Ease on the playhead keyframe (F9) — smooths the speed transition
 Easy Ease nos keyframes selecionados (F9) — suaviza a animação com handles horizontais	Easy Ease on the selected keyframes (F9) — smooths the animation with horizontal handles
 Editar keyframe	Edit keyframe
+Editar texto	Edit text
 Editar…	Edit…
 Editor de Curvas	Curve Editor
 Editor de velocidade	Speed editor
 Editor de vídeo	Video editor
+Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal.	Video editor for Linux, inspired by Sony Vegas and Final Cut Express (2003) — written from scratch, for personal use.
 Edição	Editing
 Efeitos	Effects
 Efeitos (%1)	Effects (%1)
+Efeitos Frei0r (plugins)	Frei0r effects (plugins)
 Efeitos OFX (plugins de terceiros)	OFX effects (third-party plugins)
 Efeitos de vídeo	Video effects
 Efeitos de vídeo (brilho, contraste, saturação, blur, grayscale, chroma key)	Video effects (brightness, contrast, saturation, blur, grayscale, chroma key)
@@ -384,12 +455,16 @@ Efeitos de áudio…	Audio effects…
 Effects	Effects
 Elastic	Elastic
 Elipse	Ellipse
+Elipse…	Ellipse…
 Elástico (estilo AE)	Elastic (AE style)
 Elásticos	Elastics
+Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir E o arraste magnético (puxar um clipe leva os de trás junto).	Snap to the grid and to clip edges (T). Turning the magnet off also disables auto-join (ripple) on cut/delete AND magnetic dragging (dragging a clip pulls the ones behind).
 Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir.	Snaps to the grid and to clip edges (T). Turning the magnet off also disables auto-ripple when trimming/deleting.
 Encaixar nos frames (S; Ctrl durante o arrasto = livre)	Snap to frames (S; hold Ctrl while dragging = free)
 Encode acelerado	Accelerated encoding
+Entrada Reduzida	Reduced Input
 Entradas	Inputs
+Entrelaçamento 480i	Interlacing 480i
 Envelope (%1 kfs). Clique na linha para criar keyframe; arraste as alças para entortar.	Envelope (%1 kfs). Click the line to create a keyframe; drag the handles to twist.
 Envelope (E)	Envelope (E)
 Envelope de velocidade (time remapping) no dock Velocidade	Speed envelope (time remapping) in the Speed dock
@@ -399,11 +474,19 @@ Equalizador	Equalizer
 Equalizador de 3 bandas (graves/médios/agudos)	3-band equalizer (lows/mids/highs)
 Erro na pré-renderização LAINKA: %1	LAINKA pre-render error: %1
 Erro na pré-renderização OFX: %1	OFX pre-render error: %1
+Erro no segmento %1/%2: %3	Error in segment %1/%2: %3
 Erro: %1	Error: %1
+Erro: não foi possível criar a pasta de segmentos em %1.	Error: could not create the segments folder at %1.
+Escala	Scale
+Escala X	Scale X
 Escala X (%):	Scale X (%):
+Escala Y	Scale Y
 Escala Y (%):	Scale Y (%):
 Escala:	Scale:
+Escolha a pasta onde os arquivos estão	Choose the folder where the files are
 Escolha uma categoria	Choose a category
+Escolhe o arquivo novo para o item selecionado — os outros ausentes da mesma pasta com o mesmo nome são reconectados também	Picks the new file for the selected item — other missing files in the same folder with the same name get relinked too
+Escolhe uma pasta e procura todos os arquivos ausentes por nome, recursivamente	Picks a folder and searches for all missing files by name, recursively
 Escolher cor	Pick a color
 Escorregar (Ctrl+U)	Slip (Ctrl+U)
 Escuro	Dark
@@ -411,11 +494,15 @@ Espelhar Horizontal	Flip Horizontal
 Espelhar Vertical	Flip Vertical
 Espelho d'água	Water mirror
 Espessura contorno (%):	Outline width (%):
+Espessura do contorno (% da altura)	Outline thickness (% of height)
 Esquerda	Left
 Esquerda:	Left:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.	This feature is under development and may have performance issues or give incorrect results in the preview and in the export. We recommend following the next Pierrot versions before using it in real projects.
+Esses docks estão em desenvolvimento e ainda não estão prontos — podem mudar ou desaparecer entre as atualizações. Quando ficarem estáveis, saem desta aba de configurações e passam a aparecer normalmente.	These docks are under development and not ready yet — they may change or disappear between updates. Once they are stable, they leave this settings tab and show up normally.
 Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.	This FFmpeg build has no libx264 encoder — baking backgrounds is not possible.
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.	This project was saved by a newer version of Pierrot\n(schema %1%2 — this app is schema %3, group %4).\n\nUpdate Pierrot to open this file.
+Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, selecione os que não quer mais e remova do projeto, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.	These files are part of the project but are no longer on disk. Locate them to relink, select the ones you no longer want and remove them from the project, or open the project anyway — anything not relinked stays missing.
+Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).	Stretches the image/video to fill the whole\nproject, without letterbox bars\n(Vegas: Maintain Aspect Ratio = No).
 Esticar Velocidade (W)	Stretch Speed (W)
 Estilo	Style
 Estilo das faixas: minimizada, normal ou grande (experimental)	Track style: minimized, normal or large (experimental)
@@ -429,14 +516,14 @@ Excluir clipe anterior	Delete previous clip
 Excluir clipe posterior	Delete next clip
 Excluir clipes	Delete clips
 Excluir clipes (deixando espaço)	Delete clips (leaving a gap)
-Excluir o clipe imediatamente antes da agulha	Delete the clip immediately before the playhead
-Excluir o clipe imediatamente depois da agulha	Delete the clip immediately after the playhead
 Excluir faixa	Delete track
 Excluir faixa de gravação	Delete recording track
 Excluir faixas selecionadas ou, se não houver, os clipes selecionados (Delete)	Delete the selected tracks or, if none, the selected clips (Delete)
 Excluir keyframe	Delete keyframe
 Excluir keyframes selecionados	Delete selected keyframes
 Excluir marcador	Delete marker
+Excluir o clipe imediatamente antes da agulha	Delete the clip immediately before the playhead
+Excluir o clipe imediatamente depois da agulha	Delete the clip immediately after the playhead
 Excluir o perfil \"%1\"?	Delete the profile \"%1\"?
 Excluir perfil	Delete profile
 Excluir perfil…	Delete profile…
@@ -466,8 +553,11 @@ Exportar vídeo… (Ctrl+E)	Export video… (Ctrl+E)
 Exportar…	Export…
 Exportação cancelada pelo encerramento da janela.	Export canceled by closing the window.
 Exportação concluída com sucesso.	Export finished successfully.
+Exportação dividida em %1 segmentos — cadeia de no máximo %2 clipes por segmento.	Export split into %1 segments — a chain of at most %2 clips per segment.
 Exportação falhou (código %1).	Export failed (code %1).
+Exportação interrompida por limite de memória (código %1).	Export interrupted by memory limit (code %1).
 Exposição	Exposure
+Exposição:	Exposure:
 Express	Express
 FOV (°):	FOV (°):
 Fade In	Fade In
@@ -479,10 +569,16 @@ Fade Out aplicado.	Fade Out applied.
 Fade in (s):	Fade in (s):
 Fade out (s):	Fade out (s):
 Faixa %1	Track %1
+Falha ao concatenar os segmentos (código %1). Eles foram mantidos — exportar de novo retoma de onde parou.	Failed to concatenate the segments (code %1). They were kept — exporting again resumes where it stopped.
 Falha ao montar o comando de exportação.	Failed to build the export command.
+Falha ao montar o comando do segmento.	Failed to build the segment command.
+Falha na concatenação. Veja o log acima.	Concatenation failed. See the log above.
 Falha na exportação. Veja o log acima.	Export failed. See the log above.
 Falha no .blend — %1	.blend failed — %1
+Fallback LAINKA via filtros ffmpeg: apenas stop motion, jitter e flicker.	LAINKA fallback via ffmpeg filters: stop motion, jitter and flicker only.
 Família da fonte do texto	Text font family
+Família:	Family:
+Fantasma de Fósforo	Phosphor Ghost
 Feather	Feather
 Fechar	Close
 Fechar o vão automaticamente ao excluir (ripple)	Close the gap automatically on delete (ripple)
@@ -496,6 +592,8 @@ Fila de render…	Render queue…
 Film Grain	Film Grain
 Filme desbotado	Faded film
 Fim	End
+Fim (End)	End
+Fita VHS anos80/90: tracking, dropouts, vazamento cromático, wow&flutter, head-switch e OSD	80/90s VHS tape: tracking, dropouts, chroma bleed, wow&flutter, head-switch and OSD
 Flatt X:	Flatt X:
 Flatt Y:	Flatt Y:
 Flicker:	Flicker:
@@ -504,10 +602,14 @@ Fonte (%1x%2)	Font (%1x%2)
 Fonte em negrito	Bold font
 Fonte:	Font:
 Fontes 2K+ são transcondificadas para o preview e \nthumbs (rápido). Desligue para decodificar o original \nno preview. A exportação sempre usa o original.	2K+ sources are transcoded for the preview and \nthumbs (fast). Turn it off to decode the original \nin the preview. The export always uses the original.
+Forma	Shape
 Formato:	Format:
+Força (vazamento):	Strength (bleed):
 Força da LUT	LUT strength
+Força do campo:	Field strength:
 Frame Rate	Frame Rate
 Freq	Freq
+Fresco	Fresco
 Fundo	Background
 Fundo colorido	Colored background
 Fundo transparente	Transparent background
@@ -519,18 +621,24 @@ GIF (*.gif)	GIF (*.gif)
 GIF: deixa transparente tudo o que não tem clipe\npor cima (o fundo preto vira alfa 0).	GIF: makes everything without a clip on top \ntransparent (the black background becomes alpha 0).
 GPU:	GPU:
 Gain	Gain
+Game Boy	Game Boy
 Gamma	Gamma
 Ganho	Gain
 Gaussian Blur	Gaussian Blur
 Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.	Creates lightweight versions (low bitrate H.264) of videos from the threshold below for preview, pan/crop and thumbnails. The export always uses the original.
 Gerador	Generator
 Geral	General
+Gerando proxies: %1 restante(s)…	Generating proxies: %1 remaining…
 Gerando proxy	Generating proxy
+Gerando proxy de %1 — %2 restante(s)…	Generating proxy for %1 — %2 remaining…
+Gerando proxy de %1…	Generating proxy for %1…
 Gerando proxy: %1 restante(s)…	Generating proxy: %1 remaining…
 Gerando proxy…	Generating proxy…
 Gerar proxy a partir de (largura):	Generate proxy from (width):
 Gerar proxy por hardware (GPU)	Generate proxy on hardware (GPU)
+Geração de proxies concluída — %1 falha(s) (ver log; o clipe afetado segue no original).	Proxy generation done — %1 failure(s) (see log; the affected clip stays on the original).
 Gerenciar perfis de atalhos	Manage shortcut profiles
+Girar	Rotate
 Gizmo 3D + keyframes de transform no dock Pivot	3D gizmo + transform keyframes in the Pivot dock
 Grade	Grid
 Grade de Terços	Rule of Thirds
@@ -550,9 +658,12 @@ Grid	Grid
 Gráfico	Graph
 Grão de Filme	Film Grain
 Grão de filme	Film Grain
+Grão de filme:	Film grain:
 Grão de filme: ruído monocromático animado por quadro (estética de película)	Film grain: animated monochrome noise per frame (film look)
 H	H
 Habilitada	Enabled
+Handheld4 tons: reduz pra ~160×144 e mapeia a luminância pra4 cores de paleta (DMG + variantes)	Handheld 4 tones: reduces to ~160×144 and maps luminance to a 4-color palette (DMG + variants)
+Head-switch (faixa no rodapé)	Head-switch (footer strip)
 High Shelf	High Shelf
 Histograma	Histogram
 Histórico	History
@@ -606,11 +717,13 @@ Intensidade (%):	Intensity (%):
 Intensidade das cores (0 = preto e branco)	Color intensity (0 = black and white)
 Intensidade do grade	Grid intensity
 Intensidade:	Intensity:
+Interlacing480i	Interlacing480i
 Intervalo	Interval
 Intervalo:	Interval:
 Inverter	Invert
 Inverter fase	Invert phase
 Início	Start
+Início (Home)	Home
 Início e fim	Start and end
 Ir para o fim (End)	Go to the end (End)
 Ir para o início (Home)	Go to the start (Home)
@@ -625,6 +738,7 @@ Junta os clipes de vídeo selecionados num clipe multicam; teclas 1..N cortam o 
 Já existe um keyframe nesse tempo.	A keyframe already exists at that time.
 Já existe um perfil chamado \"%1\".	A profile named \"%1\" already exists.
 Já há uma exportação em andamento.	An export is already running.
+Já há uma renderização em andamento — nova ignorada.	A render is already running — the new one is ignored.
 Key	Key
 Keyframe %1/%2  ·  t = %3 (frame %4)  ·  v = %5  ·  %6	Keyframe %1/%2  ·  t = %3 (frame %4)  ·  v = %5  ·  %6
 Keyframe anterior	Previous keyframe
@@ -647,6 +761,8 @@ LIFT  (sombras)	LIFT  (shadows)
 LUT: %1	LUT: %1
 LUTs (*.cube);;Todos (*)	LUTs (*.cube);;All (*)
 Laranja	Orange
+Largura	Width
+Largura alvo:	Target width:
 Latch (começa a gravar ao tocar)	Latch (starts recording on touch)
 Layout anterior restaurado.	Previous layout restored.
 Layout destravado — arraste os painéis para reorganizar.	Layout unlocked — drag the panels to rearrange.
@@ -660,6 +776,9 @@ Lazzi — motion por script: easings elásticos, estilo de texto, motion blur e 
 Lento	Slow
 Lift	Lift
 Lift = sombras · Gamma = meios · Gain = realces	Lift = shadows · Gamma = mids · Gain = highlights
+Liga painéis ainda em teste. Requer reinício do aplicativo para tomar efeito.	Turns on panels still in testing. Requires restarting the app to take effect.
+Ligar	Turn on
+Limiar (só claros):	Threshold (bright only):
 Limites: %1–%2 × %3–%4 px · %5–%6 fps	Limits: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar	Clear
 Limpar loop	Clear loop
@@ -671,7 +790,13 @@ Linear (padrão)	Linear (default)
 Lista	List
 Listras diagonais	Diagonal stripes
 Listras solares	Sun stripes
+Localizar %1	Locate %1
+Localizar tudo…	Locate all…
+Localizar…	Locate…
 Log da renderização: %1	Render log: %1
+Look aplicado: %1	Look applied: %1
+Look sombrio estilo Peaky Blinders: exposição baixa, contraste, dessaturação, teal & âmbar, vinheta e grão	Dark Peaky Blinders-style look: low exposure, contrast, desaturation, teal & amber, vignette and grain
+Looks	Looks
 Loop (repete o trecho in/out)	Loop (repeats the in/out range)
 Low Shelf	Low Shelf
 Lupa (Z)	Zoom (Z)
@@ -701,16 +826,20 @@ Master	Master
 Matiz	Hue
 Media End	Media End
 Media Start	Media Start
+Memória do ffmpeg em %1 KB, teto de %2 KB — parada controlada.	ffmpeg memory at %1 KB, cap of %2 KB — controlled stop.
 Mesa	Mesa
 Mesa %1	Mesa %1
 Mesa %1 · %2	Mesa %1 · %2
 Mesa %1 · 3D %2	Mesa %1 · 3D %2
 Mesa %1 · Track %2	Mesa %1 · Track %2
+Meu look	My look
 Meu projeto	My project
 Miniaturas	Thumbnails
 Miniaturas nos clipes:	Thumbnails in clips:
 Minimizada	Minimized
 Mistura úmida (0–100%)	Wet mix (0–100%)
+Mistura úmida do Reverb LS (0–100%)	Reverb LS wet mix (0–100%)
+Mistura:	Mix:
 Mix	Mix
 Mix (úmido):	Mix (wet):
 Mixer	Mixer
@@ -733,6 +862,8 @@ Motion blur por amostragem da imagem	Motion blur by image sampling
 Motion básico	Basic motion
 Mover	Move
 Mover (M)	Move (M)
+Movimento	Motion
+Muda o tom sem mudar a duração (±12 semitons)	Changes pitch without changing duration (±12 semitons)
 Mudo	Mute
 Multicam (%1 ângulos)	Multicam (%1 angles)
 Multicam: %1 ângulos (teclas 1..N)	Multicam: %1 angles (keys 1..N)
@@ -751,6 +882,8 @@ Mídia 4K detectada	4K media detected
 Mídia gerada (gerador)	Generated media (generator)
 Mídia importada por arrasto.	Media imported by drag and drop.
 Mídia inválida	Invalid media
+Mídia já presente	Media already present
+Mídia não encontrada	Media not found
 NVIDIA %1 — GPU %2	NVIDIA %1 — GPU %2
 Na última execução o Pierrot fechou de repente (possível falha).\n\nUm relatório de crash foi gerado com detalhes técnicos:\n%1	On the last run Pierrot closed unexpectedly (possible crash).\n\nA crash report was generated with technical details:\n%1
 Nada para importar.	Nothing to import.
@@ -763,9 +896,11 @@ Nenhum preset salvo ainda. Use\n“Salvar Preset…” em um clipe para criar um
 Nenhum projeto recente.	No recent project.
 Nenhuma	None
 Nenhuma Mesa selecionada\nClique direito na timeline \xe2\x86\x92 Criar Mesa	No Mesa selected\nRight click on the timeline \xe2\x86\x92 Create Mesa
+Neutro Revelado	Revealed Neutral
 Nitidez	Sharpness
 Nome	Name
 Nome da pasta:	Folder name:
+Nome do look:	Look name:
 Nome do marcador:	Marker name:
 Nome do perfil:	Profile name:
 Nome do preset:	Preset name:
@@ -774,6 +909,7 @@ Nome do workspace:	Workspace name:
 Normal	Normal
 Normal (padrão)	Normal (default)
 Normalizar (-14 LUFS)	Normalize (-14 LUFS)
+Nostálgico	Nostalgic
 Nova Mesa…	New Mesa…
 Nova camada	New layer
 Novo	New
@@ -786,21 +922,31 @@ Novo texto…	New text…
 Não foi possível abrir o arquivo.	Could not open the file.
 Não foi possível abrir o arquivo:\n%1	Could not open the file:\n%1
 Não foi possível copiar o arquivo.	Could not copy the file.
+Não foi possível criar a lista de segmentos (%1).	Could not create the segment list (%1).
+Não foi possível criar diretório temporário.	Could not create temporary directory.
 Não foi possível escrever o arquivo.	Could not write the file.
 Não foi possível gerar o fundo “%1”.	Could not generate the background “%1”.
 Não foi possível gravar o arquivo:\n%1\n\n%2	Could not write the file:\n%1\n\n%2
+Não foi possível gravar o segmento %1 (%2).	Could not write segment %1 (%2).
+Não foi possível iniciar o ffmpeg no segmento %1.	Could not start ffmpeg in segment %1.
+Não foi possível iniciar o ffmpeg.	Could not start ffmpeg.
 Não foi possível iniciar o ffmpeg. Instale o ffmpeg e tente novamente.	Could not start ffmpeg. Install ffmpeg and try again.
 Não foi possível ler o arquivo.	Could not read the file.
 Não foi possível ler o arquivo:\n%1	Could not read the file:\n%1
 Não foi possível salvar a imagem.	Could not save the image.
 Não foi possível salvar o arquivo.	Could not save the file.
 Não há quadro para exportar neste momento.	There is no frame to export right now.
+O clipe selecionado não é uma forma (use \"Forma\" na Central de Mídias)	The selected clip is not a shape (use \"Shape\" in the Media Pool)
 O clipe tem texto. Como criar a cópia?	The clip has text. How should the copy be made?
+O ffmpeg falhou:\n%1	ffmpeg failed:\n%1
 O fundo “%1” foi gerado, mas não entrou na Central de Mídias.	The background “%1” was generated but did not make it into the Media Pool.
 O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo para tomar efeito.	Japanese and English are already available. Requires an application restart to take effect.
 O perfil \"%1\" já existe. Sobrescrever?	The profile \"%1\" already exists. Overwrite?
 O projeto contém mídia em 4K ou superior. O preview pode engasgar nesses arquivos — reduza a qualidade do preview (botão no monitor) para aliviar a reprodução.	The project contains 4K or higher media. The preview may stutter on those files — lower the preview quality (button in the monitor) to ease playback.
 O projeto tem alterações não salvas. Deseja salvá-las antes de continuar?	The project has unsaved changes. Do you want to save them before continuing?
+O próximo clipe desliza da direita	The next clip slides in from the right
+O próximo clipe entra ampliado e assenta em 1.0	The next clip comes in enlarged and settles at 1.0
+O próximo clipe gira enquanto entra	The next clip spins as it enters
 O que deseja fazer com \"%1\"?	What do you want to do with \"%1\"?
 OFX	OFX
 OFX (nenhum instalado)	OFX (none installed)
@@ -808,12 +954,15 @@ OFX pré-renderizado: %1 clipe(s)	OFX pre-rendered: %1 clip(s)
 OFX — plugins de terceiros (%1)	OFX — third-party plugins (%1)
 OFX: frame %1/%2	OFX: frame %1/%2
 OK	OK
+OSD: PLAY ▶ + contador	OSD: PLAY ▶ + counter
 Obturador (%):	Shutter (%):
 On	On
 Ondas Aero	Aero waves
 Ondas curtas	Short waves
 Ondas esmeralda	Emerald waves
 Ondas senoidais	Sine waves
+Opac:	Opacity:
+Opacidade	Opacity
 Opacidade (%):	Opacity (%):
 Opacidade (0–100%):	Opacity (0–100%):
 Opacidade da faixa	Track opacity
@@ -821,6 +970,7 @@ Opacidade da faixa: %1%	Track opacity: %1%
 Opacidade:	Opacity:
 Ordem	Order
 Os clipes compartilham o mesmo texto e estilo: editar um atualiza os outros.	The clips share the same text and style: editing one updates the others.
+Os efeitos OFX afetados não entram na exportação.	The affected OFX effects do not make it into the export.
 Os efeitos de vídeo estão em fase de criação e ainda não estão bons para uso.	The video effects are being created and are not ready for use yet.
 Out	Out
 Out aqui (O)	Out here (O)
@@ -834,31 +984,39 @@ Painéis	Panels
 Painéis embaixo	Panels at the bottom
 Painéis à direita	Panels on the right
 Painéis à esquerda	Panels on the left
+Paleta:	Palette:
 Pan (posição estéreo). Duplo clique: centro.	Pan (stereo position). Double click: center.
 Pan X:	Pan X:
 Pan Y:	Pan Y:
 Pan/Crop	Pan/Crop
+Pan:	Pan:
 Pantalone	Pantalone
 Pantalone…	Pantalone…
 Papel (warp):	Paper (warp):
 Paramétrico	Parametric
+Partículas	Particles
 Pasta %1	Folder %1
 Pasta padrão de renderização	Default render folder
 Pasta:	Folder:
 Pausar	Pause
 Pausar (JKL)	Pause (JKL)
 Pausar (K)	Pause (K)
+Peaky	Peaky
+Película Quente	Warm Film
 Pena da vinheta	Vignette feather
 Perfil:	Profile:
 Permite que esta camada borre nas sub-passadas do motion blur global (Ctrl+Shift+B). Desligue para a camada ficar fixa.	Lets this layer blur in the global motion blur sub-passes (Ctrl+Shift+B). Turn it off to keep the layer fixed.
+Persistência do tubo: o quadro anterior vaza nas áreas claras — rastro que acompanha o movimento	Tube persistence: the previous frame leaks into the bright areas — a trail that follows the motion
 Personalizada…	Custom…
 Personalizado…	Custom…
 Pierrot	Pierrot
+Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4	Pierrot %1 (alpha) · Colombina v%2 · Laartman v%3 · Qt %4
 Pierrot %1 — Editor de Vídeo	Pierrot %1 — Video Editor
 Pierrot (*.Blanc *.ovp);;Todos os arquivos (*)	Pierrot (*.Blanc *.ovp);;All files (*)
 Pierrot (*.Blanc);;Todos os arquivos (*)	Pierrot (*.Blanc);;All files (*)
 Pierrot fechou inesperadamente	Pierrot closed unexpectedly
 Pipeline completo na placa: decodificação (NVDEC) + escala (scale_cuda) + encode (NVENC). Sem NVENC o Pierrot cai no libx264 automaticamente.	Full pipeline on the GPU: decode (NVDEC) + scale (scale_cuda) + encode (NVENC). Without NVENC Pierrot falls back to libx264 automatically.
+Pitch Shift	Pitch Shift
 Pivot	Pivot
 Pivot (3D do clipe)	Pivot (clip 3D)
 Pivot · %1  |  arraste=girar  Shift=Z  Ctrl=escala/snap  RX/RY/RZ=eixo	Pivot · %1  |  drag=rotate  Shift=Z  Ctrl=scale/snap  RX/RY/RZ=axis
@@ -880,16 +1038,24 @@ Pivot: mover no eixo Z (profundidade)	Pivot: move on the Z axis (depth)
 Pivot: trackball livre — arraste na esfera (Ctrl=snap 15°)	Pivot: free trackball — drag on the sphere (Ctrl=snap 15°)
 Placa usada na codificação por hardware.\n\"Automática\" deixa o ffmpeg escolher.	Board used in hardware encoding.\n\"Automatic\" lets ffmpeg choose.
 Plasma suave	Soft plasma
+Plate própria do Pierrot: mix + tamanho da sala (coexiste com o Reverb EX)	Pierrot's own plate: mix + room size (coexists with Reverb EX)
 Plugins	Plugins
 Plugins OFX	OFX plugins
 Plugins OFX (ex.: DaVinci/Resolve, Sapphire, BorisFX) encontrados no sistema.	OFX plugins (e.g. DaVinci/Resolve, Sapphire, BorisFX) found on the system.
 Plugins frei0r (Kdenlive/Shotcut/MLT). Instale com o pacote frei0r-plugins ou defina PIERROT_FREI0R_PATH.	frei0r plugins (Kdenlive/Shotcut/MLT). Install with the frei0r-plugins package or set PIERROT_FREI0R_PATH.
 Ponto	Point
 Posição	Position
+Posição X	X position
 Posição X (px):	Position X (px):
 Posição X:	Position X:
+Posição Y	Y position
 Posição Y (px):	Position Y (px):
 Posição Y:	Position Y:
+Posição em % do quadro (0,0 = topo/esquerda).	Position in % of frame (0,0 = top/left).
+Posição no quadro	Position in frame
+Predefinições	Presets
+Preencher quadro (esticar)	Fill frame (stretch)
+Preenchimento	Fill
 Preset \"%1\" aplicado em %2 clipe(s).	Preset \"%1\" applied to %2 clip(s).
 Preset de animação aplicado em %1 clipe(s).	Animation preset applied to %1 clip(s).
 Preset:	Preset:
@@ -920,8 +1086,10 @@ Propriedades	Properties
 Propriedades (volume, opacidade, velocidade, fades)	Properties (volume, opacity, speed, fades)
 Propriedades da camada…	Layer properties…
 Propriedades…	Properties…
+Proxies prontos — pode editar sem esperar.	Proxies ready — you can edit without waiting.
 Pré-renderizando efeitos LAINKA…	Pre-rendering LAINKA effects…
 Pré-renderizando efeitos OFX…	Pre-rendering OFX effects…
+Pré-renderização cancelada.	Pre-render canceled.
 Próximo keyframe	Next keyframe
 Próximo quadro	Next frame
 Q	Q
@@ -935,7 +1103,9 @@ Qualidade (CRF):	Quality (CRF):
 Qualidade do preview (resolução de decodificação)	Preview quality (decoding resolution)
 Qualidade e Timeline	Quality and Timeline
 Quando ativado, o diálogo de exportação abre nessa pasta em vez da sua pasta pessoal. Deixe vazio para usar a pasta pessoal.	When enabled, the export dialog opens in that folder instead of your home folder. Leave it empty to use the home folder.
+Quantidade:	Amount:
 R	R
+RGB	RGB
 RX	RX
 RY	RY
 RZ	RZ
@@ -972,6 +1142,7 @@ Remover	Remove
 Remover a máscara selecionada	Remove the selected mask
 Remover a mídia selecionada do projeto	Remove the selected media from the project
 Remover da Mesa	Remove from the Mesa
+Remover do projeto	Remove from project
 Remover e excluir o arquivo	Remove and delete the file
 Remover efeito	Remove effect
 Remover keyframe mais próximo do playhead	Remove the keyframe closest to the playhead
@@ -980,6 +1151,8 @@ Remover o tema \"%1\"?	Remove the theme \"%1\"?
 Remover selecionados	Remove selected
 Remover tema	Remove theme
 Remover último	Remove last
+Renderiza os clipes selecionados num clipe só (vídeo+áudio); os efeitos passam a agir sobre o conjunto — compound/flattening estilo Vegas	Renders the selected clips into a single clip (video+audio); effects then act on the whole — Vegas-style compound/flattening
+Renderizando clipe unificado…	Rendering unified clip…
 Renderizar	Render
 Renderização cancelada pelo usuário.	Rendering canceled by the user.
 Renomear pasta	Rename folder
@@ -997,17 +1170,27 @@ Requer reinício do aplicação para tomar efeito.	Requires an application resta
 Reset	Reset
 Reset de transformação	Transform reset
 Resetar	Reset
+Resetar %1	Reset %1
+Resetar curva ativa	Reset active curve
 Resetar grade	Reset grid
 Resolução	Resolution
+Resolução PS1	PS1 Resolution
 Resolução:	Resolution:
+Restaurar alinhamento ao centro	Restore center alignment
+Restaurar centro do quadro	Restore frame center
+Restaurar cor branca	Restore white color
+Restaurar fonte padrão	Restore default font
 Restaurar layout anterior	Restore previous layout
 Restaurar padrão do atalho selecionado	Restore the selected shortcut default
 Resto	Rest
 Reta	Straight
 Retroceder (JKL)	Reverse (JKL)
 Retrô	Retro
+Retângulo	Rectangle
+Retângulo…	Rectangle…
 Reverb	Reverb
 Reverb EX	Reverb EX
+Reverb LS	Reverb LS
 Reverb simples (Schroeder) no áudio do clipe	Simple reverb (Schroeder) on the clip audio
 Ridge Racer (R4)	Ridge Racer (R4)
 Ripple	Ripple
@@ -1016,6 +1199,7 @@ Ripple na superfície	Surface ripple
 Ripple turquesa	Turquoise ripple
 Rodas	Wheels
 Rolamento (N)	Roller (N)
+Rosa	Pink
 Rotação	Rotation
 Rotação (°):	Rotation (°):
 Rotação:	Rotation:
@@ -1031,10 +1215,12 @@ Salvamento automático: salve o projeto uma vez (Ctrl+S) para ativar.	Autosave: 
 Salvamento em andamento — aguarde.	Saving in progress — please wait.
 Salvando...	Saving...
 Salvar	Save
+Salvar Look	Save Look
 Salvar Preset	Save Preset
 Salvar Preset…	Save Preset…
 Salvar como novo perfil…	Save as new profile…
 Salvar como…	Save as…
+Salvar look atual	Save current look
 Salvar projeto	Save project
 Salvar projeto (Ctrl+S)	Save project (Ctrl+S)
 Salvar projeto?	Save project?
@@ -1051,6 +1237,13 @@ Saturação (%):	Saturation (%):
 Saturação:	Saturation:
 Saída	Out
 Saídas	Outputs
+Segmento %1/%2	Segment %1/%2
+Segmento %1/%2 (%3 s → %4 s)	Segment %1/%2 (%3 s → %4 s)
+Segmento %1/%2 concluído.	Segment %1/%2 done.
+Segmento %1/%2 falhou (código %3).	Segment %1/%2 failed (code %3).
+Segmento %1/%2 interrompido por limite de memória.	Segment %1/%2 interrupted by memory limit.
+Segmento %1/%2 já gravado — pulado.	Segment %1/%2 already written — skipped.
+Segmentos já gravados foram mantidos — exportar de novo retoma de onde parou.	Already-written segments were kept — exporting again resumes where it stopped.
 Sel	Sel
 Selecionar	Select
 Selecionar (0)	Select (0)
@@ -1065,6 +1258,8 @@ Selecione pelo menos um clipe na timeline antes de aplicar um preset.	Select at 
 Selecione pelo menos um clipe na timeline antes de aplicar uma transição.	Select at least one clip on the timeline before applying a transition.
 Selecione um clipe 3D (imagem ou malha)	Select a 3D clip (image or mesh)
 Selecione um clipe 3D (imagem ou malha).	Select a 3D clip (image or mesh).
+Selecione um clipe de forma	Select a shape clip
+Selecione um clipe de texto na timeline\npara editar o título.	Select a text clip in the timeline\nto edit the title.
 Selecione um clipe de texto para editar.	Select a text clip to edit.
 Selecione um clipe de vídeo	Select a video clip
 Selecione um clipe de vídeo na timeline.	Select a video clip on the timeline.
@@ -1087,6 +1282,9 @@ Sensibilidade das curvas:	Curve sensitivity:
 Sensibilidade do arraste vertical no editor de curvas. Acima de 1× deixa as curvas mais exageradas.	Vertical drag sensitivity in the curve editor. Above 1× makes the curves more exaggerated.
 Seu projeto foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo %2, Laartman v%3), o projeto não poderá mais ser aberto em versões anteriores a este grupo.\n\nDeseja converter e salvar agora?	Your project was saved by an earlier version of Pierrot%1.\n\nWhen CONVERTING to the current format (group %2, Laartman v%3), the project will no longer open in versions earlier than this group.\n\nDo you want to convert and save now?
 Similaridade:	Similarity:
+Slide	Slide
+Slide Left	Slide Left
+Slide ← (próximo vem da direita)	Slide ← (next comes from the right)
 Snap	Snap
 Snap (ímã)	Snap (magnet)
 Snap desligado (Ctrl = livre)	Snap off (Ctrl = free)
@@ -1099,12 +1297,14 @@ Sobrescrever a timeline no playhead com o trecho do Source (.)	Overwrite the tim
 Sobrescrever no playhead (Source)	Overwrite at the playhead (Source)
 Solo	Solo
 Sombras	Shadows
+Sons da interface	Interface sounds
 Source	Source
 Source: %1	Source: %1
 Source: (nenhuma mídia)	Source: (no media)
 Source: defina In e Out antes de inserir.	Source: set In and Out before inserting.
 Source: defina In e Out antes de sobrescrever.	Source: set In and Out before overwriting.
 Source: mídia %1 não encontrada.	Source: media %1 not found.
+Spin	Spin
 Stop motion: jitter, flicker, warp, dust, scratch	Stop motion: jitter, flicker, warp, dust, scratch
 Stylize	Stylize
 Suave	Soft
@@ -1124,9 +1324,13 @@ Tamanho (%):	Size (%):
 Tamanho X	Size X
 Tamanho Y	Size Y
 Tamanho da sala (0–100%)	Room size (0–100%)
+Tamanho da sala do Reverb LS (0–100%)	Reverb LS room size (0–100%)
 Tamanho da sala:	Room size:
 Tamanho do grão:	Grain size:
+Tamanho:	Size:
 Target FPS:	Target FPS:
+Teal (sombras):	Teal (shadows):
+Technicolor	Technicolor
 Tela (screen)	Screen
 Tela cheia (Esc para sair)	Fullscreen (Esc to exit)
 Tela cheia (F11; Esc sai)	Fullscreen (F11; Esc exits)
@@ -1140,18 +1344,29 @@ Tesoura (R)	Scissors (R)
 Text / Animation	Text / Animation
 Texto	Text
 Texto (*.txt)	Text (*.txt)
+Texto (incompleto)	Text (incomplete)
+Texto / Animação	Text / Animation
+Texto alinhado à direita da posição	Text aligned right of position
+Texto alinhado à esquerda da posição	Text aligned left of position
+Texto centrado na posição	Text centered at position
 Texto do clipe	Clip text
 Texto:	Text:
 Texto…	Text…
 Timeline	Timeline
 Timeline não vinculada.	Timeline not linked.
 Tipo	Type
+Tipo (0=pó,1=faísca,2=chuva,3=neve,4=mosca,5=fragmentar):	Type (0=dust,1=spark,2=rain,3=snow,4=fly,5=fragment):
 Tipo:	Type:
+Toca um som na inicialização, em erros e ao concluir a exportação.	Plays a sound on startup, on errors and when an export finishes.
+Tocar sons da interface (inicialização, erros e exportação)	Play interface sounds (startup, errors and export)
 Tocar/parar o Source (Espaço)	Play/stop the Source (Space)
 Todas (contínuas)	All (continuous)
 Todas as exportações foram concluídas.	All exports are done.
+Todos os %1 arquivo(s) reconectado(s).	All %1 file(s) relinked.
+Tom:	Pitch:
 Topo:	Top:
 Touch (grava enquanto segura)	Touch (records while held)
+Tracking (banda):	Tracking (band):
 Transfere a decodificação de vídeo para a placa de vídeo, aliviando a CPU (útil em 4K e projetos com muitos cortes). Se algum arquivo tiver problema, desligue — o Pierrot volta a decodificar por software.	Offloads video decoding to the graphics card, easing the CPU (useful for 4K and projects with many cuts). If a file has issues, turn it off — Pierrot goes back to software decoding.
 Transformar	Transform
 Transformar (posição, escala, rotação)	Transform (position, scale, rotation)
@@ -1163,6 +1378,8 @@ Transição \"%1\" aplicada em %2 clipe(s). %3 sem sobreposição — arraste um
 Transição de saída	Exit transition
 Transição: %1 no clipe selecionado	Transition: %1 on the selected clip
 Transições	Transitions
+Transições de vídeo	Video Transitions
+Transições de áudio	Audio Transitions
 Transparência:	Opacity:
 Travar layout	Lock layout
 Travar/destravar o layout dos painéis (Ctrl+L)	Lock/unlock the panel layout (Ctrl+L)
@@ -1170,6 +1387,9 @@ Trazer para a frente	Bring to front
 Tremida:	Shake:
 Trimmer — %1	Trimmer — %1
 Trocar in/out	Swap in/out
+Unificado	Unified
+Unificar clipes	Unify clips
+Unificar seleção em clipe…	Unify selection into a clip…
 Usa a GPU (h264_nvenc ou h264_vaapi) para codificar MP4/MKV.\nSe o ffmpeg do sistema não tiver esses encoders, cai automaticamente para o libx264.	Uses the GPU (h264_nvenc or h264_vaapi) to encode MP4/MKV.\nIf the system ffmpeg has no such encoders, it falls back to libx264 automatically.
 Usa a GPU para decodificar H.264/HEVC/MJPEG. Requer suporte VAAPI no Linux (Intel/AMD/NVIDIA com driver).	Uses the GPU to decode H.264/HEVC/MJPEG. Requires VAAPI support on Linux (Intel/AMD/NVIDIA with driver).
 Usar pasta padrão ao exportar	Use the default folder when exporting
@@ -1177,12 +1397,14 @@ Usar proxies (editar com transcode leve, qualidade cheia no export)	Use proxies 
 Usar proxies em previews e pan/crop (alta resolução)	Use proxies in previews and pan/crop (high resolution)
 V	V
 VAAPI — %1	VAAPI — %1
+VHS Simulator	VHS Simulator
 Valor	Value
 Valor:	Value:
 Varinha	Magic wand
 Varinha: clique cria ponto suave; arraste as alças entorta a velocidade (B)	Magic wand: click creates a smooth point; drag the handles to twist the speed (B)
 Varredura CRT	CRT scanlines
 Varredura âmbar	Amber scanlines
+Vazamento cromático:	Chroma bleed:
 Vectorscope	Vectorscope
 Velocidade	Speed
 Velocidade constante %1×. Clique na linha (ou use Curva) para criar o envelope.	Constant speed %1×. Click the line (or use Curve) to create the envelope.
@@ -1190,10 +1412,12 @@ Velocidade constante do clipe (sem envelope)	Clip constant speed (no envelope)
 Velocidade do clipe	Clip speed
 Velocidade no keyframe selecionado / no playhead	Speed at the selected keyframe / at the playhead
 Velocidade — %1	Speed — %1
+Velocidade:	Speed:
 Verde	Green
 Verde ↔ Magenta	Green ↔ Magenta
 Vermelho	Red
 Versão %1	Version %1
+Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)	Version %1 — alpha · Engines: Colombina v%2 (kernel) · Laartman v%3 (codecs)
 Vertical	Vertical
 Vibrance	Vibrance
 Video Effects (do Pierrot)	Video Effects (from Pierrot)
@@ -1201,10 +1425,13 @@ Video Transitions	Video Transitions
 Vidro Aero	Aero glass
 Vinheta	Vignette
 Vinheta / LUT	Vignette / LUT
+Vinheta:	Vignette:
 Visualização em lista (colunas, como o Premiere)	List view (columns, like Premiere)
 Visualização em ícones (grade)	Icon view (grid)
+Vol:	Vol:
 Voltar 1 frame	Back 1 frame
 Voltar 1 frame (←)	Back 1 frame (←)
+Volume	Volume
 Volume (%):	Volume (%):
 Volume (0–200%):	Volume (0–200%):
 Volume da faixa	Track volume
@@ -1249,6 +1476,7 @@ Wipes diagonais	Diagonal wipes
 Workspace salvo como \"%1\".	Workspace saved as \"%1\".
 Workspace: %1	Workspace: %1
 Workspaces	Workspaces
+Wow & Flutter:	Wow & Flutter:
 Write (grava durante a reprodução)	Write (records during playback)
 X:	X:
 Xadres céu	Sky checkerboard
@@ -1258,6 +1486,7 @@ Y:	Y:
 Z	Z
 Zera recorte, zoom, posição, rotação, achatamento, âncora e opacidade do clipe	Resets the clip crop, zoom, position, rotation, flattening, anchor and opacity
 Zera transform 2D/3D do clipe	Resets the clip 2D/3D transform
+Zoom	Zoom
 Zoom do preview	Preview zoom
 Zoom e Posição	Zoom and Position
 Zoom natural — 100% dos pixels da mídia	Natural zoom — 100% of the media's pixels
@@ -1290,6 +1519,7 @@ valor padrão	default value
 x	x
 Água	Water
 Áudio	Audio
+Âmbar (altas-luzes):	Amber (highlights):
 Âncora X (px):	Anchor X (px):
 Âncora X:	Anchor X:
 Âncora Y (px):	Anchor Y (px):
@@ -1316,185 +1546,4 @@ x	x
 ▼	▼
 ◀	◀
 ● Auto	● Auto
-<b>Recursos</b><ul><li>Timeline multi-faixa com In/Out, <b>multicâmera</b> e time remapping</li><li><b>Mesa</b> de composição 2D/3D (transform, câmera, malha .obj)</li><li><b>Correção de cor</b> (Lumetri) por clipe + 7 modos de blend por faixa</li><li><b>Efeitos</b> nativos + hosts <b>OFX</b> e <b>frei0r</b> · <b>LAINKA</b> (stop motion)</li><li><b>54 presets de animação</b> e Graph Editor de keyframes</li><li><b>Editor de Velocidade</b> (envelopes bezier) · presets de clipe</li><li><b>Efeitos retrô</b> — VHS, PlayStation 1, Game Boy e Interlacing 480i</li><li>Mixer de áudio com equalizador · Analisadores (scopes) · workspaces</li><li><b>27 fundos animados</b> · Fila de render com retomada</li></ul><b>Temas:</b> Escuro, Claro, Ridge Racer e Japan 95.<br><b>Licença:</b> GPL-3.0-or-later — código aberto.<br><br><b>Agradecimentos:</b> Gumduck, por ajudar a desenvolver o áudio e features.<br><br><b>Inspirações</b> — estudadas para entender como um editor funciona; nada foi copiado:<ul><li><b>Adobe Premiere Pro</b> — painel de Efeitos, Effect Controls, Media Pool, Source Monitor e mixer.</li><li><b>Adobe After Effects</b> — canvas da Mesa, faixa de efeitos e Graph Editor.</li><li><b>DaVinci Resolve</b> — organização por categorias nas configurações e visual de cor/timecode.</li><li><b>Blender</b> — HUD de transformação da Mesa.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>	<b>Features</b><ul><li>Multi-track timeline with In/Out, <b>multicam</b> and time remapping</li><li><b>Mesa</b> 2D/3D composition canvas (transform, camera, .obj mesh)</li><li><b>Color correction</b> (Lumetri) per clip + 7 blend modes per track</li><li><b>Effects</b> native + <b>OFX</b> and <b>frei0r</b> hosts · <b>LAINKA</b> (stop motion)</li><li><b>54 animation presets</b> and a keyframe Graph Editor</li><li><b>Speed Editor</b> (bezier envelopes) · clip presets</li><li><b>Retro effects</b> — VHS, PlayStation 1, Game Boy and 480i Interlacing</li><li>Audio mixer with equalizer · Scopes · workspaces</li><li><b>27 animated backgrounds</b> · Render queue with resume</li></ul><b>Themes:</b> Dark, Light, Ridge Racer and Japan 95.<br><b>License:</b> GPL-3.0-or-later — open source.<br><br><b>Acknowledgements:</b> Gumduck, for helping develop the audio and features.<br><br><b>Inspirations</b> — studied to understand how an editor works; nothing was copied:<ul><li><b>Adobe Premiere Pro</b> — Effects panel, Effect Controls, Media Pool, Source Monitor and mixer.</li><li><b>Adobe After Effects</b> — the Mesa canvas, effects track and Graph Editor.</li><li><b>DaVinci Resolve</b> — category organization in settings and the color/timecode look.</li><li><b>Blender</b> — the Mesa canvas transform HUD.</li></ul><a href='https://github.com/theinkspoty/Pierrot'>github.com/theinkspoty/Pierrot</a> · <a href='https://www.youtube.com/@Inkspoty'>youtube.com/@Inkspoty</a>
-Copia as versões do app para colar num relato de problema	Copies the app versions to paste into a bug report
-Copiar versão	Copy version
-Editor de vídeo para Linux, inspirado no Sony Vegas e no Final Cut Express (2003) — escrito do zero, para uso pessoal.	Video editor for Linux, inspired by Sony Vegas and Final Cut Express (2003) — written from scratch, for personal use.
-Pierrot %1 (alfa) · Colombina v%2 · Laartman v%3 · Qt %4	Pierrot %1 (alpha) · Colombina v%2 · Laartman v%3 · Qt %4
-Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)	Version %1 — alpha · Engines: Colombina v%2 (kernel) · Laartman v%3 (codecs)
 ✓ Copiada	✓ Copied
-%1 arquivo(s) de mídia reconectado(s) — salve o projeto (Ctrl+S) para gravar os novos caminhos.	%1 media file(s) relinked — save the project (Ctrl+S) to store the new paths.
-%1 de %2 reconectado(s) — %3 ainda ausente(s).	%1 of %2 relinked — %3 still missing.
-Abrir mesmo assim	Open anyway
-Escolha a pasta onde os arquivos estão	Choose the folder where the files are
-Escolhe o arquivo novo para o item selecionado — os outros ausentes da mesma pasta com o mesmo nome são reconectados também	Picks the new file for the selected item — other missing files in the same folder with the same name get relinked too
-Escolhe uma pasta e procura todos os arquivos ausentes por nome, recursivamente	Picks a folder and searches for all missing files by name, recursively
-Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.	These files are part of the project but are no longer on disk. Locate them to relink, or open the project anyway — anything not relinked stays missing.
-Localizar %1	Locate %1
-Localizar tudo…	Locate all…
-Localizar…	Locate…
-Mídia não encontrada	Media not found
-Todos os %1 arquivo(s) reconectado(s).	All %1 file(s) relinked.
-  ✗ Interrompido por limite de memória.	  ✗ Interrupted by memory limit.
- st	 st
-%1 arquivo(s) já estavam no projeto e foram ignorados.	%1 file(s) were already in the project and were ignored.
-A seleção tem efeitos OFX/frei0r — eles são PERDIDOS no render do clipe unificado (o bake não roda esses plugins).\n\nUnificar mesmo assim e aplicar os efeitos DEPOIS, no clipe único?	The selection has OFX/frei0r effects — they are LOST when rendering the unified clip (bake does not run these plugins).\n\nUnify anyway and apply the effects AFTERWARDS, on the single clip?
-Altura	Height
-Aplicar look ao clipe selecionado	Apply look to the selected clip
-Arraste = mover · cantos = escala · alça do topo = girar	Drag = move · corners = scale · top handle = rotate
-Ativar Fantasma de Fósforo	Enable Phosphor Ghost
-Ativar Game Boy	Enable Game Boy
-Ativar Interlacing480i	Enable Interlacing480i
-Ativar Partículas	Enable Particles
-Ativar Pitch Shift	Enable Pitch Shift
-Ativar Resolução PS1	Enable PS1 Resolution
-Ativar Reverb LS	Enable Reverb LS
-Ativar VHS	Enable VHS
-Auto-keyframe: mover/escalar/girar cria ou atualiza keyframes de transform no playhead.	Auto-keyframe: moving/scaling/rotating creates or updates transform keyframes at the playhead.
-Baixa resolução + ampliação por vizinho mais próximo — blocos e escadas do PS1 (160–640 px)	Low resolution + nearest-neighbor upscale — PS1 blocks and stair-steps (160–640 px)
-Blur	Blur
-Borda (stroke)	Border (stroke)
-Borda px	Border px
-Campos alternados estilo Dreamcast: metade das linhas vem do quadro anterior — dentes de pente em movimento	Dreamcast-style interlacing: half of the lines come from the previous frame — moving comb teeth
-Cantos	Corners
-Cine Suave	Smooth Cine
-Cinza	Gray
-Clique para aplicar ao clipe selecionado.	Click to apply to the selected clip.
-Clique para digitar um valor exato	Click to type an exact value
-Comportamentos estilo PSX: pó, faíscas, chuva, neve, mosca e fragmentação da imagem (com direção)	PSX-style behaviors: dust, sparks, rain, snow, flies and image fragmentation (with direction)
-Concatenando %1 segmentos…	Concatenating %1 segment(s)…
-Concatenando…	Concatenating…
-Cor (fill)	Color (fill)
-Cor / Technicolor (lift/gamma/gain, curvas, LUT)	Color / Technicolor (lift/gamma/gain, curves, LUT)
-Cor da borda	Border color
-Cor da forma	Shape color
-Correção	Correction
-Crepúsculo	Twilight
-Curvas RGB	RGB Curves
-DMG (verde)	DMG (green)
-Desfoca o clipe de saída durante a transição	Blurs the outgoing clip during the transition
-Dica: se você não tem o hábito de salvar com Ctrl+S, ative o salvamento automático para não perder trabalho.	Tip: if you are not in the habit of saving with Ctrl+S, turn on auto-save so you do not lose work.
-Direção (°):	Direction (°):
-Dottore	Dottore
-Dottore — %1	Dottore — %1
-Dottore — Motion	Dottore — Motion
-Dropouts (falhas):	Dropouts (failures):
-Efeitos Frei0r (plugins)	Frei0r effects (plugins)
-Elipse…	Ellipse…
-Encaixar no grid e nas bordas dos clipes (T). Desligar o ímã também desativa o auto-juntar (ripple) ao cortar/excluir E o arraste magnético (puxar um clipe leva os de trás junto).	Snap to the grid and to clip edges (T). Turning the magnet off also disables auto-join (ripple) on cut/delete AND magnetic dragging (dragging a clip pulls the ones behind).
-Entrada Reduzida	Reduced Input
-Erro no segmento %1/%2: %3	Error in segment %1/%2: %3
-Erro: não foi possível criar a pasta de segmentos em %1.	Error: could not create the segments folder at %1.
-Escala	Scale
-Escala X	Scale X
-Escala Y	Scale Y
-Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).	Stretches the image/video to fill the whole\nproject, without letterbox bars\n(Vegas: Maintain Aspect Ratio = No).
-Exportação dividida em %1 segmentos — cadeia de no máximo %2 clipes por segmento.	Export split into %1 segments — a chain of at most %2 clips per segment.
-Exportação interrompida por limite de memória (código %1).	Export interrupted by memory limit (code %1).
-Falha ao concatenar os segmentos (código %1). Eles foram mantidos — exportar de novo retoma de onde parou.	Failed to concatenate the segments (code %1). They were kept — exporting again resumes where it stopped.
-Falha ao montar o comando do segmento.	Failed to build the segment command.
-Falha na concatenação. Veja o log acima.	Concatenation failed. See the log above.
-Fallback LAINKA via filtros ffmpeg: apenas stop motion, jitter e flicker.	LAINKA fallback via ffmpeg filters: stop motion, jitter and flicker only.
-Fantasma de Fósforo	Phosphor Ghost
-Fim (End)	End
-Fita VHS anos80/90: tracking, dropouts, vazamento cromático, wow&flutter, head-switch e OSD	80/90s VHS tape: tracking, dropouts, chroma bleed, wow&flutter, head-switch and OSD
-Forma	Shape
-Força (vazamento):	Strength (bleed):
-Força do campo:	Field strength:
-Fresco	Fresco
-Game Boy	Game Boy
-Gerando proxies: %1 restante(s)…	Generating proxies: %1 remaining…
-Gerando proxy de %1 — %2 restante(s)…	Generating proxy for %1 — %2 remaining…
-Gerando proxy de %1…	Generating proxy for %1…
-Geração de proxies concluída — %1 falha(s) (ver log; o clipe afetado segue no original).	Proxy generation done — %1 failure(s) (see log; the affected clip stays on the original).
-Girar	Rotate
-Handheld4 tons: reduz pra ~160×144 e mapeia a luminância pra4 cores de paleta (DMG + variantes)	Handheld 4 tones: reduces to ~160×144 and maps luminance to a 4-color palette (DMG + variants)
-Head-switch (faixa no rodapé)	Head-switch (footer strip)
-Interlacing480i	Interlacing480i
-Início (Home)	Home
-Já há uma renderização em andamento — nova ignorada.	A render is already running — the new one is ignored.
-Largura	Width
-Largura alvo:	Target width:
-Limiar (só claros):	Threshold (bright only):
-Look aplicado: %1	Look applied: %1
-Looks	Looks
-Memória do ffmpeg em %1 KB, teto de %2 KB — parada controlada.	ffmpeg memory at %1 KB, cap of %2 KB — controlled stop.
-Meu look	My look
-Mistura úmida do Reverb LS (0–100%)	Reverb LS wet mix (0–100%)
-Mistura:	Mix:
-Movimento	Motion
-Muda o tom sem mudar a duração (±12 semitons)	Changes pitch without changing duration (±12 semitons)
-Mídia já presente	Media already present
-Neutro Revelado	Revealed Neutral
-Nome do look:	Look name:
-Nostálgico	Nostalgic
-Não foi possível criar a lista de segmentos (%1).	Could not create the segment list (%1).
-Não foi possível criar diretório temporário.	Could not create temporary directory.
-Não foi possível gravar o segmento %1 (%2).	Could not write segment %1 (%2).
-Não foi possível iniciar o ffmpeg no segmento %1.	Could not start ffmpeg in segment %1.
-Não foi possível iniciar o ffmpeg.	Could not start ffmpeg.
-O clipe selecionado não é uma forma (use \"Forma\" na Central de Mídias)	The selected clip is not a shape (use \"Shape\" in the Media Pool)
-O ffmpeg falhou:\n%1	ffmpeg failed:\n%1
-O próximo clipe desliza da direita	The next clip slides in from the right
-O próximo clipe entra ampliado e assenta em 1.0	The next clip comes in enlarged and settles at 1.0
-O próximo clipe gira enquanto entra	The next clip spins as it enters
-OSD: PLAY ▶ + contador	OSD: PLAY ▶ + counter
-Opac:	Opacity:
-Opacidade	Opacity
-Os efeitos OFX afetados não entram na exportação.	The affected OFX effects do not make it into the export.
-Paleta:	Palette:
-Pan:	Pan:
-Partículas	Particles
-Película Quente	Warm Film
-Persistência do tubo: o quadro anterior vaza nas áreas claras — rastro que acompanha o movimento	Tube persistence: the previous frame leaks into the bright areas — a trail that follows the motion
-Pitch Shift	Pitch Shift
-Plate própria do Pierrot: mix + tamanho da sala (coexiste com o Reverb EX)	Pierrot's own plate: mix + room size (coexists with Reverb EX)
-Posição X	X position
-Posição Y	Y position
-Preencher quadro (esticar)	Fill frame (stretch)
-Proxies prontos — pode editar sem esperar.	Proxies ready — you can edit without waiting.
-Quantidade:	Amount:
-RGB	RGB
-Renderiza os clipes selecionados num clipe só (vídeo+áudio); os efeitos passam a agir sobre o conjunto — compound/flattening estilo Vegas	Renders the selected clips into a single clip (video+audio); effects then act on the whole — Vegas-style compound/flattening
-Renderizando clipe unificado…	Rendering unified clip…
-Resetar %1	Reset %1
-Resetar curva ativa	Reset active curve
-Resolução PS1	PS1 Resolution
-Retângulo	Rectangle
-Retângulo…	Rectangle…
-Reverb LS	Reverb LS
-Rosa	Pink
-Salvar Look	Save Look
-Salvar look atual	Save current look
-Segmento %1/%2	Segment %1/%2
-Segmento %1/%2 (%3 s → %4 s)	Segment %1/%2 (%3 s → %4 s)
-Segmento %1/%2 concluído.	Segment %1/%2 done.
-Segmento %1/%2 falhou (código %3).	Segment %1/%2 failed (code %3).
-Segmento %1/%2 interrompido por limite de memória.	Segment %1/%2 interrupted by memory limit.
-Segmento %1/%2 já gravado — pulado.	Segment %1/%2 already written — skipped.
-Segmentos já gravados foram mantidos — exportar de novo retoma de onde parou.	Already-written segments were kept — exporting again resumes where it stopped.
-Selecione um clipe de forma	Select a shape clip
-Slide	Slide
-Slide Left	Slide Left
-Slide ← (próximo vem da direita)	Slide ← (next comes from the right)
-Spin	Spin
-Tamanho da sala do Reverb LS (0–100%)	Reverb LS room size (0–100%)
-Tamanho:	Size:
-Technicolor	Technicolor
-Tipo (0=pó,1=faísca,2=chuva,3=neve,4=mosca,5=fragmentar):	Type (0=dust,1=spark,2=rain,3=snow,4=fly,5=fragment):
-Tom:	Pitch:
-Tracking (banda):	Tracking (band):
-Unificado	Unified
-Unificar clipes	Unify clips
-Unificar seleção em clipe…	Unify selection into a clip…
-VHS Simulator	VHS Simulator
-Vazamento cromático:	Chroma bleed:
-Velocidade:	Speed:
-Vol:	Vol:
-Volume	Volume
-Wow & Flutter:	Wow & Flutter:
-Zoom	Zoom
-Ativar docks experimentais (Fundos animados)	Enable experimental docks (Animated Backgrounds)
-Docks experimentais	Experimental docks
-Esses docks estão em desenvolvimento e ainda não estão prontos — podem mudar ou desaparecer entre as atualizações. Quando ficarem estáveis, saem desta aba de configurações e passam a aparecer normalmente.	These docks are under development and not ready yet — they may change or disappear between updates. Once they are stable, they leave this settings tab and show up normally.
-Liga painéis ainda em teste. Requer reinício do aplicativo para tomar efeito.	Turns on panels still in testing. Requires restarting the app to take effect.

@@ -5,9 +5,9 @@
 
 #include "ui/dialogs/ExportDialog.h"
 #include "ui/dialogs/SettingsDialog.h"
+#include "ui/core/Sfx.h"
 #include "ui/core/Theme.h"
-#include "colombina/export/LainkaRenderer.h"
-#include "colombina/export/OfxExportRenderer.h"
+#include "colombina/export/ExportBake.h"
 #include "colombina/export/Capstano.h"
 #include "colombina/export/Segmentos.h"
 #include "colombina/ofx/OfxPluginManager.h"
@@ -358,156 +358,66 @@ void ExportDialog::startExport() {
     Project work = *m_project;
     m_tempFiles.clear();
 
-    // ── Pré-renderização LAINKA ────────────────────────────────────────
-    // Antes de montar o comando ffmpeg, renderiza clipes com LAINKA
-    // frame-a-frame para garantir consistência preview↔export.
-    // Export de só áudio (WAV/MP3) não precisa — pula o pré-render de vídeo.
-    QHash<QString, QString> lainkaRenders; // clipId → arquivo temporário
-    if (!s.audioOnly()) {
-        bool hasLainka = false;
-        for (const Track& t : work.videoTracks)
-            for (const Clip& c : t.clips)
-                if (c.lainkaEnabled) { hasLainka = true; break; }
-        if (hasLainka) {
+    // ── Pré-renderização LAINKA/nativos + OFX ─────────────────────────
+    // Compartilhado com a Fila de render (A2 da auditoria OFX): os dois
+    // caminhos passam pelo mesmo bakeExport — mesma cópia do projeto,
+    // mesmas trocas de mediaId, paridade diálogo × fila. O gate é
+    // LAINKA OU nativos (antes só lainkaEnabled: VHS/Peaky/Wave… ficavam
+    // fora do export).
+    prerender::BakeCallbacks bakeCb;
+    bakeCb.progress = [this](const QString& etapa, int cur, int total) -> bool {
+        if (total > 0) {
+            if (etapa == QLatin1String("LAINKA"))
+                log(tr("LAINKA: frame %1/%2").arg(cur + 1).arg(total));
+            else
+                log(tr("OFX: frame %1/%2").arg(cur + 1).arg(total));
+        }
+        QApplication::processEvents();
+        if (etapa == QLatin1String("OFX"))
+            return !OfxHostImpl::abortRequested();
+        return true; // LAINKA: sempre prossegue (cancelamento via janela)
+    };
+    bakeCb.marco = [this](prerender::BakeMarco m, int n, const QString& det) {
+        switch (m) {
+        case prerender::BakeMarco::LainkaInicio:
             log(tr("Pré-renderizando efeitos LAINKA…"));
             m_progress->setRange(0, 0); // indeterminado durante pré-render
             QApplication::processEvents();
-
-            QString lainkaError;
-            lainkaRenders = LainkaRenderer::renderAll(work, s.fps,
-                [this](int cur, int total) -> bool {
-                    if (total > 0)
-                        log(tr("LAINKA: frame %1/%2").arg(cur + 1).arg(total));
-                    QApplication::processEvents();
-                    return true; // sempre prossegue (cancelamento via janela)
-                }, &lainkaError);
-
+            break;
+        case prerender::BakeMarco::LainkaFim:
             m_progress->setRange(0, 100);
-
-            if (!lainkaError.isEmpty()) {
-                log(tr("Erro na pré-renderização LAINKA: %1").arg(lainkaError));
-                // Continua mesmo assim — o clip afetado (e os demais sem
-                // arquivo) sai pelos filtros ffmpeg, que só cobrem stop motion,
-                // jitter e flicker: warp, pó, arranhões, onion skin, posterize
-                // e gate ficam de fora.
-                log(tr("Fallback LAINKA via filtros ffmpeg: apenas stop motion, "
-                       "jitter e flicker."));
-            }
-
-            if (!lainkaRenders.isEmpty()) {
-                log(tr("LAINKA pré-renderizado: %1 clipe(s)").arg(lainkaRenders.size()));
-
-                // Substitui temporariamente os mediaId dos clipes pré-renderizados
-                // na cópia (o projeto vivo fica intocado).
-                for (Track& t : work.videoTracks)
-                    for (Clip& c : t.clips)
-                        if (lainkaRenders.contains(c.id)) {
-                            // Cria um MediaItem temporário para o arquivo pré-renderizado.
-                            const QString tmpPath = lainkaRenders[c.id];
-                            MediaItem mi;
-                            mi.id = newId();
-                            mi.filePath = tmpPath;
-                            mi.name = c.name.isEmpty()
-                                ? QString("LAINKA_%1").arg(c.id.left(8))
-                                : c.name;
-                            mi.hasVideo = true;
-                            mi.width = work.width;
-                            mi.height = work.height;
-                            work.media.append(mi);
-                            c.mediaId = mi.id;
-                            // Desabilita LAINKA no clip para que buildCommand()
-                            // NÃO aplique os filtros ffmpeg LAINKA novamente
-                            // (o efeito já está baked no arquivo pré-renderizado).
-                            c.lainkaEnabled = false;
-                            // L6: o bake do TEXTO já contém os glifos
-                            // renderizados — sem isText, o buildCommand usa o
-                            // caminho de mídia (que lê o .mov pré-renderizado).
-                            c.isText = false;
-                            // O estilo também precisa morrer aqui: se ele
-                            // sobreviver, o bloco de "texto anexado à mídia"
-                            // do buildCommand desenha o texto OUTRA VEZ por
-                            // cima do bake — réplica visível atrás da fonte
-                            // no render (o preview não cai nisso → paridade,
-                            // relato do dono em14/12).
-                            c.text = TextStyle{};
-                            c.textResourceId.clear();
-                            // O arquivo pré-renderizado começa do frame correto.
-                            c.in = 0.0;
-                            m_tempFiles.append(tmpPath);
-                        }
-            }
-        }
-    }
-
-    // ── Pré-renderização OFX ─────────────────────────────────────────────
-    // Renderiza clipes com efeitos OFX frame-a-frame para garantir
-    // consistência preview↔export. Só áudio: pula.
-    QHash<QString, QString> ofxRenders; // clipId → arquivo temporário
-    if (m_ofxManager && !s.audioOnly()) {
-        bool hasOfx = false;
-        for (const Track& t : work.videoTracks)
-            for (const Clip& c : t.clips)
-                if (!c.ofxFx.isEmpty()) {
-                    for (const OfxPluginInstance& fx : c.ofxFx)
-                        if (fx.enabled) { hasOfx = true; break; }
-                    if (hasOfx) break;
-                }
-        if (hasOfx) {
+            if (n > 0)
+                log(tr("LAINKA pré-renderizado: %1 clipe(s)").arg(n));
+            break;
+        case prerender::BakeMarco::LainkaErro:
+            log(tr("Erro na pré-renderização LAINKA: %1").arg(det));
+            log(tr("Fallback LAINKA via filtros ffmpeg: apenas stop motion, "
+                   "jitter e flicker."));
+            break;
+        case prerender::BakeMarco::OfxInicio:
             log(tr("Pré-renderizando efeitos OFX…"));
             m_progress->setRange(0, 0);
             QApplication::processEvents();
-            OfxHostImpl::setAbort(false);
-
-            QString ofxError;
-            ofxRenders = OfxExportRenderer::renderAll(work, s.fps, m_ofxManager,
-                [this](int cur, int total) -> bool {
-                    if (total > 0)
-                        log(tr("OFX: frame %1/%2").arg(cur + 1).arg(total));
-                    QApplication::processEvents();
-                    return !OfxHostImpl::abortRequested();
-                }, &ofxError);
-
+            break;
+        case prerender::BakeMarco::OfxFim:
             m_progress->setRange(0, 100);
-
-            if (!ofxError.isEmpty()) {
-                log(tr("Erro na pré-renderização OFX: %1").arg(ofxError));
-                log(tr("Os efeitos OFX afetados não entram na exportação."));
-            }
-
-            if (!ofxRenders.isEmpty()) {
-                log(tr("OFX pré-renderizado: %1 clipe(s)").arg(ofxRenders.size()));
-
-                // Substitui temporariamente os mediaId dos clipes pré-renderizados.
-                for (Track& t : work.videoTracks)
-                    for (Clip& c : t.clips)
-                        if (ofxRenders.contains(c.id)) {
-                            const QString tmpPath = ofxRenders[c.id];
-                            MediaItem mi;
-                            mi.id = newId();
-                            mi.filePath = tmpPath;
-                            mi.name = c.name.isEmpty()
-                                ? QString("OFX_%1").arg(c.id.left(8))
-                                : c.name;
-                            mi.hasVideo = true;
-                            mi.width = work.width;
-                            mi.height = work.height;
-                            work.media.append(mi);
-                            c.mediaId = mi.id;
-                            // Remove efeitos OFX do clipe (já baked no pré-renderizado).
-                            c.ofxFx.clear();
-                            // L6: o bake do TEXTO já contém os glifos — sem
-                            // isText o buildCommand lê o .mov pré-renderizado.
-                            c.isText = false;
-                            // Mesmo motivo do bloco LAINKA: sem limpar o
-                            // estilo, o texto sairia desenhado em cima do bake
-                            // (réplica atrás da fonte só no render).
-                            c.text = TextStyle{};
-                            c.textResourceId.clear();
-                            c.in = 0.0;
-                            m_tempFiles.append(tmpPath);
-                        }
-            }
+            if (n > 0)
+                log(tr("OFX pré-renderizado: %1 clipe(s)").arg(n));
+            break;
+        case prerender::BakeMarco::OfxErro:
+            log(tr("Erro na pré-renderização OFX: %1").arg(det));
+            log(tr("Os efeitos OFX afetados não entram na exportação."));
+            break;
         }
+    };
+    const prerender::BakeResultado bakeRes =
+        prerender::bakeExport(work, s, m_ofxManager, bakeCb);
+    m_tempFiles = bakeRes.tempFiles;
+    if (bakeRes.aborted) {
+        // Cancelado durante o bake (requestCancel já rejeitou a janela):
+        // não segue pro ffmpeg — só limpa os temporários.
+        deleteTempFiles();
+        return;
     }
 
     // Capstano: dono ÚNICO do ffmpeg. Criado uma vez e reutilizado —
@@ -598,12 +508,14 @@ void ExportDialog::onFinished(int exitCode, bool controlada) {
             limparSegmentos(); // a cópia final já tem tudo: cache some
             definirProgresso(100, true);
             log(tr("Exportação concluída com sucesso."));
+            Sfx::playExportDone();
             QMessageBox::information(this, tr("Exportar"),
                                      tr("Vídeo exportado com sucesso."));
         } else {
             log(tr("Falha ao concatenar os segmentos (código %1). Eles foram "
                    "mantidos — exportar de novo retoma de onde parou.")
                     .arg(exitCode));
+            Sfx::playError();
             QMessageBox::warning(this, tr("Exportar"),
                                  tr("Falha na concatenação. Veja o log acima."));
         }
@@ -647,6 +559,7 @@ void ExportDialog::onFinished(int exitCode, bool controlada) {
     if (exitCode == 0) {
         definirProgresso(100);
         log(tr("Exportação concluída com sucesso."));
+        Sfx::playExportDone();
         QMessageBox::information(this, tr("Exportar"),
                                  tr("Vídeo exportado com sucesso."));
     } else {
@@ -654,6 +567,7 @@ void ExportDialog::onFinished(int exitCode, bool controlada) {
                 ? tr("Exportação interrompida por limite de memória (código %1).")
                       .arg(exitCode)
                 : tr("Exportação falhou (código %1).").arg(exitCode));
+        Sfx::playError();
         QMessageBox::warning(this, tr("Exportar"),
                              tr("Falha na exportação. Veja o log acima."));
     }
@@ -828,6 +742,7 @@ void ExportDialog::concatenar() {
 void ExportDialog::abortaSegmentos(const QString& motivo) {
     // Os SEGMENTOS ficam (§9: não perder horas de render) — só os bakes
     // e PNGs vão embora. A nova tentativa reentra pela retomada.
+    Sfx::playError(); // falha de segmento/build = "erro" (não é cancelamento)
     deleteTempFiles();
     m_segAtual = -1;
     m_startBtn->setEnabled(true);

@@ -234,6 +234,10 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
     m_trimmer = new QCheckBox(tr("Abrir o trimmer ao soltar uma mídia na timeline"), this);
     m_trimmer->setChecked(s.value("timelineTrimmer", false).toBool());
 
+    m_interfaceSounds = new QCheckBox(
+        tr("Tocar sons da interface (inicialização, erros e exportação)"), this);
+    m_interfaceSounds->setChecked(s.value("interfaceSounds", true).toBool());
+
     // Navegação por categorias (sidebar vertical estilo DaVinci Resolve).
     m_catList = new QListWidget(this);
     m_catList->setFixedWidth(170);
@@ -382,6 +386,18 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
         auto* autoLay = new QFormLayout(autoBox);
         autoLay->addRow(m_autoSave);
         autoLay->addRow(tr("Intervalo:"), m_autoInterval);
+        // Sons da interface (Sfx): toca na inicialização, em erros de
+        // exportação e ao abrir a tela de mídia faltando. A chave é lida a
+        // cada disparo — sem efeito colateral aqui.
+        auto* sfxBox = new QGroupBox(tr("Sons da interface"), page);
+        auto* sfxLay = new QVBoxLayout(sfxBox);
+        sfxLay->addWidget(m_interfaceSounds);
+        auto* sfxHint = new QLabel(
+            tr("Toca um som na inicialização, em erros e ao concluir a "
+               "exportação."), sfxBox);
+        sfxHint->setStyleSheet(QStringLiteral("color: %1;").arg(themeColors().placeholderText.name()));
+        sfxHint->setWordWrap(true);
+        sfxLay->addWidget(sfxHint);
         // Docks experimentais: painéis em teste que ficam FORA da criação
         // enquanto desligados (sem resto de código morto na janela). O
         // efeito é na próxima abertura — por isso o aviso de reinício.
@@ -406,6 +422,7 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
         v->addWidget(palBox);
         v->addWidget(langBox);
         v->addWidget(autoBox);
+        v->addWidget(sfxBox);
         v->addWidget(expBox);
         v->addStretch(1);
         m_stack->addWidget(page);
@@ -1025,6 +1042,7 @@ void SettingsDialog::accept() {
     s.setValue("timelineThumbMode", m_thumbMode->currentIndex());
     s.setValue("timelineRippleDelete", m_rippleDelete->isChecked());
     s.setValue("timelineTrimmer", m_trimmer->isChecked());
+    s.setValue("interfaceSounds", m_interfaceSounds->isChecked());
     s.setValue("hwDecode", m_hwDecode->isChecked());
     FFmpegDecoder::setHardwareDecodeEnabled(m_hwDecode->isChecked());
     s.setValue("proxiesEnabled", m_proxies->isChecked());

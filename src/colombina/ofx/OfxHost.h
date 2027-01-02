@@ -49,6 +49,10 @@ public:
     struct PropEntry {
         QVector<void*>    ptrs;
         QVector<QString>  strings;
+        // Espelho Latin1/bytes estável para getString (char*): o ponteiro
+        // devolvido ao plugin precisa sobreviver ao return — um buffer
+        // thread_local reutilizado virava dangling (A12).
+        QVector<QByteArray> bytes;
         QVector<double>   doubles;
         QVector<int>      ints;
     };
@@ -81,6 +85,14 @@ struct OfxParamInst {
     double  r = 0, g = 0, b = 0, a = 1;  // cores
     int     choiceVal = 0;
     QString stringVal;
+    // Espelho UTF-8 estável para devolver em paramGetValue (char**): o
+    // ponteiro precisa sobreviver ao return, e QString pode realocar.
+    QByteArray stringValUtf8;
+
+    void setString(const QString& s) {
+        stringVal = s;
+        stringValUtf8 = s.toUtf8();
+    }
 };
 
 // ── Clip (input/output) ──────────────────────────────────────────────────

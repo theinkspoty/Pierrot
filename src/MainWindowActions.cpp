@@ -141,6 +141,7 @@ void MainWindow::createActions() {
     connect(queueAct, &QAction::triggered, this, [this]() {
         RenderQueueDialog dlg(&m_project, this);
         dlg.setFrei0rManager(m_frei0rManager);
+        dlg.setOfxManager(m_ofxManager);
         dlg.exec();
     });
 

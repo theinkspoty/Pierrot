@@ -114,8 +114,9 @@ MissingMediaDialog::MissingMediaDialog(
 
     auto* hint = new QLabel(
         tr("Estes arquivos fazem parte do projeto, mas não estão mais no "
-           "disco. Localize-os para reconectar, ou abra o projeto mesmo "
-           "assim — o que não for reconectado fica ausente."));
+           "disco. Localize-os para reconectar, selecione os que não quer "
+           "mais e remova do projeto, ou abra o projeto mesmo assim — o que "
+           "não for reconectado fica ausente."));
     hint->setWordWrap(true);
     rightCol->addWidget(hint);
 
@@ -126,7 +127,9 @@ MissingMediaDialog::MissingMediaDialog(
 
     m_list = new QListWidget;
     m_list->setObjectName(QStringLiteral("missingList"));
-    m_list->setSelectionMode(QAbstractItemView::SingleSelection);
+    // Várias linhas de uma vez: remover o que não se quer mais sem repetir
+    // o clique por item (Shift/clique define o intervalo).
+    m_list->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_list->setFocus();
     for (int i = 0; i < m_entries.size(); ++i) {
         const auto& e = m_entries[i];
@@ -136,7 +139,9 @@ MissingMediaDialog::MissingMediaDialog(
         m_list->setItemWidget(item, makeRow(e.name, e.path, false));
     }
     connect(m_list, &QListWidget::itemSelectionChanged, this, [this]() {
+        const bool temSelecao = !m_list->selectedItems().isEmpty();
         m_locateBtn->setEnabled(m_list->currentRow() >= 0);
+        m_removeBtn->setEnabled(temSelecao);
     });
     // Duplo-clique reconecta o item direto (atalho do Vegas).
     connect(m_list, &QListWidget::itemDoubleClicked, this,
@@ -173,6 +178,17 @@ MissingMediaDialog::MissingMediaDialog(
     connect(m_locateAllBtn, &QPushButton::clicked, this,
             &MissingMediaDialog::locateAll);
     footer->addWidget(m_locateAllBtn);
+
+    m_removeBtn = new QPushButton(tr("Remover do projeto"));
+    m_removeBtn->setObjectName(QStringLiteral("secondaryButton"));
+    m_removeBtn->setToolTip(
+        tr("Apaga do projeto as mídias selecionadas e os clipes da "
+           "timeline que usam elas — o aviso de mídia ausente some nas "
+           "próximas aberturas"));
+    m_removeBtn->setEnabled(false);
+    connect(m_removeBtn, &QPushButton::clicked, this,
+            &MissingMediaDialog::removeSelected);
+    footer->addWidget(m_removeBtn);
 
     footer->addStretch();
 
@@ -231,6 +247,8 @@ MissingMediaDialog::MissingMediaDialog(
     refreshStatus();
 }
 
+// Os excluídos saem da lista (e de m_entries) junto — quem remove fica
+// fora da conta dos que "continuam sem arquivo".
 int MissingMediaDialog::stillMissing() const {
     int n = 0;
     for (const auto& e : m_entries)
@@ -296,6 +314,34 @@ void MissingMediaDialog::locateAll() {
     }
 }
 
+// Exclui do projeto as linhas selecionadas: anota os ids (quem chama aplica
+// no JSON ANTES do fromJson) e tira as linhas da lista. O widget da linha é
+// filho da viewport e a view o apaga sozinha quando a linha sai do modelo
+// (releaseEditor → deleteLater) — por isso só o QListWidgetItem é nosso.
+//
+// Varre DE BAIXO PRA CIMA: m_entries e as linhas da lista andam juntos e
+// tirar uma linha de cima deslocaria as de baixo (o índice gravado em cada
+// linha passaria a apontar pra outra entrada).
+void MissingMediaDialog::removeSelected() {
+    for (int row = m_list->count() - 1; row >= 0; --row) {
+        QListWidgetItem* item = m_list->item(row);
+        if (!item->isSelected()) continue;
+        m_removedIds << m_entries[row].id;
+        // A reconexão fica só se mais alguém usa o mesmo caminho (o mesmo
+        // arquivo importado duas vezes pode ter uma das cópias removida).
+        bool outroUsa = false;
+        for (int j = 0; j < m_entries.size(); ++j)
+            if (j != row && m_entries[j].path == m_entries[row].path) {
+                outroUsa = true;
+                break;
+            }
+        if (!outroUsa) m_relinks.remove(m_entries[row].path);
+        m_entries.removeAt(row);
+        delete m_list->takeItem(row);
+    }
+    refreshStatus();
+}
+
 void MissingMediaDialog::applyRelink(int row, const QString& newPath) {
     if (row < 0 || row >= m_entries.size()) return;
     m_relinks.insert(m_entries[row].path, newPath);
@@ -315,10 +361,18 @@ void MissingMediaDialog::refreshRow(int row) {
 }
 
 void MissingMediaDialog::refreshStatus() {
-    const int total = m_entries.size();
-    const int ok = total - stillMissing();
+    const int rem = m_removedIds.size();
+    const int total = m_entries.size(); // o que resta na lista
+    const int aus = stillMissing();
+    const int ok = total - aus;
+    if (rem > 0) {
+        m_status->setText(
+            tr("%1 removida(s) do projeto — %2 reconectado(s) — "
+               "%3 ainda ausente(s).").arg(rem).arg(ok).arg(aus));
+        return;
+    }
     m_status->setText(ok == total
         ? tr("Todos os %1 arquivo(s) reconectado(s).").arg(total)
         : tr("%1 de %2 reconectado(s) — %3 ainda ausente(s).")
-              .arg(ok).arg(total).arg(total - ok));
+              .arg(ok).arg(total).arg(aus));
 }

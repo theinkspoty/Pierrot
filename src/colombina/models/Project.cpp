@@ -9,6 +9,7 @@
 
 #include <QJsonArray>
 #include <QJsonValue>
+#include <QSet>
 #include <QDebug>
 #include <QFile>
 
@@ -942,4 +943,56 @@ int Project::relinkMedia(QJsonObject& projectJson,
     }
     if (changed > 0) projectJson["media"] = ma;
     return changed;
+}
+
+// Exclusão em lote (tela de relink): tira da pool as mídias escolhidas e
+// os clipes que usam elas, nas DUAS coleções de faixas. O mesmo id pode
+// estar em várias faixas (o mesmo arquivo importado N vez) — todos os
+// clipes caem junto. Clipe de texto/gerador não tem mediaId e fica.
+int Project::removeMissingMedia(QJsonObject& projectJson,
+                                const QStringList& mediaIds) {
+    if (mediaIds.isEmpty()) return 0;
+    QSet<QString> ids;
+    for (const QString& id : mediaIds) ids.insert(id);
+
+    int removed = 0;
+    QJsonArray ma = projectJson["media"].toArray();
+    for (int i = ma.size() - 1; i >= 0; --i) {
+        if (!ids.contains(ma[i].toObject()["id"].toString())) continue;
+        ma.removeAt(i);
+        ++removed;
+    }
+    if (removed > 0) projectJson["media"] = ma;
+
+    const auto pruneClips = [&ids](QJsonArray& tracks) {
+        for (int i = 0; i < tracks.size(); ++i) {
+            QJsonObject t = tracks[i].toObject();
+            const QJsonArray ca = t["clips"].toArray();
+            QJsonArray keep;
+            for (const QJsonValue& v : ca) {
+                QJsonObject c = v.toObject();
+                if (ids.contains(c["mediaId"].toString())) continue;
+                // Ângulo multicam que aponta pra mídia removida: tira da
+                // lista — senão o clipe resolve pra um id que já não existe
+                // (mediaIdAt() devolveria arquivo apagado no export).
+                const QJsonArray ms = c["multicamSources"].toArray();
+                QJsonArray keepMs;
+                for (const QJsonValue& a : ms)
+                    if (!ids.contains(a.toString())) keepMs.append(a);
+                if (keepMs.size() != ms.size())
+                    c["multicamSources"] = keepMs;
+                keep.append(c);
+            }
+            if (keep.size() == ca.size()) continue;
+            t["clips"] = keep;
+            tracks[i] = t;
+        }
+    };
+    QJsonArray vt = projectJson["videoTracks"].toArray();
+    QJsonArray at = projectJson["audioTracks"].toArray();
+    pruneClips(vt);
+    pruneClips(at);
+    if (!vt.isEmpty()) projectJson["videoTracks"] = vt;
+    if (!at.isEmpty()) projectJson["audioTracks"] = at;
+    return removed;
 }

@@ -43,11 +43,12 @@ void OfxPluginManager::cleanupLibs() {
     // Limpa cache de instâncias OFX antes de descarregar bibliotecas
     OfxRenderer::clearCache();
 
-    for (auto it = m_libs.begin(); it != m_libs.end(); ++it) {
-        if (it.value().handle) {
-            dlclose(it.value().handle);
-        }
-    }
+    // C3: um dlclose POR HANDLE ABERTO, não por entrada de m_libs — o mesmo
+    // .so com 2+ plugins gerava N entradas com o mesmo handle e o fecho
+    // por entrada fechava N× o que foi aberto 1× (UB no re-scan/saída).
+    for (auto it = m_openPaths.begin(); it != m_openPaths.end(); ++it)
+        if (it.value()) dlclose(it.value());
+    m_openPaths.clear();
     m_libs.clear();
 }
 
@@ -196,8 +197,8 @@ bool OfxPluginManager::loadOfxLibrary(const QString& libPath, const QString& fal
 {
     // qInfo() << "[OFX] Tentando carregar:" << libPath;
 
-    void* lib = ofxLoadLibrary(libPath);
-    if (!lib) {
+    void* fresh = ofxLoadLibrary(libPath);
+    if (!fresh) {
         const QString err = ofxLoadError();
         // Dedupe: o scan roda várias vezes por sessão (startup + reloads) —
         // repetir o MESMO plugin quebrado a cada scan só polui o log (P6 do
@@ -212,6 +213,25 @@ bool OfxPluginManager::loadOfxLibrary(const QString& libPath, const QString& fal
         return false;
     }
 
+    // C3: se este caminho já está aberto (bundle varrido por dois caminhos
+    // do iterator, re-scan), o dlopen só subiu o refcount — devolve na hora
+    // e reutiliza o handle existente. `fresh` é fechado exatamente uma vez:
+    // ou aqui, ou em discard()/cleanupLibs().
+    const bool openedNow = !m_openPaths.contains(libPath);
+    void* lib = fresh;
+    if (openedNow) {
+        m_openPaths.insert(libPath, fresh);
+    } else {
+        dlclose(fresh);
+        lib = m_openPaths.value(libPath);
+    }
+    // Fecha só o que ESTA chamada abriu (nunca o handle compartilhado).
+    const auto discard = [this, &libPath, openedNow, lib]() {
+        if (!openedNow) return;
+        dlclose(lib);
+        m_openPaths.remove(libPath);
+    };
+
     // Procura a função de entrada: OfxGetPlugin (plugin único) ou OfxGetNumberOfPlugins + OfxGetPlugin
     auto* getPlugin = reinterpret_cast<OfxPlugin*(*)(int)>(
         ofxGetSymbol(lib, "OfxGetPlugin"));
@@ -223,14 +243,14 @@ bool OfxPluginManager::loadOfxLibrary(const QString& libPath, const QString& fal
         numPlugins = getNumPlugins();
         if (numPlugins <= 0) {
             qWarning() << "[OFX] Plugin relata 0 plugins:" << libPath;
-            dlclose(lib);
+            discard();
             return false;
         }
     }
 
     if (!getPlugin) {
         qWarning() << "[OFX] Não encontrou OfxGetPlugin:" << libPath;
-        dlclose(lib);
+        discard();
         return false;
     }
 
@@ -405,7 +425,10 @@ bool OfxPluginManager::loadOfxLibrary(const QString& libPath, const QString& fal
     }
 
     if (!anyLoaded) {
-        dlclose(lib);
+        // Nenhum plugin novo: se abrimos agora, devolve o handle; se o
+        // caminho já estava aberto, o refcount extra já foi devolvido acima
+        // (fechar aqui mataria o handle que m_libs ainda referencia).
+        discard();
     }
 
     return anyLoaded;

@@ -31,5 +31,9 @@
         <file alias="icons/rippledelete.svg">assets/icons svg/rippledelete.svg</file>
         <file alias="icons/grid.svg">assets/icons svg/grid.svg</file>
         <file alias="icons/ruler.svg">assets/icons svg/ruler.svg</file>
+        <file alias="sfx/inicializacao.mp3">assets/efeitos sonoros/inicialização.mp3</file>
+        <file alias="sfx/erro.mp3">assets/efeitos sonoros/erro.mp3</file>
+        <file alias="sfx/exportacao-concluida.mp3">assets/efeitos sonoros/exportação concluida.mp3</file>
+        <file alias="sfx/midia-nao-localizada.mp3">assets/efeitos sonoros/midia não localizada.mp3</file>
     </qresource>
 </RCC>

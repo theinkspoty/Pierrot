@@ -13,6 +13,7 @@
  s
  st
  °
+% da altura do quadro
 %1 (cópia)
 %1 *
 %1 arquivo(s) de mídia reconectado(s) — salve o projeto (Ctrl+S) para gravar os novos caminhos.
@@ -20,6 +21,8 @@
 %1 de %2 reconectado(s) — %3 ainda ausente(s).
 %1 itens
 %1 itens · %2 selecionados
+%1 mídia(s) removida(s) do projeto, com os clipes que a usavam — salve o projeto (Ctrl+S) para gravar.
+%1 removida(s) do projeto — %2 reconectado(s) — %3 ainda ausente(s).
 %1 · %2 s — arraste para mover no tempo
 %1 · f%2
 %1%
@@ -94,7 +97,6 @@ Adicionar/remover keyframe no playhead
 Adicionar…
 Adicione pastas onde seus plugins OFX (.ofx) estão instalados. O Pierrot já procura em ~/.config/pierrot/ofx e /usr/lib/ofx por padrão.
 Adição (add)
-Adjust
 Aero / Frutiger
 Agrupar
 Agrupar faixas
@@ -104,8 +106,9 @@ Agudos:
 Ajusta luminosidade (brilho) da imagem
 Ajustar
 Ajustar a imagem ao quadro (conter, sem cortar)
+Ajustes
 Alguns Reels não tinham caminho absoluto e ficaram sem mídia:\n%1
-Alinhamento:
+Alinhamento
 Alinhar
 Alternar animação
 Alternar entre lista e miniaturas
@@ -119,6 +122,7 @@ Amarelo
 Amostras:
 Analisadores
 Animação
+Apaga do projeto as mídias selecionadas e os clipes da timeline que usam elas — o aviso de mídia ausente some nas próximas aberturas
 Aparência
 Aplica fade-in no clipe selecionado
 Aplica fade-out no clipe selecionado
@@ -162,6 +166,7 @@ Ativar LAINKA
 Ativar MotiOn
 Ativar PSX
 Ativar Partículas
+Ativar Peaky
 Ativar Pitch Shift
 Ativar Resolução PS1
 Ativar Reverb EX
@@ -173,8 +178,6 @@ Ativar/Desativar
 Ativar/Desativar efeito
 Ativar/desativar banda
 Atualizar perfil…
-Audio Effects
-Audio Transitions
 Auto (CRF)
 Auto Bezier
 Auto-keyframe: alterar um valor cria/atualiza o keyframe no playhead
@@ -204,10 +207,7 @@ Bitrate de vídeo em kbps.\n0 = usar CRF (recomendado), >0 = bitrate fixo.
 Bitrate do áudio em kbps.\nTípicos: 128k (WebM), 192k (MP4/MKV).
 Bitrate vídeo:
 Bitrate áudio:
-Black & White
 Blend:
-Blur
-Blur & Sharpen
 Bolhas céu
 Bolhas verde
 Borda (stroke)
@@ -218,7 +218,6 @@ Bounce
 Branco
 Brancos
 Brasileiro
-Brightness & Contrast
 Brilho & Contraste
 Brilho:
 Build de desenvolvimento — recursos podem estar incompletos ou instáveis.
@@ -231,7 +230,7 @@ COMPOSIÇÃO (BLUR GLOBAL)
 COR / EFEITOS
 CRF (Constant Rate Factor): 0 = sem perda, 51 = pior qualidade.\nValores típicos: 18 (bom), 23 (padrão), 28 (rápido).
 Cada clipe tem o próprio texto e estilo.
-Caixa
+Caixa atrás do texto
 Cam Z:
 Camada %1
 Camada: %1
@@ -239,6 +238,7 @@ Caminho da pasta…
 Caminho do arquivo de saída…
 Caminhos de plugins OFX
 Campos alternados estilo Dreamcast: metade das linhas vem do quadro anterior — dentes de pente em movimento
+Canais
 Cancelar
 Cancelar render?
 Cantos
@@ -249,7 +249,7 @@ Central de Mídias
 Centro
 Centro X
 Centro Y
-Channel
+Chave
 Checkboard
 Checkboard %1×%1
 Checkboard…
@@ -276,7 +276,6 @@ Colar
 Colar Atributos
 Colar Atributos…
 Colar atributos
-Color Correction (Lumetri)
 Como os quadros são exibidos no corpo dos clipes de vídeo. \"Todas\" mostra fatias contínuas; \"Início e fim\" só nos extremos; \"Nenhuma\" deixa os clipes sem miniatura.
 Comportamentos estilo PSX: pó, faíscas, chuva, neve, mosca e fragmentação da imagem (com direção)
 Concatenando %1 segmentos…
@@ -291,8 +290,8 @@ Configurações do projeto…
 Constant Power
 Constant Power: o crossfade de áudio já acompanha a sobreposição na mesma faixa.
 Constante
+Conteúdo
 Contorno
-Contrast
 Contraste
 Contraste (%):
 Contraste:
@@ -312,6 +311,7 @@ Cor / Technicolor (lift/gamma/gain, curvas, LUT)
 Cor 1 do checkboard
 Cor 2 do checkboard
 Cor da borda
+Cor da caixa (clique para escolher, com alfa)
 Cor da camada sólida
 Cor da forma
 Cor da mídia
@@ -320,7 +320,6 @@ Cor do grão
 Cor do parâmetro
 Cor do ruído
 Cor do texto:
-Cor e contorno
 Cor final do gradiente
 Cor inicial do gradiente
 Cor sólida
@@ -341,7 +340,6 @@ Crie uma Mesa antes de importar .obj.
 Crie uma Mesa para importar .blend.
 Crie uma Mesa para importar .obj.
 Crossfade de áudio quando há sobreposição na mesma faixa
-Crossfade quando o próximo clipe se sobrepõe
 Curva
 Curva (entortar)
 Curva: clique cria · arraste alças entorta
@@ -366,11 +364,14 @@ Desempenho
 Desenhar contorno atrás do texto
 Desfazer
 Desfazer (Ctrl+Z)
-Desfoca o clipe de saída durante a transição
 Desfoque
 Desfoque (%):
+Desfoque e Nitidez
+Desfoque gaussiano
 Desfoque gaussiano (box blur no preview/export)
 Desfoque:
+Desligar caixa de fundo
+Desligar contorno
 Deslizar (Y)
 Destravar layout
 Desvincular grupo
@@ -381,7 +382,6 @@ Digite pelo menos um comando.
 Direita
 Direita:
 Direção (°):
-Dissolve
 Dissolver
 Distribuir
 Dividir clipe no playhead (S)
@@ -413,6 +413,7 @@ Easy Ease aplicado (F9)
 Easy Ease no keyframe do playhead (F9) — suaviza a transição de velocidade
 Easy Ease nos keyframes selecionados (F9) — suaviza a animação com handles horizontais
 Editar keyframe
+Editar texto
 Editar…
 Editor de Curvas
 Editor de velocidade
@@ -440,6 +441,7 @@ Encaixar nos frames (S; Ctrl durante o arrasto = livre)
 Encode acelerado
 Entrada Reduzida
 Entradas
+Entrelaçamento 480i
 Envelope (%1 kfs). Clique na linha para criar keyframe; arraste as alças para entortar.
 Envelope (E)
 Envelope de velocidade (time remapping) no dock Velocidade
@@ -469,13 +471,14 @@ Espelhar Horizontal
 Espelhar Vertical
 Espelho d'água
 Espessura contorno (%):
+Espessura do contorno (% da altura)
 Esquerda
 Esquerda:
 Esse recurso está sendo desenvolvido e pode apresentar problemas de performance ou resultados incorretos no preview e na exportação. Recomendamos acompanhar as próximas versões do Pierrot antes de usá-lo em projetos reais.
 Esses docks estão em desenvolvimento e ainda não estão prontos — podem mudar ou desaparecer entre as atualizações. Quando ficarem estáveis, saem desta aba de configurações e passam a aparecer normalmente.
 Este build do FFmpeg não tem o encoder libx264 — assar fundos não é possível.
 Este projeto foi salvo por uma versão mais nova do Pierrot\n(schema %1%2 — este app é o schema %3, grupo %4).\n\nAtualize o Pierrot para abrir este arquivo.
-Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.
+Estes arquivos fazem parte do projeto, mas não estão mais no disco. Localize-os para reconectar, selecione os que não quer mais e remova do projeto, ou abra o projeto mesmo assim — o que não for reconectado fica ausente.
 Estica a imagem/vídeo pra ocupar o projeto\ninteiro, sem as barras de proporção\n(Vegas: Maintain Aspect Ratio = No).
 Esticar Velocidade (W)
 Estilo
@@ -531,6 +534,7 @@ Exportação dividida em %1 segmentos — cadeia de no máximo %2 clipes por seg
 Exportação falhou (código %1).
 Exportação interrompida por limite de memória (código %1).
 Exposição
+Exposição:
 Express
 FOV (°):
 Fade In
@@ -550,6 +554,7 @@ Falha na exportação. Veja o log acima.
 Falha no .blend — %1
 Fallback LAINKA via filtros ffmpeg: apenas stop motion, jitter e flicker.
 Família da fonte do texto
+Família:
 Fantasma de Fósforo
 Feather
 Fechar
@@ -561,7 +566,6 @@ Ferramentas da timeline
 Fila concluída: %1 exportação(ões) finalizada(s).
 Fila de Render
 Fila de render…
-Film Grain
 Filme desbotado
 Fim
 Fim (End)
@@ -594,7 +598,6 @@ Gain
 Game Boy
 Gamma
 Ganho
-Gaussian Blur
 Gera versões leves (H.264 baixo bitrate) de vídeos a partir do limiar abaixo para preview, pan/crop e thumbnails. A exportação sempre usa o original.
 Gerador
 Geral
@@ -626,6 +629,7 @@ Grid
 Gráfico
 Grão de Filme
 Grão de filme
+Grão de filme:
 Grão de filme: ruído monocromático animado por quadro (estética de película)
 H
 Habilitada
@@ -684,7 +688,6 @@ Intensidade (%):
 Intensidade das cores (0 = preto e branco)
 Intensidade do grade
 Intensidade:
-Interlacing480i
 Intervalo
 Intervalo:
 Inverter
@@ -706,7 +709,6 @@ Já existe um keyframe nesse tempo.
 Já existe um perfil chamado \"%1\".
 Já há uma exportação em andamento.
 Já há uma renderização em andamento — nova ignorada.
-Key
 Keyframe %1/%2  ·  t = %3 (frame %4)  ·  v = %5  ·  %6
 Keyframe anterior
 Keyframe criado na curva — arraste as alças
@@ -743,6 +745,7 @@ Lento
 Lift
 Lift = sombras · Gamma = meios · Gain = realces
 Liga painéis ainda em teste. Requer reinício do aplicativo para tomar efeito.
+Ligar
 Limiar (só claros):
 Limites: %1–%2 × %3–%4 px · %5–%6 fps
 Limpar
@@ -760,6 +763,7 @@ Localizar tudo…
 Localizar…
 Log da renderização: %1
 Look aplicado: %1
+Look sombrio estilo Peaky Blinders: exposição baixa, contraste, dessaturação, teal & âmbar, vinheta e grão
 Looks
 Loop (repete o trecho in/out)
 Low Shelf
@@ -908,9 +912,6 @@ O japonês e o inglês já estão disponíveis. Requer reinício do aplicativo p
 O perfil \"%1\" já existe. Sobrescrever?
 O projeto contém mídia em 4K ou superior. O preview pode engasgar nesses arquivos — reduza a qualidade do preview (botão no monitor) para aliviar a reprodução.
 O projeto tem alterações não salvas. Deseja salvá-las antes de continuar?
-O próximo clipe desliza da direita
-O próximo clipe entra ampliado e assenta em 1.0
-O próximo clipe gira enquanto entra
 O que deseja fazer com \"%1\"?
 OFX
 OFX (nenhum instalado)
@@ -965,6 +966,7 @@ Pasta:
 Pausar
 Pausar (JKL)
 Pausar (K)
+Peaky
 Película Quente
 Pena da vinheta
 Perfil:
@@ -1013,7 +1015,11 @@ Posição X:
 Posição Y
 Posição Y (px):
 Posição Y:
+Posição em % do quadro (0,0 = topo/esquerda).
+Posição no quadro
+Predefinições
 Preencher quadro (esticar)
+Preenchimento
 Preset \"%1\" aplicado em %2 clipe(s).
 Preset de animação aplicado em %1 clipe(s).
 Preset:
@@ -1047,6 +1053,7 @@ Propriedades…
 Proxies prontos — pode editar sem esperar.
 Pré-renderizando efeitos LAINKA…
 Pré-renderizando efeitos OFX…
+Pré-renderização cancelada.
 Próximo keyframe
 Próximo quadro
 Q
@@ -1099,6 +1106,7 @@ Remover
 Remover a máscara selecionada
 Remover a mídia selecionada do projeto
 Remover da Mesa
+Remover do projeto
 Remover e excluir o arquivo
 Remover efeito
 Remover keyframe mais próximo do playhead
@@ -1131,6 +1139,10 @@ Resetar grade
 Resolução
 Resolução PS1
 Resolução:
+Restaurar alinhamento ao centro
+Restaurar centro do quadro
+Restaurar cor branca
+Restaurar fonte padrão
 Restaurar layout anterior
 Restaurar padrão do atalho selecionado
 Resto
@@ -1182,7 +1194,6 @@ Salvar workspace atual
 Salvar workspace como...
 Salvar áudio
 Salvar…
-Saturation
 Saturação
 Saturação (%):
 Saturação:
@@ -1210,6 +1221,7 @@ Selecione pelo menos um clipe na timeline antes de aplicar uma transição.
 Selecione um clipe 3D (imagem ou malha)
 Selecione um clipe 3D (imagem ou malha).
 Selecione um clipe de forma
+Selecione um clipe de texto na timeline\npara editar o título.
 Selecione um clipe de texto para editar.
 Selecione um clipe de vídeo
 Selecione um clipe de vídeo para aplicar a transição.
@@ -1232,7 +1244,6 @@ Sensibilidade do arraste vertical no editor de curvas. Acima de 1× deixa as cur
 Seu projeto foi salvo por uma versão anterior do Pierrot%1.\n\nAo CONVERTER para o formato atual (grupo %2, Laartman v%3), o projeto não poderá mais ser aberto em versões anteriores a este grupo.\n\nDeseja converter e salvar agora?
 Similaridade:
 Slide
-Slide Left
 Slide ← (próximo vem da direita)
 Snap
 Snap (ímã)
@@ -1246,15 +1257,14 @@ Sobrescrever a timeline no playhead com o trecho do Source (.)
 Sobrescrever no playhead (Source)
 Solo
 Sombras
+Sons da interface
 Source
 Source: %1
 Source: (nenhuma mídia)
 Source: defina In e Out antes de inserir.
 Source: defina In e Out antes de sobrescrever.
 Source: mídia %1 não encontrada.
-Spin
 Stop motion: jitter, flicker, warp, dust, scratch
-Stylize
 Suave
 Suavidade borda:
 Suavidade:
@@ -1277,6 +1287,7 @@ Tamanho da sala:
 Tamanho do grão:
 Tamanho:
 Target FPS:
+Teal (sombras):
 Technicolor
 Tela (screen)
 Tela cheia (Esc para sair)
@@ -1288,9 +1299,13 @@ Temperatura
 Tempo (s)
 Tempo:
 Tesoura (R)
-Text / Animation
 Texto
 Texto (*.txt)
+Texto (incompleto)
+Texto / Animação
+Texto alinhado à direita da posição
+Texto alinhado à esquerda da posição
+Texto centrado na posição
 Texto do clipe
 Texto:
 Texto…
@@ -1299,6 +1314,8 @@ Timeline não vinculada.
 Tipo
 Tipo (0=pó,1=faísca,2=chuva,3=neve,4=mosca,5=fragmentar):
 Tipo:
+Toca um som na inicialização, em erros e ao concluir a exportação.
+Tocar sons da interface (inicialização, erros e exportação)
 Tocar/parar o Source (Espaço)
 Todas (contínuas)
 Todas as exportações foram concluídas.
@@ -1318,6 +1335,7 @@ Transição \"%1\" aplicada em %2 clipe(s). %3 sem sobreposição — arraste um
 Transição de saída
 Transição: %1 no clipe selecionado
 Transições
+Transições de áudio
 Transparência:
 Travar layout
 Travar/destravar o layout dos painéis (Ctrl+L)
@@ -1358,11 +1376,10 @@ Versão %1
 Versão %1 — alfa · Motores: Colombina v%2 (kernel) · Laartman v%3 (codecs)
 Vertical
 Vibrance
-Video Effects (do Pierrot)
-Video Transitions
 Vidro Aero
 Vinheta
 Vinheta / LUT
+Vinheta:
 Visualização em lista (colunas, como o Premiere)
 Visualização em ícones (grade)
 Vol:
@@ -1387,15 +1404,6 @@ WAV (*.wav)
 WAV (só áudio, PCM)
 Waveform
 WebM (*.webm)
-Wipe
-Wipe Bottom-Left
-Wipe Bottom-Right
-Wipe Down
-Wipe Left
-Wipe Right
-Wipe Top-Left
-Wipe Top-Right
-Wipe Up
 Wipe \u2190
 Wipe \u2191
 Wipe \u2192
@@ -1454,6 +1462,7 @@ valor padrão
 x
 Água
 Áudio
+Âmbar (altas-luzes):
 Âncora X (px):
 Âncora X:
 Âncora Y (px):

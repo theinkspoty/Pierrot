@@ -5,6 +5,8 @@
 
 #include "ui/dialogs/RenderQueueDialog.h"
 #include "ui/dialogs/ExportDialog.h"
+#include "colombina/export/ExportBake.h"
+#include "ui/core/Sfx.h"
 #include "colombina/CrashReporter.h"
 #include "colombina/export/Capstano.h"
 #include "colombina/frei0r/Frei0rPluginManager.h"
@@ -18,6 +20,7 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QFileInfo>
+#include <QFile>
 #include <QTimer>
 #include <QMessageBox>
 
@@ -37,24 +40,80 @@ const char* formatLabel(int fmt) {
 }
 } // namespace
 
-// Worker que monta o comando ffmpeg (incluindo o pré-render das bandas Mesa)
-// fora da thread da UI. O Projeto é recebido por cópia (snapshot) — a leitura
-// fica isolada de edições simultâneas na timeline. O `progress` da buildCommand
-// é repassado como signal; retorna false quando `cancel()` é chamado.
+// Worker que faz o bake (LAINKA/nativos + OFX — A2) e monta o comando
+// ffmpeg (incluindo o pré-render das bandas Mesa) fora da thread da UI.
+// O Projeto é recebido por cópia (snapshot) — a leitura fica isolada de
+// edições simultâneas na timeline. O `progress` da build é repassado como
+// signal; retorna false quando `cancel()` é chamado.
 class ExportBuildWorker : public QObject {
     Q_OBJECT
 public:
     ExportBuildWorker(Project project, ExportSettings settings,
-                      const Frei0rPluginManager* frei0r = nullptr)
+                      const Frei0rPluginManager* frei0r = nullptr,
+                      OfxPluginManager* ofx = nullptr)
         : m_project(std::move(project)), m_settings(std::move(settings)),
-          m_frei0rManager(frei0r) {}
+          m_frei0rManager(frei0r), m_ofxManager(ofx) {}
 public slots:
     void run() {
+        // ── A2: bake LAINKA/nativos + OFX antes do buildCommand ──────
+        // Sem isto a fila exportava SEM os efeitos (só o ExportDialog
+        // fazia o bake) — auditoria OFX, item A2.
+        prerender::BakeCallbacks bakeCb;
+        bakeCb.progress = [this](const QString& etapa, int cur, int total) {
+            if (m_cancel.load()) return false;
+            if (total > 0)
+                emit progress(qMin(100, cur * 100 / total), etapa);
+            return true;
+        };
+        bakeCb.marco = [this](prerender::BakeMarco m, int n,
+                              const QString& det) {
+            switch (m) {
+            case prerender::BakeMarco::LainkaInicio:
+                emit logLine(tr("Pré-renderizando efeitos LAINKA…"));
+                break;
+            case prerender::BakeMarco::LainkaFim:
+                if (n > 0)
+                    emit logLine(tr("LAINKA pré-renderizado: %1 clipe(s)")
+                                     .arg(n));
+                break;
+            case prerender::BakeMarco::LainkaErro:
+                emit logLine(tr("Erro na pré-renderização LAINKA: %1")
+                                 .arg(det));
+                emit logLine(tr("Fallback LAINKA via filtros ffmpeg: apenas "
+                               "stop motion, jitter e flicker."));
+                break;
+            case prerender::BakeMarco::OfxInicio:
+                emit logLine(tr("Pré-renderizando efeitos OFX…"));
+                break;
+            case prerender::BakeMarco::OfxFim:
+                if (n > 0)
+                    emit logLine(tr("OFX pré-renderizado: %1 clipe(s)")
+                                     .arg(n));
+                break;
+            case prerender::BakeMarco::OfxErro:
+                emit logLine(tr("Erro na pré-renderização OFX: %1")
+                                 .arg(det));
+                emit logLine(tr("Os efeitos OFX afetados não entram na "
+                               "exportação."));
+                break;
+            }
+        };
+        const prerender::BakeResultado bakeRes =
+            prerender::bakeExport(m_project, m_settings, m_ofxManager,
+                                  bakeCb);
+        // ANTES de ready/failed (ordem de sinais da mesma thread): o
+        // diálogo guarda os caminhos pra apagar quando o job terminar.
+        emit tempReady(bakeRes.tempFiles);
+        if (bakeRes.aborted) {
+            emit failed(tr("Pré-renderização cancelada."));
+            return;
+        }
+
         QString err;
         const QStringList args = ProjectExporter::buildCommand(
             m_project, m_settings, &err,
             [this](int pct) {
-                emit progress(pct);
+                emit progress(pct, QStringLiteral("Mesa"));
                 return !m_cancel.load();
             },
             m_frei0rManager);
@@ -67,11 +126,15 @@ public slots:
 signals:
     void ready(const QStringList& args);
     void failed(const QString& err);
-    void progress(int pct);
+    void progress(int pct, const QString& etapa);
+    void logLine(const QString& linha);
+    // Temporários do bake (LAINKA/OFX) — limpos pelo diálogo no fim do job.
+    void tempReady(const QStringList& files);
 private:
     Project m_project;
     ExportSettings m_settings;
     const Frei0rPluginManager* m_frei0rManager = nullptr;
+    OfxPluginManager* m_ofxManager = nullptr;
     std::atomic<bool> m_cancel{false};
 };
 
@@ -137,6 +200,7 @@ RenderQueueDialog::RenderQueueDialog(Project* project, QWidget* parent)
 
 RenderQueueDialog::~RenderQueueDialog() {
     finishBuildThread();
+    clearJobTempFiles();
     // O Capstano é filho deste objeto e é destruído DEPOIS deste corpo:
     // o dele já mata o ffmpeg (com espera, sem deixar zumbi).
 }
@@ -222,6 +286,7 @@ void RenderQueueDialog::onCommandBuilt(const QStringList& args) {
 
 void RenderQueueDialog::onBuildFailed(const QString& err) {
     finishBuildThread();
+    clearJobTempFiles();
     log(tr("  Erro: %1").arg(err));
     QTimer::singleShot(0, this, [this]() { startNextJob(); });
 }
@@ -246,17 +311,25 @@ void RenderQueueDialog::startNextJob() {
     // em CPU e roda fora da UI; a cópia evita corrida com edições na timeline.
     m_projectSnap = *m_project;
     m_buildThread = new CrashReporter::TrackedThread("export-build", this);
-    m_buildWorker = new ExportBuildWorker(m_projectSnap, s, m_frei0rManager);
+    m_buildWorker = new ExportBuildWorker(m_projectSnap, s, m_frei0rManager,
+                                          m_ofxManager);
     m_buildWorker->moveToThread(m_buildThread);
     connect(m_buildThread, &QThread::started, m_buildWorker, &ExportBuildWorker::run);
     connect(m_buildWorker, &ExportBuildWorker::ready,
             this, &RenderQueueDialog::onCommandBuilt);
     connect(m_buildWorker, &ExportBuildWorker::failed,
             this, &RenderQueueDialog::onBuildFailed);
-    connect(m_buildWorker, &ExportBuildWorker::progress, this, [this](int pct) {
-        m_progress->setFormat(QStringLiteral("Mesa %p%"));
-        m_progress->setValue(pct);
-    });
+    // Etapa no formato da barra: "Mesa %p%" no build, "LAINKA %p%" e
+    // "OFX %p%" durante o bake (A2).
+    connect(m_buildWorker, &ExportBuildWorker::progress, this,
+            [this](int pct, const QString& etapa) {
+                m_progress->setFormat(etapa + QStringLiteral(" %p%"));
+                m_progress->setValue(pct);
+            });
+    connect(m_buildWorker, &ExportBuildWorker::logLine, this,
+            &RenderQueueDialog::log);
+    connect(m_buildWorker, &ExportBuildWorker::tempReady, this,
+            [this](const QStringList& files) { m_jobTempFiles = files; });
     connect(m_buildThread, &QThread::finished, m_buildWorker, &QObject::deleteLater);
     connect(m_buildThread, &QThread::finished, m_buildThread, &QObject::deleteLater);
     m_buildThread->start();
@@ -265,12 +338,17 @@ void RenderQueueDialog::startNextJob() {
 // O parse de progresso e o filtro das linhas de status vivem no Capstano
 // (dono único do ffmpeg) — aqui só recebemos o fim do job.
 void RenderQueueDialog::onJobFinished(int exitCode, bool controlada) {
-    if (exitCode == 0)
+    clearJobTempFiles(); // .mov do bake: job acabou, pode sair
+    if (exitCode == 0) {
         log(tr("  ✓ Concluído."));
-    else if (controlada)
+        Sfx::playExportDone();
+    } else if (controlada) {
         log(tr("  ✗ Interrompido por limite de memória."));
-    else
+        Sfx::playError();
+    } else {
         log(tr("  ✗ Falhou (código %1).").arg(exitCode));
+        Sfx::playError();
+    }
     QTimer::singleShot(0, this, [this]() { startNextJob(); });
 }
 
@@ -286,6 +364,14 @@ void RenderQueueDialog::setBusy(bool busy) {
 
 void RenderQueueDialog::log(const QString& line) {
     m_log->appendPlainText(line);
+}
+
+// .mov temporários do bake do job atual (LAINKA/OFX) — idem ao
+// deleteTempFiles do ExportDialog: sucesso, falha ou fecho da janela.
+void RenderQueueDialog::clearJobTempFiles() {
+    for (const QString& f : std::as_const(m_jobTempFiles))
+        QFile::remove(f);
+    m_jobTempFiles.clear();
 }
 
 #include "ui/dialogs/RenderQueueDialog.moc"

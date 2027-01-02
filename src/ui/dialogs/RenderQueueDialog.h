@@ -17,6 +17,7 @@ class QThread;
 class Capstano;
 class ExportBuildWorker;
 class Frei0rPluginManager;
+class OfxPluginManager;
 
 // Fila de render: várias exportações (formatos/resoluções/fps diferentes)
 // executadas em SEQUÊNCIA por um único ffmpeg por vez. Cada item é adicionado
@@ -30,6 +31,9 @@ public:
     explicit RenderQueueDialog(Project* project, QWidget* parent = nullptr);
     ~RenderQueueDialog() override;
     void setFrei0rManager(Frei0rPluginManager* m) { m_frei0rManager = m; }
+    // Necessário pro bake OFX (A2): sem ele a fila exporta sem os
+    // efeitos de terceiros — idem ao ExportDialog.
+    void setOfxManager(OfxPluginManager* m) { m_ofxManager = m; }
 private slots:
     void addJob();
     void removeSelected();
@@ -45,9 +49,14 @@ private:
     void log(const QString& line);
     void setBusy(bool busy);
     void finishBuildThread();
+    // .mov do bake do job atual (LAINKA/OFX) — apagados quando o job
+    // termina (sucesso/falha) e no fecho da janela.
+    void clearJobTempFiles();
     Project* m_project = nullptr;
     Frei0rPluginManager* m_frei0rManager = nullptr;
+    OfxPluginManager* m_ofxManager = nullptr;
     Project m_projectSnap;               // cópia isolada para a thread de build
+    QStringList m_jobTempFiles;          // temporários do bake do job atual
     QVector<ExportSettings> m_jobs;
     int m_current = -1;
     // Dono ÚNICO do ffmpeg (Capstano.h). Um processo por vez — é o que a

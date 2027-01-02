@@ -38,6 +38,7 @@
 #include "ui/dialogs/ProjectSettingsDialog.h"
 #include "ui/dialogs/SettingsDialog.h"
 #include "ui/core/Theme.h"
+#include "ui/core/Sfx.h"
 #include "ui/core/TechnicalWindow.h"
 #include "colombina/ofx/OfxPluginManager.h"
 
@@ -999,6 +1000,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_layoutSaveTimer->setSingleShot(true);
     m_layoutSaveTimer->setInterval(500);
     connect(m_layoutSaveTimer, &QTimer::timeout, this, &MainWindow::saveSettings);
+
+    // Sons da interface: a inicialização toca junto com a primeira pintura
+    // da janela (250 ms depois do fim do ctor — show/exec já aconteceram).
+    // Se a tela de mídia faltando abrir antes disso, o Sfx segura o toque
+    // e só solta na saída dela (hold/release em openProjectFile).
+    Sfx::scheduleStartup();
 }
 
 // Workspaces (roadmap 0.7). O workspace corrente vive nas chaves "layout" /

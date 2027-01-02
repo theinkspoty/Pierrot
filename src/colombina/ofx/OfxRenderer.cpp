@@ -108,7 +108,7 @@ QImage OfxRenderer::applySingleOfx(const QImage& input,
                     iparam.a = c.alphaF();
                 } else if (p.value.metaType().id() == QMetaType::QString &&
                            iparam.type == kOfxParamTypeString) {
-                    iparam.stringVal = p.value.toString();
+                    iparam.setString(p.value.toString());
                 } else if ((iparam.type == kOfxParamTypeDouble2D
                             || iparam.type == kOfxParamTypeInteger2D)
                            && p.value.canConvert<QString>()) {

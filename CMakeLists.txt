@@ -110,6 +110,7 @@ set(COLOMBINA_SOURCES
     src/colombina/export/OfxExportRenderer.cpp
     src/colombina/export/PreRenderSession.cpp
     src/colombina/export/NleInterchange.cpp
+    src/colombina/export/ExportBake.cpp
     src/colombina/ofx/OfxPluginManager.cpp
     src/colombina/ofx/OfxHost.cpp
     src/colombina/ofx/OfxRenderer.cpp
@@ -220,6 +221,7 @@ set(PIERROT_APP_SOURCES
     src/ui/core/TechnicalWindow.cpp
     src/ui/core/JaTranslator.cpp
     src/ui/core/EnTranslator.cpp
+    src/ui/core/Sfx.cpp
     src/ui/dialogs/TransformDialog.cpp
     src/ui/dialogs/MaskEditorDialog.cpp
     src/ui/audio/AudioEffectsDialog.cpp

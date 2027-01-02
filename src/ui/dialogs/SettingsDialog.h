@@ -72,6 +72,7 @@ private:
     QComboBox* m_thumbMode = nullptr;
     QCheckBox* m_rippleDelete = nullptr;
     QCheckBox* m_trimmer = nullptr;
+    QCheckBox* m_interfaceSounds = nullptr;
     QCheckBox* m_hwDecode = nullptr;
     QCheckBox* m_proxies = nullptr;
     QCheckBox* m_expDocks = nullptr; // docks experimentais (Fundos animados)

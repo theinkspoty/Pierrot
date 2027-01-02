@@ -276,6 +276,7 @@ private slots:
     void legacyDoubledMeshIsRecovered();
     void findMissingMediaDetectsGoneFiles();
     void relinkMediaRewritesPathsInBatch();
+    void removeMissingMediaDropsMediaAndClips();
 };
 
 void TestSerialization::roundTripIsLossless() {
@@ -869,6 +870,59 @@ void TestSerialization::relinkMediaRewritesPathsInBatch() {
     QCOMPARE(Project::relinkMedia(o, QHash<QString, QString>()), 0);
 }
 
+// removeMissingMedia tira da pool as mídias escolhidas e TODOS os clipes
+// que usam elas (vídeo e áudio), sem deixar clipe órfão apontando pra
+// arquivo apagado. Clipe de texto (sem mediaId) e mídia intocada ficam;
+// id desconhecido não mexe em nada.
+void TestSerialization::removeMissingMediaDropsMediaAndClips() {
+    Project p = makeProject(); // m1 usada por c1 (vídeo) e ac1 (áudio)
+
+    // Clipe que SOBREVIVE com um ângulo multicam apontando pra m1: o
+    // ângulo sumido sai da lista, o clipe (mediaId m2) fica.
+    Clip mc;
+    mc.id = QStringLiteral("mc1");
+    mc.mediaId = QStringLiteral("m2");
+    mc.isMulticam = true;
+    mc.multicamSources = QStringList{QStringLiteral("m1"), QStringLiteral("m2")};
+    p.videoTracks[0].clips.append(mc);
+
+    QJsonObject o = p.toJson();
+    const int antes = o["media"].toArray().size();
+
+    const int removed =
+        Project::removeMissingMedia(o, QStringList{QStringLiteral("m1")});
+    QCOMPARE(removed, 1);
+    QCOMPARE(o["media"].toArray().size(), antes - 1);
+    for (const QJsonValue& v : o["media"].toArray())
+        QVERIFY(v.toObject()["id"].toString() != QStringLiteral("m1"));
+
+    // Vídeo: c1 (mediaId m1) caiu; sobram o clipe de texto tc1 e o mc1,
+    // este sem o ângulo que apontava pra m1.
+    const QJsonArray vt = o["videoTracks"].toArray();
+    const QJsonArray vc = vt[0].toObject()["clips"].toArray();
+    QCOMPARE(vc.size(), 2);
+    QStringList ids;
+    for (const QJsonValue& v : vc) ids << v.toObject()["id"].toString();
+    QVERIFY(ids.contains(QStringLiteral("tc1")));
+    QVERIFY(ids.contains(QStringLiteral("mc1")));
+    for (const QJsonValue& v : vc)
+        if (v.toObject()["id"].toString() == QStringLiteral("mc1")) {
+            const QJsonArray ms = v.toObject()["multicamSources"].toArray();
+            QCOMPARE(ms.size(), 1);
+            QCOMPARE(ms[0].toString(), QStringLiteral("m2"));
+        }
+    // Áudio: ac1 (mediaId m1) caiu e a faixa ficou sem clipes.
+    QVERIFY(o["audioTracks"].toArray()[0].toObject()["clips"]
+                .toArray().isEmpty());
+
+    // Id desconhecido e lista vazia: nada muda.
+    const QJsonObject intocado = o;
+    QCOMPARE(Project::removeMissingMedia(o, QStringList{QStringLiteral("nope")}),
+             0);
+    QVERIFY(o == intocado);
+    QCOMPARE(Project::removeMissingMedia(o, QStringList()), 0);
+    QVERIFY(o == intocado);
+}
 
 QTEST_APPLESS_MAIN(TestSerialization)
 #include "tst_serialization.moc"

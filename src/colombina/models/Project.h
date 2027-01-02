@@ -1398,6 +1398,15 @@ public:
     static int relinkMedia(QJsonObject& projectJson,
                            const QHash<QString, QString>& relinks);
 
+    // Exclui do JSON as mídias escolhidas (id de MediaItem) e TODOS os
+    // clipes que usam elas — sem isso sobrariam clipes órfãos apontando
+    // pra arquivo apagado (quebram preview e export). É o mesmo efeito do
+    // "Remover" da pool de mídias, só que aplicado ANTES do fromJson: o
+    // projeto nasce sem elas e a tela de relink não avisa de novo na
+    // próxima abertura. Devolve quantas mídias saíram do pool.
+    static int removeMissingMedia(QJsonObject& projectJson,
+                                  const QStringList& mediaIds);
+
     QJsonObject toJson() const;
     // false = RECUSADO (schema mais novo que o suportado); o projeto NÃO é
     // modificado. Arquivos antigos (schema menor) carregam com migração.

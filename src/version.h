@@ -7,7 +7,7 @@
 
 // Versão exibida no app. Mantenha em sincronia com a variável VERSION do
 // packaging/build-appimage.sh (usada no nome do AppImage).
-#define PIERROT_VERSION "0.9"
+#define PIERROT_VERSION "0.9.1"
 
 // Grupo de compatibilidade do formato .Blanc (major.minor): apps do MESMO
 // grupo abrem os projetos um do outro (0.8, 0.8.1, 0.8.4…). Arquivos de um
