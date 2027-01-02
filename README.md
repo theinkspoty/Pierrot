@@ -98,7 +98,7 @@ cmake --build build -j$(nproc)
 5. **Arquivo → Exportar…** (Ctrl+E) para gerar o vídeo final.
 
 <p align="center">
-  <img src="assets/pierrot-anim-thumb.png" alt="Pierrot" width="560">
+  <img src="assets/pierrot-anim-thumb.png" alt="Pierrot" width="760">
 </p>
 
 ## Agradecimentos e inspirações

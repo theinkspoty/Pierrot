@@ -977,7 +977,7 @@ public:
     QString transitionType() const { return m_type; }
     QString displayName() const { return m_name; }
 
-    QSize sizeHint() const override { return {118, 92}; }
+    QSize sizeHint() const override { return {140, 108}; }
 
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -1163,7 +1163,7 @@ public:
         }
     }
 
-    QSize sizeHint() const override { return {118, 92}; }
+    QSize sizeHint() const override { return {140, 108}; }
 
 protected:
     void paintEvent(QPaintEvent*) override {
@@ -1428,10 +1428,10 @@ AnimPresetDock::AnimPresetDock(QWidget* parent) : QWidget(parent) {
             });
     m_categories->setCurrentRow(0); // começa em Entradas
 
-    // Largura mínima para 3 colunas de 114 px sem espremer + barra de
+    // Largura mínima para 3 colunas de 140 px sem espremer + barra de
     // rolagem vertical da área de scroll (≈15 px); se ficar menor, aparece
     // rolagem horizontal em vez de encolher os cards.
-    setMinimumSize(405, 360);
+    setMinimumSize(480, 420);
 }
 
 AnimPresetDock::~AnimPresetDock() = default;
