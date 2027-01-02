@@ -111,7 +111,15 @@ void ExpressWidget::setSelectedClip(Clip* clip)
 
 void ExpressWidget::rebuildTabs()
 {
-    m_tabs->clear();
+    // C5: QTabWidget::clear() REMOVE as abas mas NÃO deleta os widgets
+    // (provado no Qt6: clear() → destroyed = 0). Sem isto, cada troca de
+    // seleção deixava as páginas órfãs (escondidas, filhas do stack
+    // interno) acumulando até o app fechar.
+    while (m_tabs->count() > 0) {
+        QWidget* page = m_tabs->widget(0);
+        m_tabs->removeTab(0);
+        page->deleteLater();
+    }
     m_tabMap.clear();
     m_tabPages.clear();
     m_appliedBuiltIn.clear();
